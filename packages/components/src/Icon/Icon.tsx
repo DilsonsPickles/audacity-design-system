@@ -67,6 +67,8 @@ export type IconName =
   | 'clock'
   | 'track-expand'
   | 'track-collapse'
+  | 'star'
+  | 'star-filled'
   | 'track-fit-height'
   | 'refresh'
   | 'check'
@@ -151,6 +153,9 @@ const ICON_MAP: Record<IconName, string> = {
   'track-collapse': '\uEF37',
   // Fit tracks to height: drawn (below); the font's fit glyph is its stand-in code
   'track-fit-height': '\uF439',
+  // Drawn only (below): the font has no star
+  star: '',
+  'star-filled': '',
   refresh: '\uF358',
   check: '\uEF31',
   /* Plain magnifier (the zoom-in/out glyphs carry +/- marks) \u2014 the
@@ -166,6 +171,7 @@ export const ICON_CODES: Readonly<Record<IconName, string>> = ICON_MAP;
  *  carry two names (cloud / cloud-sync, plug / plugins, mixer /
  *  microphone); empty for a glyph the map does not know. */
 export function iconNamesOf(glyph: string): IconName[] {
+  if (!glyph) return []; // an icon that is only drawn has no glyph
   return (Object.keys(ICON_MAP) as IconName[]).filter((name) => ICON_MAP[name] === glyph);
 }
 
@@ -219,7 +225,11 @@ const svgProps = {
   strokeWidth: 1, strokeLinecap: 'round', strokeLinejoin: 'round',
 } as const;
 const bar = <rect x="2.5" y="6.5" width="11" height="3" rx="0.5" />;
+/** A favourite (the Files panel, 2026-11-30): the outline offers, filled is one */
+const STAR = 'M8.00 2.00L9.62 6.18L14.09 6.42L10.62 9.25L11.76 13.58L8.00 11.15L4.24 13.58L5.38 9.25L1.91 6.42L6.38 6.18Z';
 const DRAWN_ICONS: Partial<Record<IconName, React.ReactNode>> = {
+  star: <svg {...svgProps}><path d={STAR} /></svg>,
+  'star-filled': <svg {...svgProps} fill="currentColor"><path d={STAR} /></svg>,
   'track-collapse': (
     <svg {...svgProps}>
       {bar}

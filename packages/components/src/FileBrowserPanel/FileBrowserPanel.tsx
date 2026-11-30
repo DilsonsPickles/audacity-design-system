@@ -24,6 +24,11 @@ export interface FileBrowserRow {
   kind: 'place' | 'folder' | 'audio';
   /** The quiet text at the row's end (a file's size) */
   detail?: string;
+  /** A folder that can be starred, and whether it is (2026-11-30, "let me
+   *  set 'favourite folders'") — absent = it cannot be */
+  favourite?: boolean;
+  /** The heading it sits under; rows of a group follow one another */
+  group?: string;
 }
 
 export interface FileBrowserPreview {
@@ -54,6 +59,10 @@ export interface FileBrowserPanelProps {
   /** Add these files to the project */
   onAdd: (ids: string[]) => void;
   onAddFolder: () => void;
+  /** Star or unstar a folder: a row, or (null) the folder shown */
+  onToggleFavourite: (row: FileBrowserRow | null) => void;
+  /** The folder shown is a favourite */
+  isFavourite: boolean;
   onRowContextMenu?: (row: FileBrowserRow, x: number, y: number) => void;
   onDragStart?: (ids: string[], e: React.DragEvent) => void;
   onDragEnd?: () => void;
@@ -156,7 +165,7 @@ function PreviewStrip({ preview, getPosition, onToggle, onSeek }: {
 
 export function FileBrowserPanel({
   trail, rows, status, error, onRetry, query, onQueryChange, selectedIds, onSelectionChange,
-  onOpenFolder, onGoTo, onAdd, onAddFolder, onRowContextMenu, onDragStart, onDragEnd,
+  onOpenFolder, onGoTo, onAdd, onAddFolder, onToggleFavourite, isFavourite, onRowContextMenu, onDragStart, onDragEnd,
   preview, getPreviewPosition, onPreviewToggle, onPreviewSeek, autoPlay, onAutoPlayChange,
   emptyPlacesText = 'Add a folder to see the audio in it', className = '',
 }: FileBrowserPanelProps) {
@@ -247,7 +256,64 @@ export function FileBrowserPanel({
     }
   };
 
-  const rowDomId = (id: string) => `file-row-${rows.findIndex((r) => r.id === id)}`;
+  const rowIndex = React.useMemo(() => new Map(rows.map((r, i) => [r.id, i])), [rows]);
+  const rowDomId = (id: string) => `file-row-${rowIndex.get(id)}`;
+  // Runs of rows under one heading, in order
+  const groups = rows.reduce<Array<{ name?: string; rows: FileBrowserRow[] }>>((all, row) => {
+    const last = all[all.length - 1];
+    if (last && last.name === row.group) last.rows.push(row); else all.push({ name: row.group, rows: [row] });
+    return all;
+  }, []);
+  const renderRow = (row: FileBrowserRow) => (
+    <div
+      key={row.id}
+      id={rowDomId(row.id)}
+      role="option"
+      aria-selected={selectedIds.has(row.id)}
+      className="file-browser__row"
+      data-file-row={row.id}
+      data-kind={row.kind}
+      data-active={active?.id === row.id ? '' : undefined}
+      draggable={row.kind === 'audio' && !!onDragStart}
+      onDragStart={(e) => {
+        const ids = chosen();
+        onDragStart?.(ids.includes(row.id) ? ids : [row.id], e);
+      }}
+      onDragEnd={onDragEnd}
+      onMouseDown={(e) => press(row, e)}
+      onClick={(e) => click(row, e)}
+      onDoubleClick={() => { if (row.kind === 'audio') onAdd([row.id]); }}
+      onContextMenu={(e) => {
+        if (!onRowContextMenu) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveId(row.id);
+        if (!selectedIds.has(row.id)) selectOnly(row, false);
+        onRowContextMenu(row, e.clientX, e.clientY);
+      }}
+    >
+      <span className="file-browser__glyph" aria-hidden="true">
+        <Icon name={row.kind !== 'audio' ? 'folder' : preview?.id === row.id && preview.status === 'playing' ? 'volume' : 'waveform'} size={16} />
+      </span>
+      <span className="file-browser__name" title={row.name}>{row.name}</span>
+      {row.detail && <span className="file-browser__detail">{row.detail}</span>}
+      {/* The pointer's star; the keyboard's is the row menu and the header */}
+      {row.favourite !== undefined && (
+        <span
+          className="file-browser__row-star"
+          data-on={row.favourite ? '' : undefined}
+          data-row-star
+          aria-hidden="true"
+          title={row.favourite ? 'Remove from favourites' : 'Add to favourites'}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); onToggleFavourite(row); }}
+        >
+          <Icon name={row.favourite ? 'star-filled' : 'star'} size={16} />
+        </span>
+      )}
+      {row.kind !== 'audio' && <span className="file-browser__open" aria-hidden="true"><Icon name="chevron-right" size={16} /></span>}
+    </div>
+  );
   const note = status === 'loading' ? 'Loading…'
     : status === 'error' ? null
       : rows.length > 0 ? null
@@ -273,6 +339,7 @@ export function FileBrowserPanel({
     >
       <div className="file-browser__head">
         {!atPlaces && <GhostButton size="compact" icon="chevron-left" ariaLabel="Up one folder" onClick={() => onGoTo(trail.length - 2)} />}
+        {trail.length > 1 && <GhostButton size="compact" icon="home" ariaLabel="Favourites and folders" onClick={() => onGoTo(-1)} />}
         <nav className="file-browser__trail" aria-label="Folder">
           {atPlaces ? <span className="file-browser__here">Folders</span> : (
             <>
@@ -288,6 +355,11 @@ export function FileBrowserPanel({
             </>
           )}
         </nav>
+        {!atPlaces && (
+          <span className="file-browser__star" data-on={isFavourite ? '' : undefined}>
+            <GhostButton size="compact" icon={isFavourite ? 'star-filled' : 'star'} ariaLabel={isFavourite ? 'Remove from favourites' : 'Add to favourites'} onClick={() => onToggleFavourite(null)} />
+          </span>
+        )}
         {atPlaces && <GhostButton size="compact" icon="plus" ariaLabel="Add a folder" onClick={onAddFolder} />}
       </div>
       {!atPlaces && (
@@ -313,46 +385,16 @@ export function FileBrowserPanel({
         className="file-browser__list"
         role="listbox"
         aria-multiselectable="true"
-        aria-label={atPlaces ? 'Folders' : `Files in ${trail[trail.length - 1].name}`}
+        aria-label={atPlaces ? 'Favourites and folders' : `Files in ${trail[trail.length - 1].name}`}
         aria-activedescendant={active ? rowDomId(active.id) : undefined}
         aria-busy={status === 'loading'}
         tabIndex={0}
         onKeyDown={onKeyDown}
       >
-        {status !== 'error' && rows.map((row, i) => (
-          <div
-            key={row.id}
-            id={`file-row-${i}`}
-            role="option"
-            aria-selected={selectedIds.has(row.id)}
-            className="file-browser__row"
-            data-file-row={row.id}
-            data-kind={row.kind}
-            data-active={active?.id === row.id ? '' : undefined}
-            draggable={row.kind === 'audio' && !!onDragStart}
-            onDragStart={(e) => {
-              const ids = chosen();
-              onDragStart?.(ids.includes(row.id) ? ids : [row.id], e);
-            }}
-            onDragEnd={onDragEnd}
-            onMouseDown={(e) => press(row, e)}
-            onClick={(e) => click(row, e)}
-            onDoubleClick={() => { if (row.kind === 'audio') onAdd([row.id]); }}
-            onContextMenu={(e) => {
-              if (!onRowContextMenu) return;
-              e.preventDefault();
-              e.stopPropagation();
-              setActiveId(row.id);
-              if (!selectedIds.has(row.id)) selectOnly(row, false);
-              onRowContextMenu(row, e.clientX, e.clientY);
-            }}
-          >
-            <span className="file-browser__glyph" aria-hidden="true">
-              <Icon name={row.kind !== 'audio' ? 'folder' : preview?.id === row.id && preview.status === 'playing' ? 'volume' : 'waveform'} size={16} />
-            </span>
-            <span className="file-browser__name" title={row.name}>{row.name}</span>
-            {row.detail && <span className="file-browser__detail">{row.detail}</span>}
-            {row.kind !== 'audio' && <span className="file-browser__open" aria-hidden="true"><Icon name="chevron-right" size={16} /></span>}
+        {status !== 'error' && groups.map((g) => (
+          <div key={g.name ?? ''} role="group" aria-label={g.name}>
+            {g.name && <div className="file-browser__group" aria-hidden="true">{g.name}</div>}
+            {g.rows.map(renderRow)}
           </div>
         ))}
         {note && (

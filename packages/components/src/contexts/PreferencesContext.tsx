@@ -156,6 +156,8 @@ export interface PreferencesState {
   fileBrowserAutoPlay: boolean;
   /** The folder it was left in, from its place down; empty = the places */
   fileBrowserTrail: Array<{ id: string; name: string }>;
+  /** The starred folders, each as its trail from its place down, in the order starred */
+  fileBrowserFavourites: Array<Array<{ id: string; name: string }>>;
 
   // Spectral Display
   enableSpectralSelection: boolean;
@@ -256,6 +258,7 @@ const defaultPreferences: PreferencesState = {
   // The Files panel
   fileBrowserAutoPlay: true,
   fileBrowserTrail: [],
+  fileBrowserFavourites: [],
 
   // Spectral Display
   enableSpectralSelection: true,

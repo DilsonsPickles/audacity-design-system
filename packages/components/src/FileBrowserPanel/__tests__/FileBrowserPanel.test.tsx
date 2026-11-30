@@ -17,14 +17,14 @@ const ROWS: FileBrowserRow[] = [
 function setup(over: Partial<FileBrowserPanelProps> = {}) {
   const spies = {
     onRetry: vi.fn(), onQueryChange: vi.fn(), onSelectionChange: vi.fn(), onOpenFolder: vi.fn(), onGoTo: vi.fn(), onAdd: vi.fn(),
-    onAddFolder: vi.fn(), onRowContextMenu: vi.fn(), onDragStart: vi.fn(), onPreviewToggle: vi.fn(), onPreviewSeek: vi.fn(), onAutoPlayChange: vi.fn(),
+    onAddFolder: vi.fn(), onRowContextMenu: vi.fn(), onDragStart: vi.fn(), onPreviewToggle: vi.fn(), onPreviewSeek: vi.fn(), onAutoPlayChange: vi.fn(), onToggleFavourite: vi.fn(),
   };
   function Host() {
     const [selected, setSelected] = React.useState<string[]>([]);
     return (
       <FileBrowserPanel
         trail={[{ id: 'm', name: 'Music' }, { id: 's', name: 'Samples' }]} rows={ROWS} status="ready" query="" preview={null}
-        getPreviewPosition={() => null} autoPlay selectedIds={new Set(selected)} {...spies} {...over}
+        getPreviewPosition={() => null} autoPlay isFavourite={false} selectedIds={new Set(selected)} {...spies} {...over}
         onSelectionChange={(ids, o) => { setSelected(ids); spies.onSelectionChange(ids, o); }}
       />
     );
@@ -106,6 +106,30 @@ describe('FileBrowserPanel', () => {
     expect(t.onPreviewSeek).toHaveBeenCalledWith('a', 2.5);
     const bad = setup({ preview: { id: 'a', name: 'a.wav', status: 'error', duration: 0, peaks: [] } });
     expect(bad.container.textContent).toContain('This file could not be read as audio');
+  });
+
+  it('a folder’s star toggles it without opening it; the header’s is the folder shown; files have none', () => {
+    const rows: FileBrowserRow[] = [{ ...ROWS[0], favourite: true }, ROWS[1]];
+    const t = setup({ rows, isFavourite: true });
+    const star = t.row('d').querySelector('[data-row-star]') as HTMLElement;
+    fireEvent.mouseDown(star); fireEvent.click(star, { detail: 1 });
+    expect(t.onToggleFavourite).toHaveBeenLastCalledWith(rows[0]);
+    expect(t.onOpenFolder).not.toHaveBeenCalled();
+    expect(t.row('a').querySelector('[data-row-star]')).toBeNull();
+    fireEvent.click(t.container.querySelector('button[aria-label="Remove from favourites"]')!);
+    expect(t.onToggleFavourite).toHaveBeenLastCalledWith(null);
+  });
+
+  it('groups rows under their headings, the arrows walking straight through; Home goes back to them', () => {
+    const t = setup({ trail: [], rows: [
+      { id: 'f', name: 'Loops', kind: 'place', group: 'Favourites', favourite: true }, { id: 'm', name: 'Music', kind: 'place', group: 'Folders', favourite: false },
+    ] });
+    expect([...t.container.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Favourites', 'Folders']);
+    t.key('ArrowDown'); t.key('ArrowDown');
+    expect(t.onSelectionChange).toHaveBeenLastCalledWith(['m'], { preview: false });
+    const deep = setup();
+    fireEvent.click(deep.container.querySelector('button[aria-label="Favourites and folders"]')!);
+    expect(deep.onGoTo).toHaveBeenCalledWith(-1);
   });
 
   it('an error offers Try again; no places offers Add a folder', () => {

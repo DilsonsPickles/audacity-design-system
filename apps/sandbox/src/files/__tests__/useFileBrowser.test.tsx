@@ -79,6 +79,35 @@ describe('useFileBrowser', () => {
     expect(t.manager.playPreview).not.toHaveBeenCalled();
   });
 
+  it('a starred folder leads the first list, opens with its trail, and is kept', async () => {
+    const first = setup();
+    await first.openMusic();
+    act(() => first.hook.result.current.onToggleFavourite(first.hook.result.current.rows[0]));
+    expect(first.hook.result.current.rows[0]).toMatchObject({ name: 'Loops', favourite: true });
+    act(() => first.hook.result.current.onGoTo(-1));
+    await waitFor(() => expect(first.hook.result.current.rows.map((r) => [r.name, r.group, r.detail])).toEqual([['Loops', 'Favourites', 'Music'], ['Music', 'Folders', undefined]]));
+    first.hook.unmount();
+
+    const again = setup();
+    await waitFor(() => expect(again.names()).toEqual(['Loops', 'Music']));
+    act(() => again.hook.result.current.onOpenFolder(again.hook.result.current.rows[0]));
+    await waitFor(() => expect(again.names()).toEqual(['c.wav']));
+    expect(again.hook.result.current.trail.map((s) => s.name)).toEqual(['Music', 'Loops']);
+    expect(again.hook.result.current.isFavourite).toBe(true);
+    act(() => again.hook.result.current.onToggleFavourite(null));
+    expect(again.hook.result.current.isFavourite).toBe(false);
+  });
+
+  it('a starred place is listed once; removing a place takes the favourites in it', async () => {
+    const t = setup();
+    await waitFor(() => expect(t.names()).toEqual(['Music']));
+    act(() => t.hook.result.current.onToggleFavourite(t.hook.result.current.rows[0]));
+    expect(t.hook.result.current.rows.map((r) => [r.name, r.group])).toEqual([['Music', 'Favourites']]);
+    act(() => t.hook.result.current.removePlace(t.hook.result.current.rows[0].id));
+    await waitFor(() => expect(t.source.removeFolder).toHaveBeenCalledWith('m'));
+    await waitFor(() => expect(t.hook.result.current.rows[0].favourite).toBe(false));
+  });
+
   it('hands out readable files for the rows asked for, never a folder', async () => {
     const t = setup();
     await t.openMusic();

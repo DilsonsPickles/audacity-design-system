@@ -38,11 +38,9 @@ export function FilesDockPanel({ browser, cache, os, onAdd, onAddToNewTracks }: 
         onGoTo={browser.onGoTo}
         onAdd={(ids) => onAdd(browser.itemsOf(ids))}
         onAddFolder={browser.onAddFolder}
-        onRowContextMenu={(row, x, y) => {
-          // A place with nothing to offer has no menu
-          if (row.kind !== 'audio' && !browser.reveal && !browser.isRemovable(row.id)) return;
-          setMenu({ row, x, y });
-        }}
+        onToggleFavourite={browser.onToggleFavourite}
+        isFavourite={browser.isFavourite}
+        onRowContextMenu={(row, x, y) => setMenu({ row, x, y })}
         onDragStart={(ids, e) => {
           const items = browser.itemsOf(ids);
           setDraggedFiles(items);
@@ -69,6 +67,9 @@ export function FilesDockPanel({ browser, cache, os, onAdd, onAddToNewTracks }: 
           </>
         )}
         {menu && menu.row.kind !== 'audio' && <ContextMenuItem label="Open" onClick={run(() => browser.onOpenFolder(menu.row))} />}
+        {menu && menu.row.favourite !== undefined && (
+          <ContextMenuItem label={menu.row.favourite ? 'Remove from favourites' : 'Add to favourites'} onClick={run(() => browser.onToggleFavourite(menu.row))} />
+        )}
         {menu && browser.reveal && <ContextMenuItem label={os === 'macos' ? 'Show in Finder' : 'Show in File Explorer'} onClick={run(() => browser.reveal?.(menu.row.id))} />}
         {menu?.row.kind === 'place' && browser.isRemovable(menu.row.id) && (
           <>

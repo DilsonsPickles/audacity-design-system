@@ -21,6 +21,14 @@ describe('drawn icons — the track-height pair (2026-10-22)', () => {
     }
   });
 
+  it('the star is drawn, an outline or filled', () => {
+    for (const [name, fill] of [['star', 'none'], ['star-filled', 'currentColor']] as const) {
+      const { container } = render(<Icon name={name} />);
+      expect(container.querySelector('svg')!.getAttribute('fill')).toBe(fill);
+      cleanup();
+    }
+  });
+
   it('a font icon is still the glyph, with no drawing', () => {
     expect(isDrawnIcon('play')).toBe(false);
     const { container } = render(<Icon name="play" />);
