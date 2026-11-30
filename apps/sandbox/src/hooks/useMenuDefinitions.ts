@@ -67,6 +67,7 @@ export interface UseMenuDefinitionsOptions {
   workspaceModified?: boolean;
   resetWorkspaceLabel?: string;
   onNewWorkspace?: () => void;
+  onToggleFiles?: () => void;
   onEditToolbars?: () => void;
   onEditToolbarsAsList?: () => void;
   onCloseProject?: () => void;
@@ -126,6 +127,7 @@ export function useMenuDefinitions(options: UseMenuDefinitionsOptions): Record<s
     workspaceModified,
     resetWorkspaceLabel,
     onNewWorkspace,
+    onToggleFiles,
     onEditToolbars,
     onEditToolbarsAsList,
   } = options;
@@ -210,6 +212,7 @@ export function useMenuDefinitions(options: UseMenuDefinitionsOptions): Record<s
     workspaceModified,
     resetWorkspaceLabel,
     onNewWorkspace,
+    onToggleFiles,
     onEditToolbars,
     onEditToolbarsAsList,
     onOpenLabelEditor: () => setIsLabelEditorOpen(true),

@@ -6,7 +6,7 @@
  * fourth panel is a new id and a content branch, not a fourth copy of
  * the plumbing.
  */
-export type DockPanelId = 'effects' | 'macros' | 'clip-properties' | 'mixer' | 'toolbars';
+export type DockPanelId = 'effects' | 'macros' | 'clip-properties' | 'mixer' | 'toolbars' | 'files';
 
 /** Where a panel can sit — every panel takes all four. (Effects never
  *  docked bottom until 2026-11-10, "the effects panel and macro manager
@@ -27,7 +27,10 @@ export const DOCK_PANEL_LABELS: Record<DockPanelId, string> = {
   // window, since its tiles are dragged onto the main window's toolbars and
   // a mouse drag cannot cross from one window into another
   toolbars: 'Customise toolbars',
+  // THE FILES PANEL (2026-11-30): its files are dragged onto the tracks, so
+  // it is windowless for the same reason
+  files: 'Files',
 };
 
 /** A panel that cannot leave the main window (its content drags into it) */
-export const WINDOWLESS_PANELS: ReadonlySet<DockPanelId> = new Set(['toolbars']);
+export const WINDOWLESS_PANELS: ReadonlySet<DockPanelId> = new Set(['toolbars', 'files']);

@@ -109,6 +109,12 @@ import { useLocalStorageBackedState } from './hooks/useLocalStorageBackedState';
 import { useInitialTrackSelection } from './hooks/useInitialTrackSelection';
 import { generateTone } from './utils/generateTone';
 import { importAudio } from './utils/importAudio';
+import { useFileImport } from './files/useFileImport';
+import { useFileBrowser } from './files/useFileBrowser';
+import { useGuardStrayFileDrops } from './files/useFileDrop';
+import { trackForAdding } from './files/planPlacement';
+import type { AudioFileItem } from './files/decodeAudio';
+import { FilesDockPanel } from './components/editor/FilesDockPanel';
 import { saveCloudProject } from './utils/saveCloudProject';
 import { useProjectAutoSave } from './hooks/useProjectAutoSave';
 import { useCloudProjectCleanup } from './hooks/useCloudProjectCleanup';
@@ -1532,6 +1538,18 @@ function CanvasDemoContent() {
   // Import audio file handler
   const handleImportAudio = () => importAudio({ state, dispatch, audioManagerRef });
 
+  // THE FILES PANEL (2026-11-30): the audio on this computer, dragged onto
+  // the tracks or added at the playhead — and files dropped from the desktop
+  const [filesPanelOpen, setFilesPanelOpen] = React.useState(false);
+  const fileImport = useFileImport({ state, dispatch, audioManagerRef, projectId: currentProjectId });
+  const fileBrowser = useFileBrowser({
+    open: filesPanelOpen && activeMenuItem !== 'home', cache: fileImport.cache, audioManagerRef, isPlaying, isRecording: state.isRecording,
+  });
+  useGuardStrayFileDrops();
+  const addFilesAtPlayhead = (items: AudioFileItem[]) => void fileImport.placeFiles(items, {
+    trackIndex: trackForAdding(state.tracks, state.focusedTrackIndex, state.selectedTrackIndices), time: state.playheadPosition,
+  });
+
   // Ctrl+S on a cloud project: PUT the current in-memory project state
   // back to adieu (audio buffers + tracks + master effects + thumbnail)
   // and mirror the new snapshot to IndexedDB. Same flow as the initial
@@ -1596,6 +1614,7 @@ function CanvasDemoContent() {
     onSaveWorkspace: activeMenuItem === 'home' || !madeWorkspace ? undefined : saveWorkspace,
     workspaceModified,
     onNewWorkspace: activeMenuItem === 'home' ? undefined : () => setWorkspaceDialog({ mode: 'new' }),
+    onToggleFiles: activeMenuItem === 'home' ? undefined : () => setFilesPanelOpen((open) => !open),
     onEditToolbars: activeMenuItem === 'home' ? undefined : () => { setBuilderBarId(null); openToolBank(); },
     onEditToolbarsAsList: activeMenuItem === 'home' ? undefined : () => { setBuilderBarId(null); setToolbarBuilderOpen(true); },
   });
@@ -2167,6 +2186,21 @@ function CanvasDemoContent() {
                 onEditAsList={() => { closeToolBank(); setToolbarBuilderOpen(true); }}
                 placement={placement}
                 os={preferences.operatingSystem}
+              />
+            ),
+          }}
+          files={{
+            isOpen: filesPanelOpen,
+            onClose: () => setFilesPanelOpen(false),
+            onDrop: (items, at) => void fileImport.placeFiles(items, at),
+            cache: fileImport.cache,
+            render: () => (
+              <FilesDockPanel
+                browser={fileBrowser}
+                cache={fileImport.cache}
+                os={preferences.operatingSystem === 'windows' ? 'windows' : 'macos'}
+                onAdd={addFilesAtPlayhead}
+                onAddToNewTracks={(items) => void fileImport.placeFiles(items, { trackIndex: null, time: state.playheadPosition })}
               />
             ),
           }}

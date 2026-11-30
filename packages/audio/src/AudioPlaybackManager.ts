@@ -927,10 +927,54 @@ export class AudioPlaybackManager {
   }
 
   /**
+   * THE FILES PANEL'S PREVIEW (2026-11-30): one buffer, off the transport —
+   * it neither moves the playhead nor takes the playback speed — through
+   * the same output device and master volume as everything else.
+   */
+  private preview: { source: AudioBufferSourceNode; startedAt: number; offset: number } | null = null;
+
+  async playPreview(buffer: AudioBuffer, offset = 0, onEnded?: () => void): Promise<void> {
+    this.stopPreview();
+    const context = Tone.getContext();
+    // (Nothing may land between the await and the start but a newer preview)
+    const token = ++this.previewToken;
+    await Tone.start();
+    if (token !== this.previewToken) return;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    Tone.connect(source, Tone.getDestination());
+    const from = Math.max(0, Math.min(offset, buffer.duration));
+    const preview = { source, startedAt: context.currentTime, offset: from };
+    source.onended = () => {
+      source.disconnect();
+      if (this.preview !== preview) return;
+      this.preview = null;
+      onEnded?.();
+    };
+    this.preview = preview;
+    source.start(0, from);
+  }
+  private previewToken = 0;
+
+  /** Stops the preview; its `onEnded` is not called */
+  stopPreview(): void {
+    this.previewToken += 1;
+    const preview = this.preview;
+    this.preview = null;
+    if (preview) { try { preview.source.stop(); } catch { /* already ended */ } }
+  }
+
+  /** Seconds into the previewed file, or null when none is playing */
+  getPreviewPosition(): number | null {
+    return this.preview ? this.preview.offset + (Tone.getContext().currentTime - this.preview.startedAt) : null;
+  }
+
+  /**
    * Clean up resources
    */
   cleanup(): void {
     this.stop();
+    this.stopPreview();
 
     // Dispose of all players and volumes
     this.players.forEach(player => player.dispose());

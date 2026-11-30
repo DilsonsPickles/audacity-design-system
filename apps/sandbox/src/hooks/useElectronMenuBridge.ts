@@ -41,6 +41,7 @@ export function useElectronMenuBridge(options: UseElectronMenuBridgeOptions): vo
     'view:toggle-piano-roll': () => menuByLabel.get('Show piano roll')?.(),
     'view:zoom-in': () => menuByLabel.get('Zoom in')?.(),
     'view:zoom-out': () => menuByLabel.get('Zoom out')?.(),
+    'view:files': () => menuByLabel.get('Files')?.(),
     'view:edit-toolbars': () => menuByLabel.get('Edit toolbars...')?.(),
     'view:edit-toolbars-list': () => menuByLabel.get('Edit toolbars as list...')?.(),
     'record:toggle-lead-in': () => menuByLabel.get('Enable lead in time')?.(),

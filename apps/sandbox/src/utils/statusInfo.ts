@@ -179,6 +179,9 @@ export const STATUS_INFO_RULES: ReadonlyArray<StatusInfoRule> = [
   { selector: '[aria-label="Effects panel"] button', line: (el) => (
     el.textContent?.trim() === 'Add effect' ? 'Add effect' : null
   ) },
+  // --- The Files panel (2026-11-30) ---
+  { selector: '.file-browser__row[data-kind="audio"]', line: 'Drag onto the tracks to add, double-click to add at the playhead.' },
+  { selector: '.file-browser__wave', line: 'Click to play from here.' },
 ];
 
 const lineOf = (rule: StatusInfoRule, el: Element, ctx: StatusInfoContext): string | null =>

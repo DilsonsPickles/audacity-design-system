@@ -20,6 +20,7 @@ export * from './constants';
  */
 export * from './Button';
 export * from './GhostButton';
+export * from './FileBrowserPanel';
 export * from './SplitButton';
 export * from './Icon';
 export * from './Knob';

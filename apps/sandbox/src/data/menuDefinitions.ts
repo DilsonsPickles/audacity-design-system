@@ -23,6 +23,8 @@ export interface MenuDefinitionDeps {
   resetWorkspaceLabel?: string;
   /** View › Edit toolbars… — the toolbar editor, from the menu bar and the
    *  palette (2026-11-18: the cog left the default layout) */
+  /** The Files panel (2026-11-30); absent on Home */
+  onToggleFiles?: () => void;
   onEditToolbars?: () => void;
   /** View › Edit toolbars as list… — the tree editor, the keyboard's way
    *  (2026-11-18: Edit toolbars… opens the tool bank) */
@@ -244,6 +246,7 @@ export function createMenuDefinitions(deps: MenuDefinitionDeps): Record<string, 
       shortcut: 'M',
       onClick: deps.onToggleMixer,
     },
+    ...(deps.onToggleFiles ? [{ label: 'Files', onClick: deps.onToggleFiles }] : []),
     {
       label: 'Keyboard map',
       onClick: deps.onOpenKeyboardMap,

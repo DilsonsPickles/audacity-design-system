@@ -6,6 +6,15 @@ export type MicrophoneAccessStatus = 'granted' | 'denied' | 'restricted' | 'not-
 
 declare global {
   interface Window {
+    /** The Files panel's read-only bridge (2026-11-30; fileBridge.cjs) */
+    electronFiles?: {
+      places: () => Promise<Array<{ id: string; name: string; removable: boolean }>>;
+      list: (id: string) => Promise<Array<{ id: string; name: string; kind: 'folder' | 'audio'; size?: number }>>;
+      read: (id: string) => Promise<Uint8Array>;
+      addFolder: () => Promise<{ id: string; name: string } | null>;
+      removeFolder: (id: string) => Promise<void>;
+      reveal: (id: string) => Promise<void>;
+    };
     electronShell?: {
       openNewWindow: () => void;
       /** The window has no native title bar: the app draws one, with the

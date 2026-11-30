@@ -151,6 +151,12 @@ export interface PreferencesState {
   /** The meters in a side toolbar: slim (the default) or wide (2026-11-18) */
   verticalMeterSize: 'slim' | 'wide';
 
+  // The Files panel (2026-11-30)
+  /** Selecting a file plays it */
+  fileBrowserAutoPlay: boolean;
+  /** The folder it was left in, from its place down; empty = the places */
+  fileBrowserTrail: Array<{ id: string; name: string }>;
+
   // Spectral Display
   enableSpectralSelection: boolean;
   spectralScale: string;
@@ -246,6 +252,10 @@ const defaultPreferences: PreferencesState = {
   playbackMeterOnToolbar: true,
   recordingMeterOnToolbar: false,
   verticalMeterSize: 'slim',
+
+  // The Files panel
+  fileBrowserAutoPlay: true,
+  fileBrowserTrail: [],
 
   // Spectral Display
   enableSpectralSelection: true,

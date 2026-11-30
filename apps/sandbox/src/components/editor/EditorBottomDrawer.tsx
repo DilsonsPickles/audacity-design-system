@@ -10,7 +10,7 @@ import { ClipPropertiesDockPanel } from './ClipPropertiesDockPanel';
 import { MixerDockPanel } from './MixerDockPanel';
 import { activeDrawerTab, visibleDrawerGroups, type DrawerGroup, type DrawerTarget } from '../../utils/drawerGroups';
 
-export type DrawerTabId = 'mixer' | 'piano-roll' | 'effects' | 'macros' | 'clip-properties' | 'toolbars';
+export type DrawerTabId = 'mixer' | 'piano-roll' | 'effects' | 'macros' | 'clip-properties' | 'toolbars' | 'files';
 
 export interface EditorBottomDrawerProps {
   /** Same TracksState object EditorLayout reads today — passed through
@@ -73,6 +73,10 @@ export interface EditorBottomDrawerProps {
   toolBank?: React.ReactNode;
   onCloseToolBank?: () => void;
   onToolBankMenuClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
+  /** The Files panel, when docked here (2026-11-30) */
+  files?: React.ReactNode;
+  onCloseFiles?: () => void;
+  onFilesMenuClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   /** A dockable panel's tab dragged UP out of the drawer's header: the
    *  host pops it into its OS window mid-gesture, as the side docks do
    *  (2026-10-02 — the drawer had no way out but the kebab menu). Only
@@ -127,6 +131,9 @@ export function EditorBottomDrawer({
   toolBank,
   onCloseToolBank,
   onToolBankMenuClick,
+  files,
+  onCloseFiles,
+  onFilesMenuClick,
   onTabTearOff,
 }: EditorBottomDrawerProps) {
   const dispatch = useTracksDispatch();
@@ -148,6 +155,7 @@ export function EditorBottomDrawer({
     macros: { id: 'macros', label: 'Macro manager' },
     'clip-properties': { id: 'clip-properties', label: 'Clip properties' },
     toolbars: { id: 'toolbars', label: 'Customise toolbars' },
+    files: { id: 'files', label: 'Files' },
   };
 
   // Close a drawer tab. The mixer is controlled by App.tsx's
@@ -167,6 +175,8 @@ export function EditorBottomDrawer({
       onCloseClipProperties?.();
     } else if (tabId === 'toolbars') {
       onCloseToolBank?.();
+    } else if (tabId === 'files') {
+      onCloseFiles?.();
     }
   };
 
@@ -224,6 +234,7 @@ export function EditorBottomDrawer({
       {tab === 'macros' && macrosOpen && <MacrosDockPanel placement="end" />}
       {tab === 'clip-properties' && clipPropertiesOpen && <ClipPropertiesDockPanel placement="end" layout="columns" />}
       {tab === 'toolbars' && toolBank}
+      {tab === 'files' && files}
 
       {/* Mixer content */}
       {tab === 'mixer' && mixerOpen && (
@@ -442,7 +453,7 @@ export function EditorBottomDrawer({
                 onTabChange={(tabId) => onActivateTab(tabId as DrawerTabId)}
                 onTabReorder={(newTabs) => onReorderGroup(group.id, newTabs.map((t) => t.id as DrawerTabId))}
                 onTabTearOff={onTabTearOff
-                  ? (tabId, e) => { if (tabId === 'mixer' || tabId === 'effects' || tabId === 'macros' || tabId === 'clip-properties' || tabId === 'toolbars') onTabTearOff(tabId, e); }
+                  ? (tabId, e) => { if (tabId === 'mixer' || tabId === 'effects' || tabId === 'macros' || tabId === 'clip-properties' || tabId === 'toolbars' || tabId === 'files') onTabTearOff(tabId, e); }
                   : undefined}
                 onMenuClick={activeTab === 'mixer' && onMixerMenuClick
                   ? onMixerMenuClick
@@ -454,6 +465,8 @@ export function EditorBottomDrawer({
                   ? onClipPropertiesMenuClick
                   : activeTab === 'toolbars' && onToolBankMenuClick
                   ? onToolBankMenuClick
+                  : activeTab === 'files' && onFilesMenuClick
+                  ? onFilesMenuClick
                   : (e) => {
                     const rect = e.currentTarget.getBoundingClientRect();
                     setTabMenu({ x: rect.right, y: rect.bottom, tab: activeTab });

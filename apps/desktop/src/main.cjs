@@ -18,7 +18,8 @@
 //     cross-origin fetch the sandbox makes.
 // A loopback http server sidesteps all three with no allowlist changes.
 
-const { app, BrowserWindow, shell, Menu, ipcMain, systemPreferences, nativeTheme } = require('electron');
+const { app, BrowserWindow, shell, Menu, ipcMain, systemPreferences, nativeTheme, dialog } = require('electron');
+const { createFileBridge } = require('./fileBridge.cjs');
 const path = require('node:path');
 const net = require('node:net');
 
@@ -338,6 +339,7 @@ function setApplicationMenu() {
         { type: 'separator' },
         // the toolbar editor's menu-bar door (2026-11-18: the cog left the
         // default layout)
+        { label: 'Files', click: send('view:files') },
         { label: 'Edit Toolbars…', click: send('view:edit-toolbars') },
         { label: 'Edit Toolbars as List…', click: send('view:edit-toolbars-list') },
         { type: 'separator' },
@@ -436,6 +438,31 @@ ipcMain.handle('mic:open-settings', () => shell.openExternal(
     ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone'
     : 'ms-settings:privacy-microphone',
 ));
+
+// THE FILES PANEL (2026-11-30): read-only, inside its own folders only — see
+// fileBridge.cjs. Built on first use, since app.getPath needs a ready app.
+let fileBridge = null;
+const files = () => {
+  fileBridge ??= createFileBridge({
+    standardPlaces: () => [['music', 'Music'], ['downloads', 'Downloads'], ['desktop', 'Desktop'], ['documents', 'Documents']]
+      .map(([key, name]) => ({ path: app.getPath(key), name })),
+    storeFile: path.join(app.getPath('userData'), 'file-browser-folders.json'),
+    pickFolder: async () => {
+      const options = { properties: ['openDirectory'], buttonLabel: 'Add' };
+      const parent = BrowserWindow.getFocusedWindow();
+      const result = parent ? await dialog.showOpenDialog(parent, options) : await dialog.showOpenDialog(options);
+      return result.canceled ? null : result.filePaths[0] ?? null;
+    },
+    reveal: (target) => shell.showItemInFolder(target),
+  });
+  return fileBridge;
+};
+ipcMain.handle('files:places', () => files().places());
+ipcMain.handle('files:list', (_e, target) => files().list(target));
+ipcMain.handle('files:read', (_e, target) => files().read(target));
+ipcMain.handle('files:add-folder', () => files().addFolder());
+ipcMain.handle('files:remove-folder', (_e, id) => files().removeFolder(id));
+ipcMain.handle('files:reveal', (_e, target) => files().reveal(target));
 
 /** The frameless child window a dropdown list drops into — positioned by
  *  the renderer at screen coordinates, exactly the list's size, closed by

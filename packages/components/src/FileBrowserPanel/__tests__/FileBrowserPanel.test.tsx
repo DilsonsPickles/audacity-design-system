@@ -1,0 +1,119 @@
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
+import { ThemeProvider } from '../../ThemeProvider/ThemeProvider';
+import { AccessibilityProfileProvider } from '../../contexts/AccessibilityProfileContext';
+import { FileBrowserPanel, type FileBrowserPanelProps, type FileBrowserRow } from '../FileBrowserPanel';
+
+afterEach(cleanup);
+
+const ROWS: FileBrowserRow[] = [
+  { id: 'd', name: 'Loops', kind: 'folder' },
+  { id: 'a', name: 'a.wav', kind: 'audio', detail: '4.2 MB' },
+  { id: 'b', name: 'b.wav', kind: 'audio' },
+  { id: 'c', name: 'c.wav', kind: 'audio' },
+];
+
+function setup(over: Partial<FileBrowserPanelProps> = {}) {
+  const spies = {
+    onRetry: vi.fn(), onQueryChange: vi.fn(), onSelectionChange: vi.fn(), onOpenFolder: vi.fn(), onGoTo: vi.fn(), onAdd: vi.fn(),
+    onAddFolder: vi.fn(), onRowContextMenu: vi.fn(), onDragStart: vi.fn(), onPreviewToggle: vi.fn(), onPreviewSeek: vi.fn(), onAutoPlayChange: vi.fn(),
+  };
+  function Host() {
+    const [selected, setSelected] = React.useState<string[]>([]);
+    return (
+      <FileBrowserPanel
+        trail={[{ id: 'm', name: 'Music' }, { id: 's', name: 'Samples' }]} rows={ROWS} status="ready" query="" preview={null}
+        getPreviewPosition={() => null} autoPlay selectedIds={new Set(selected)} {...spies} {...over}
+        onSelectionChange={(ids, o) => { setSelected(ids); spies.onSelectionChange(ids, o); }}
+      />
+    );
+  }
+  const { container } = render(<ThemeProvider><AccessibilityProfileProvider initialProfileId="au4-tab-groups"><Host /></AccessibilityProfileProvider></ThemeProvider>);
+  const list = container.querySelector('[role="listbox"]') as HTMLElement;
+  const row = (id: string) => container.querySelector(`[data-file-row="${id}"]`) as HTMLElement;
+  const click = (id: string, init: MouseEventInit = {}) => { fireEvent.mouseDown(row(id), init); fireEvent.click(row(id), { detail: 1, ...init }); };
+  const key = (k: string, init: KeyboardEventInit = {}) => fireEvent.keyDown(list, { key: k, ...init });
+  return { container, list, row, click, key, ...spies };
+}
+
+describe('FileBrowserPanel', () => {
+  it('a press selects without a preview (it may be a drag); the click previews; a folder opens', () => {
+    const t = setup();
+    fireEvent.mouseDown(t.row('a'));
+    expect(t.onSelectionChange).toHaveBeenLastCalledWith(['a'], { preview: false });
+    fireEvent.click(t.row('a'), { detail: 1 });
+    expect(t.onSelectionChange).toHaveBeenLastCalledWith(['a'], { preview: true });
+    t.click('d');
+    expect(t.onOpenFolder).toHaveBeenCalledWith(ROWS[0]);
+  });
+
+  it('Shift+click takes the range, Cmd+click toggles, Cmd+A takes every file and no folder', () => {
+    const t = setup();
+    t.click('a'); t.click('c', { shiftKey: true });
+    expect(t.onSelectionChange).toHaveBeenLastCalledWith(['a', 'b', 'c'], { preview: false });
+    t.click('b', { metaKey: true });
+    expect(t.onSelectionChange).toHaveBeenLastCalledWith(['a', 'c'], { preview: false });
+    t.key('a', { metaKey: true });
+    expect(t.onSelectionChange).toHaveBeenLastCalledWith(['a', 'b', 'c'], { preview: false });
+  });
+
+  it('the arrows walk and preview; Shift extends; Enter opens a folder or adds the selection', () => {
+    const t = setup();
+    act(() => t.list.focus());
+    t.key('ArrowDown');
+    expect(t.onSelectionChange).toHaveBeenLastCalledWith(['d'], { preview: false });
+    t.key('Enter');
+    expect(t.onOpenFolder).toHaveBeenCalledWith(ROWS[0]);
+    t.key('ArrowDown');
+    expect(t.onSelectionChange).toHaveBeenLastCalledWith(['a'], { preview: true });
+    t.key('ArrowDown', { shiftKey: true });
+    expect(t.onSelectionChange).toHaveBeenLastCalledWith(['a', 'b'], { preview: false });
+    t.key('Enter');
+    expect(t.onAdd).toHaveBeenCalledWith(['a', 'b']);
+  });
+
+  it('→ plays a file, ← goes up, and its keys never reach the app; Space does', () => {
+    const t = setup();
+    const heard = vi.fn();
+    const listen = (e: KeyboardEvent) => heard(e.key);
+    document.addEventListener('keydown', listen);
+    t.click('a');
+    for (const k of ['ArrowRight', 'ArrowLeft', 'Enter', ' ']) t.key(k);
+    document.removeEventListener('keydown', listen);
+    expect(t.onPreviewToggle).toHaveBeenCalledWith('a');
+    expect(t.onGoTo).toHaveBeenCalledWith(0);
+    expect(heard.mock.calls.map((c) => c[0])).toEqual([' ']);
+  });
+
+  it('a double-click adds the file; a drag carries the selection, or the row alone outside it', () => {
+    const t = setup();
+    fireEvent.doubleClick(t.row('b'));
+    expect(t.onAdd).toHaveBeenCalledWith(['b']);
+    t.click('a'); t.click('b', { shiftKey: true });
+    fireEvent.dragStart(t.row('a'));
+    expect(t.onDragStart.mock.calls[0][0]).toEqual(['a', 'b']);
+    fireEvent.dragStart(t.row('c'));
+    expect(t.onDragStart.mock.calls[1][0]).toEqual(['c']);
+    expect(t.row('d').getAttribute('draggable')).toBe('false');
+  });
+
+  it('the preview strip plays from where it is pressed and says what it cannot read', () => {
+    const t = setup({ preview: { id: 'a', name: 'a.wav', status: 'ready', duration: 10, peaks: [0.2, 1] } });
+    const wave = t.container.querySelector('[role="slider"]') as HTMLElement;
+    wave.getBoundingClientRect = () => ({ left: 100, width: 200 }) as DOMRect;
+    fireEvent(wave, new MouseEvent('pointerdown', { bubbles: true, clientX: 150, button: 0 }));
+    expect(t.onPreviewSeek).toHaveBeenCalledWith('a', 2.5);
+    const bad = setup({ preview: { id: 'a', name: 'a.wav', status: 'error', duration: 0, peaks: [] } });
+    expect(bad.container.textContent).toContain('This file could not be read as audio');
+  });
+
+  it('an error offers Try again; no places offers Add a folder', () => {
+    const t = setup({ status: 'error', error: 'Nope', rows: [] });
+    fireEvent.click([...t.container.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!);
+    expect(t.onRetry).toHaveBeenCalled();
+    const empty = setup({ trail: [], rows: [] });
+    fireEvent.click([...empty.container.querySelectorAll('button')].find((b) => b.textContent === 'Add a folder…')!);
+    expect(empty.onAddFolder).toHaveBeenCalled();
+  });
+});

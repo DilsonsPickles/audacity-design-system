@@ -29,6 +29,10 @@ import { computeCanvasHeights } from '../utils/canvasLayout';
 import { resolveSnapGuideline } from '../utils/snapGuideline';
 import { nearestFadeAlignment, nearestClipEdge, FADE_ALIGN_THRESHOLD_PX } from '../utils/fadeAlignment';
 import { snapToGrid } from '../utils/snapToGrid';
+import { useFileDrop } from '../files/useFileDrop';
+import type { AudioFileItem, DecodeCache } from '../files/decodeAudio';
+import type { FilePlacement } from '../files/planPlacement';
+import { FileDropGhosts } from './canvas/FileDropGhosts';
 import { deriveEnvelopePointSizes } from '../utils/envelopePointSizes';
 import { useDragHighlightIds } from '../hooks/useDragHighlightIds';
 import { effectiveTrackHeight } from '../utils/trackFolders';
@@ -171,6 +175,9 @@ export interface CanvasProps {
    * @default false
    */
   snapEnabled?: boolean;
+  /** Audio files dropped on the canvas, from the Files panel or the desktop (2026-11-30) */
+  onFilesDrop?: (items: AudioFileItem[], at: FilePlacement) => void;
+  fileDecodeCache?: DecodeCache;
   /**
    * Frequency scale for spectrogram rendering and ruler
    * @default 'mel'
@@ -244,6 +251,8 @@ export function Canvas({
   timeFormat = 'beats-measures',
   snap = { subdivision: 1 },
   snapEnabled = false,
+  onFilesDrop,
+  fileDecodeCache,
   spectrogramScale = 'mel',
   onEnterTrackPanel,
   onShiftTabFromTrack,
@@ -496,6 +505,12 @@ export function Canvas({
     [timeFormat, bpm, beatsPerMeasure, noteValue, snap, pixelsPerSecond],
   );
 
+  // FILES DROPPED HERE (2026-11-30), from the Files panel or the desktop
+  const fileDrop = useFileDrop({
+    containerRef, tracks, pixelsPerSecond, leftPadding, topGap: TOP_GAP, trackGap: TRACK_GAP, defaultTrackHeight: DEFAULT_TRACK_HEIGHT,
+    snapEnabled, snapTime, alignTime, cache: fileDecodeCache, onDrop: onFilesDrop,
+  });
+
   // Whichever drag is active reports its snap target; we render at
   // most one guideline. Cyan for grid snap, yellow for alignment snap.
   const { time: snapGuidelineTime, kind: snapGuidelineKind } = resolveSnapGuideline(
@@ -504,7 +519,7 @@ export function Canvas({
     { time: stretchSnapGuidelineTime, kind: stretchSnapGuidelineKind },
     { time: fadeSnapGuideline?.time ?? null, kind: fadeSnapGuideline?.kind ?? null },
     { time: selectionSnapGuideline?.time ?? null, kind: selectionSnapGuideline?.kind ?? null },
-    { time: hoverSnapTime, kind: hoverSnapTime !== null ? 'alignment' : null },
+    { time: fileDrop.preview?.alignedTime ?? hoverSnapTime, kind: (fileDrop.preview?.alignedTime ?? hoverSnapTime) !== null ? 'alignment' : null },
   );
   const snapGuidelineColor = snapGuidelineKind === 'grid' ? '#22D3EE' : '#FFD60A';
   const snapGuidelineShadow = snapGuidelineKind === 'grid'
@@ -908,6 +923,7 @@ export function Canvas({
       <div
         ref={containerRef}
         {...canvasHandlers}
+        {...fileDrop.handlers}
         // Extend the inner (event-attached) container all the way to
         // the bottom of the visible canvas — including the scroll
         // buffer below the last track and the viewport minHeight.
@@ -984,6 +1000,8 @@ export function Canvas({
           beginCmdMove={beginCmdMove}
           buildTrackForDrop={buildTrackForDrop}
         />
+
+        {fileDrop.preview && <FileDropGhosts ghosts={fileDrop.preview.ghosts} color={theme.accent.primary} />}
 
         {/* Right-drag marquee rectangle. Rendered above tracks but
             below any UI chrome. Skipped when null so the DOM stays

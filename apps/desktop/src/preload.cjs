@@ -39,6 +39,17 @@ contextBridge.exposeInMainWorld('electronShell', {
   },
 });
 
+// The Files panel (2026-11-30): read-only, and only inside the folders on
+// its list — main decides (fileBridge.cjs), never the renderer.
+contextBridge.exposeInMainWorld('electronFiles', {
+  places: () => ipcRenderer.invoke('files:places'),
+  list: (id) => ipcRenderer.invoke('files:list', id),
+  read: (id) => ipcRenderer.invoke('files:read', id),
+  addFolder: () => ipcRenderer.invoke('files:add-folder'),
+  removeFolder: (id) => ipcRenderer.invoke('files:remove-folder', id),
+  reveal: (id) => ipcRenderer.invoke('files:reveal', id),
+});
+
 // Browser-first sign-in (RFC 8252 loopback). The renderer opens muse-id's
 // /authorize in the SYSTEM browser; the redirect back lands on this app's
 // loopback server, which relays `{ code, state, error }` here over IPC so

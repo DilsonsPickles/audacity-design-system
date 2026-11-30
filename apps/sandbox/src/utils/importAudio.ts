@@ -1,5 +1,6 @@
 import type React from 'react';
-import { buildClipWaveforms } from './clipWaveforms';
+import { buildFileClip, decodeAudio } from '../files/decodeAudio';
+import { clipNameOf } from '../files/audioFileTypes';
 import type { TracksState, TracksAction } from '../contexts/TracksContext';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 import { toast } from '@audacity-ui/components';
@@ -13,7 +14,7 @@ export interface ImportAudioDeps {
 export function importAudio({ state, dispatch, audioManagerRef }: ImportAudioDeps): void {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = 'audio/*';
+  input.accept = 'audio/*,.aif,.aiff,.aifc';
   input.onchange = async () => {
     const file = input.files?.[0];
     if (!file) return;
@@ -28,14 +29,10 @@ export function importAudio({ state, dispatch, audioManagerRef }: ImportAudioDep
       const arrayBuffer = await file.arrayBuffer();
 
       toast.updateProgress(toastId, 40, 'Decoding audio…');
-      // Use a fresh AudioContext for decoding to avoid issues with Tone.js context state
-      const decodeCtx = new AudioContext();
-      const audioBuffer = await decodeCtx.decodeAudioData(arrayBuffer);
-      await decodeCtx.close();
+      const audioBuffer = await decodeAudio(arrayBuffer);
 
       toast.updateProgress(toastId, 70, 'Building waveform…');
       const duration = audioBuffer.duration;
-      const isStereo = audioBuffer.numberOfChannels >= 2;
 
       // Pick a target track — use first selected audio track, or first audio track
       let trackIndex = state.selectedTrackIndices.find(
@@ -53,35 +50,9 @@ export function importAudio({ state, dispatch, audioManagerRef }: ImportAudioDep
       const newClipId = Date.now();
       audioManager.addClipBuffer(newClipId, audioBuffer);
 
-      // Display waveforms are decimated peak/RMS arrays (see clipWaveforms);
-      // playback reads the AudioBuffer registered above, never these.
-      const left = buildClipWaveforms(audioBuffer.getChannelData(0));
-      const right = isStereo ? buildClipWaveforms(audioBuffer.getChannelData(1)) : null;
       const startTime = state.playheadPosition;
-
-      const clipName = file.name.replace(/\.[^/.]+$/, '');
-
-      const newClip = right ? {
-        id: newClipId,
-        name: clipName,
-        start: startTime,
-        duration,
-        waveformLeft: left.waveform,
-        waveformRight: right.waveform,
-        waveformLeftRms: left.rms,
-        waveformRightRms: right.rms,
-        envelopePoints: [],
-        fullDuration: duration,
-      } : {
-        id: newClipId,
-        name: clipName,
-        start: startTime,
-        duration,
-        waveform: left.waveform,
-        waveformRms: left.rms,
-        envelopePoints: [],
-        fullDuration: duration,
-      };
+      const clipName = clipNameOf(file.name);
+      const newClip = { ...buildFileClip(newClipId, clipName, audioBuffer), start: startTime };
 
       toast.updateProgress(toastId, 100, 'Done');
 
