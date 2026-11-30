@@ -38,7 +38,7 @@ export function FilesDockPanel({ browser, cache, os, onAdd, onAddToNewTracks }: 
         onGoTo={browser.onGoTo}
         onAdd={(ids) => onAdd(browser.itemsOf(ids))}
         onAddFolder={browser.onAddFolder}
-        onToggleFavourite={browser.onToggleFavourite}
+        onToggleFavourite={() => browser.onToggleFavourite(null)}
         isFavourite={browser.isFavourite}
         onRowContextMenu={(row, x, y) => setMenu({ row, x, y })}
         onDragStart={(ids, e) => {

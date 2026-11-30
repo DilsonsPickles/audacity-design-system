@@ -24,8 +24,7 @@ export interface FileBrowserRow {
   kind: 'place' | 'folder' | 'audio';
   /** The quiet text at the row's end (a file's size) */
   detail?: string;
-  /** A folder that can be starred, and whether it is (2026-11-30, "let me
-   *  set 'favourite folders'") — absent = it cannot be */
+  /** A folder that can be a favourite, and whether it is — absent = it cannot be */
   favourite?: boolean;
   /** The heading it sits under; rows of a group follow one another */
   group?: string;
@@ -59,8 +58,8 @@ export interface FileBrowserPanelProps {
   /** Add these files to the project */
   onAdd: (ids: string[]) => void;
   onAddFolder: () => void;
-  /** Star or unstar a folder: a row, or (null) the folder shown */
-  onToggleFavourite: (row: FileBrowserRow | null) => void;
+  /** Star or unstar the folder shown */
+  onToggleFavourite: () => void;
   /** The folder shown is a favourite */
   isFavourite: boolean;
   onRowContextMenu?: (row: FileBrowserRow, x: number, y: number) => void;
@@ -297,19 +296,10 @@ export function FileBrowserPanel({
       </span>
       <span className="file-browser__name" title={row.name}>{row.name}</span>
       {row.detail && <span className="file-browser__detail">{row.detail}</span>}
-      {/* The pointer's star; the keyboard's is the row menu and the header */}
-      {row.favourite !== undefined && (
-        <span
-          className="file-browser__row-star"
-          data-on={row.favourite ? '' : undefined}
-          data-row-star
-          aria-hidden="true"
-          title={row.favourite ? 'Remove from favourites' : 'Add to favourites'}
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); onToggleFavourite(row); }}
-        >
-          <Icon name={row.favourite ? 'star-filled' : 'star'} size={16} />
-        </span>
+      {/* A MARKER, never a button ("too easy to un-favourite a folder"): the
+          star inside the folder, and the row menu, are what change it */}
+      {row.favourite && !atPlaces && (
+        <span className="file-browser__row-star" data-row-star role="img" aria-label="Favourite"><Icon name="star-filled" size={16} /></span>
       )}
       {row.kind !== 'audio' && <span className="file-browser__open" aria-hidden="true"><Icon name="chevron-right" size={16} /></span>}
     </div>
@@ -357,7 +347,7 @@ export function FileBrowserPanel({
         </nav>
         {!atPlaces && (
           <span className="file-browser__star" data-on={isFavourite ? '' : undefined}>
-            <GhostButton size="compact" icon={isFavourite ? 'star-filled' : 'star'} ariaLabel={isFavourite ? 'Remove from favourites' : 'Add to favourites'} onClick={() => onToggleFavourite(null)} />
+            <GhostButton size="compact" icon={isFavourite ? 'star-filled' : 'star'} ariaLabel={isFavourite ? 'Remove from favourites' : 'Add to favourites'} onClick={onToggleFavourite} />
           </span>
         )}
         {atPlaces && <GhostButton size="compact" icon="plus" ariaLabel="Add a folder" onClick={onAddFolder} />}

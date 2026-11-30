@@ -26,7 +26,5 @@
 .file-browser__wave-played { fill: var(--fb-accent); }
 .file-browser__time { flex: none; min-width: 32px; text-align: right; color: var(--fb-text-secondary); font-variant-numeric: tabular-nums; }
 .file-browser__group { padding: 8px 8px 4px; font-size: 11px; font-weight: 600; color: var(--fb-text-secondary); }
-.file-browser__row-star { display: inline-flex; flex: none; padding: 4px; margin: 0 -4px; border-radius: 2px; color: var(--fb-icon); opacity: 0; transition: opacity 0.06s; cursor: pointer; }
-.file-browser__row:hover .file-browser__row-star { opacity: 0.6; }
-.file-browser__row-star[data-on], .file-browser__row .file-browser__row-star:hover { opacity: 1; }
-.file-browser__row-star[data-on], .file-browser__star[data-on] .icon { color: var(--fb-accent); }
+.file-browser__row-star { display: inline-flex; flex: none; }
+.file-browser__row-star, .file-browser__star[data-on] .icon { color: var(--fb-accent); }

@@ -108,16 +108,21 @@ describe('FileBrowserPanel', () => {
     expect(bad.container.textContent).toContain('This file could not be read as audio');
   });
 
-  it('a folder’s star toggles it without opening it; the header’s is the folder shown; files have none', () => {
-    const rows: FileBrowserRow[] = [{ ...ROWS[0], favourite: true }, ROWS[1]];
+  it('a favourite’s row wears a star that is only a marker; the star inside the folder is what changes it', () => {
+    const rows: FileBrowserRow[] = [{ ...ROWS[0], favourite: true }, { id: 'e', name: 'Vox', kind: 'folder', favourite: false }, ROWS[1]];
     const t = setup({ rows, isFavourite: true });
     const star = t.row('d').querySelector('[data-row-star]') as HTMLElement;
     fireEvent.mouseDown(star); fireEvent.click(star, { detail: 1 });
-    expect(t.onToggleFavourite).toHaveBeenLastCalledWith(rows[0]);
-    expect(t.onOpenFolder).not.toHaveBeenCalled();
-    expect(t.row('a').querySelector('[data-row-star]')).toBeNull();
+    expect(t.onToggleFavourite).not.toHaveBeenCalled();
+    expect(t.onOpenFolder).toHaveBeenCalledWith(rows[0]);
+    expect(t.container.querySelectorAll('[data-row-star]')).toHaveLength(1);
     fireEvent.click(t.container.querySelector('button[aria-label="Remove from favourites"]')!);
-    expect(t.onToggleFavourite).toHaveBeenLastCalledWith(null);
+    expect(t.onToggleFavourite).toHaveBeenCalledTimes(1);
+  });
+
+  it('the favourites list itself needs no stars', () => {
+    const t = setup({ trail: [], rows: [{ id: 'f', name: 'Loops', kind: 'place', group: 'Favourites', favourite: true }] });
+    expect(t.container.querySelector('[data-row-star]')).toBeNull();
   });
 
   it('groups rows under their headings, the arrows walking straight through; Home goes back to them', () => {
