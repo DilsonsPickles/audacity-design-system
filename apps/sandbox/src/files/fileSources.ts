@@ -44,6 +44,8 @@ export function desktopSource(api: NonNullable<Window['electronFiles']>): FileSo
     list: async (id) => sortEntries(await api.list(id)),
     read: async (id) => {
       const bytes = await api.read(id);
+      // (the whole of its buffer, as it arrives over the bridge: no copy)
+      if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength) return bytes.buffer as ArrayBuffer;
       return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
     },
     addFolder: () => api.addFolder(),

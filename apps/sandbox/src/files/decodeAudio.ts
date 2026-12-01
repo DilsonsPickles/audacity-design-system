@@ -1,15 +1,35 @@
 import type { Clip } from '../contexts/TracksContext';
 import { buildClipWaveforms } from '../utils/clipWaveforms';
-import { isAiff, parseAiff } from './aiff';
+import { isAiff, parseAiff, type PcmAudio } from './aiff';
+import { isWav, parseWav } from './wav';
+
+function bufferOf(pcm: PcmAudio): AudioBuffer {
+  const buffer = new AudioBuffer({ length: Math.max(1, pcm.channels[0].length), numberOfChannels: pcm.channels.length, sampleRate: pcm.sampleRate });
+  pcm.channels.forEach((c, i) => buffer.getChannelData(i).set(c));
+  return buffer;
+}
 
 /** A file's bytes as audio. Throws when they are not audio we can read. */
 export async function decodeAudio(data: ArrayBuffer): Promise<AudioBuffer> {
   if (isAiff(data)) {
     const pcm = parseAiff(data);
     if (!pcm) throw new Error('This kind of AIFF file cannot be read');
-    const buffer = new AudioBuffer({ length: Math.max(1, pcm.channels[0].length), numberOfChannels: pcm.channels.length, sampleRate: pcm.sampleRate });
-    pcm.channels.forEach((c, i) => buffer.getChannelData(i).set(c));
-    return buffer;
+    return bufferOf(pcm);
+  }
+  // WAV PCM is read by hand too (2026-12-01): about ten times quicker than
+  // the browser's decoder, and at the file's own rate. One it cannot read
+  // (compressed, or a rate an AudioBuffer will not take) goes on to it
+  if (isWav(data)) {
+    try {
+      // straight into the buffer's own channels
+      let buffer: AudioBuffer | null = null;
+      const pcm = await parseWav(data, (numberOfChannels, frames, sampleRate) => {
+        const made = new AudioBuffer({ length: Math.max(1, frames), numberOfChannels, sampleRate });
+        buffer = made;
+        return Array.from({ length: numberOfChannels }, (_, c) => made.getChannelData(c));
+      });
+      if (pcm && buffer) return buffer;
+    } catch { /* the browser's decoder, below */ }
   }
   // Use a fresh AudioContext for decoding to avoid issues with Tone.js context state
   const decodeCtx = new AudioContext();
