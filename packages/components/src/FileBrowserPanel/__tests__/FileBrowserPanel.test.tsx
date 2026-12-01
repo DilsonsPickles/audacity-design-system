@@ -171,6 +171,23 @@ describe('FileBrowserPanel', () => {
     expect(top.container.querySelector('button[aria-label="Up to Folders"]')).not.toBeNull();
   });
 
+  it('the path runs along the foot, the Finder\'s: every folder down to this one, each above it a way back (2026-12-01)', () => {
+    const t = setup({ trail: [{ id: 'm', name: 'Music' }, { id: 's', name: 'Samples' }, { id: 'k', name: 'Kicks' }] });
+    const path = t.container.querySelector('nav[aria-label="Path"]') as HTMLElement;
+    const steps = [...path.querySelectorAll('[data-path-step]')];
+    expect(steps.map((s) => [s.lastElementChild!.textContent, s.tagName, s.getAttribute('aria-current')])).toEqual([
+      ['Music', 'BUTTON', null], ['Samples', 'BUTTON', null], ['Kicks', 'SPAN', 'location'],
+    ]);
+    fireEvent.click(steps[0]);
+    expect(t.onGoTo).toHaveBeenLastCalledWith(0);
+    fireEvent.click(steps[1]);
+    expect(t.onGoTo).toHaveBeenLastCalledWith(1);
+    // it is the panel's last row
+    expect(t.container.querySelector('[data-file-browser]')!.lastElementChild).toBe(path);
+    cleanup();
+    expect(setup({ trail: [], rows: [] }).container.querySelector('nav[aria-label="Path"]')).toBeNull();
+  });
+
   it('an error offers Try again; no places offers Add a folder', () => {
     const t = setup({ status: 'error', error: 'Nope', rows: [] });
     fireEvent.click([...t.container.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!);

@@ -46,3 +46,13 @@
 .file-browser__column-edge { position: absolute; top: 0; bottom: 0; right: -4px; width: 7px; z-index: 1; cursor: col-resize; touch-action: none; }
 .file-browser__column .file-browser__row[data-open]:not([aria-selected='true']) { background: color-mix(in srgb, var(--fb-text) 12%, transparent); }
 .file-browser__list[data-no-focus-frame]:focus-visible { outline: none; }
+/* The path bar: the panel's last row. Short of room, the folders above give
+   way first (down to their icons) and this one last */
+.file-browser__path { display: flex; align-items: center; gap: 4px; flex: none; height: 24px; box-sizing: border-box; padding: 0 12px; border-top: 1px solid var(--fb-border); overflow: hidden; white-space: nowrap; color: var(--fb-text-secondary); }
+.file-browser__path-step { display: inline-flex; align-items: center; gap: 4px; flex: 0 1000 auto; min-width: 14px; overflow: hidden; padding: 0; border: 0; border-radius: 2px; background: none; font: inherit; color: inherit; }
+.file-browser__path-step .icon { flex: none; }
+.file-browser__path-step > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.file-browser__path-step[aria-current] { flex-shrink: 1; }
+button.file-browser__path-step { cursor: pointer; }
+button.file-browser__path-step:hover { color: var(--fb-text); }
+.file-browser__path-next { flex: none; opacity: 0.7; }

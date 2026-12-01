@@ -125,6 +125,15 @@ describe('the Files panel as columns', () => {
     expect(into).not.toHaveBeenCalled();
   });
 
+  it('the path bar is under the columns too, there (empty) before a folder is opened so nothing jumps', () => {
+    const t = setup();
+    const path = t.container.querySelector('nav[aria-label="Path"]') as HTMLElement;
+    expect([...path.querySelectorAll('[data-path-step]')].map((s) => s.lastElementChild!.textContent)).toEqual(['Music', 'Loops']);
+    cleanup();
+    const top = setup({ trail: [], columns: [PLACES], rows: PLACES.rows });
+    expect(top.container.querySelector('nav[aria-label="Path"]')!.children).toHaveLength(0);
+  });
+
   it('a row’s menu says which column it is in', () => {
     const t = setup();
     fireEvent.contextMenu(t.row('v'), { clientX: 5, clientY: 6 });

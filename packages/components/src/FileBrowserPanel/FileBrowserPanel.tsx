@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTheme } from '../ThemeProvider';
 import { isLightColour } from '../utils/isLightColour';
+import { Icon } from '../Icon';
 import { GhostButton } from '../GhostButton';
 import { SearchField } from '../SearchField';
 import { FileList } from './FileList';
@@ -122,6 +123,24 @@ export function FileBrowserPanel({
       }}
     />
   );
+  // THE PATH BAR (2026-12-01, "we need breadcrumb back. Look at macOS's path
+  // thing at the bottom"): every folder from the place down to this one, as
+  // the Finder's — each above this one a click back to it
+  const pathBar = (
+    <nav className="file-browser__path" aria-label="Path">
+      {trail.map((step, i) => {
+        const content = <><Icon name="folder" size={14} /><span>{step.name}</span></>;
+        return (
+          <React.Fragment key={step.id}>
+            {i > 0 && <span className="file-browser__path-next" aria-hidden="true">›</span>}
+            {i < trail.length - 1
+              ? <button type="button" className="file-browser__path-step" data-path-step title={step.name} onClick={() => onGoTo(i)}>{content}</button>
+              : <span className="file-browser__path-step" data-path-step aria-current="location" title={step.name}>{content}</span>}
+          </React.Fragment>
+        );
+      })}
+    </nav>
+  );
   const foot = (
     <div className="file-browser__foot">
       <PreviewStrip preview={preview} getPosition={getPreviewPosition} onToggle={onPreviewToggle} onSeek={onPreviewSeek} autoPlay={autoPlay} onAutoPlayChange={onAutoPlayChange} />
@@ -180,6 +199,7 @@ export function FileBrowserPanel({
             lastListRef={listRef}
           />
           {foot}
+          {pathBar}
         </>
       ) : (
         <>
@@ -223,6 +243,7 @@ export function FileBrowserPanel({
             listRef={listRef}
           />
           {!atPlaces && foot}
+          {!atPlaces && pathBar}
         </>
       )}
     </div>
