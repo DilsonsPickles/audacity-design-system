@@ -159,6 +159,19 @@ describe('FileBrowserPanel', () => {
     expect(deep.onGoTo).toHaveBeenCalledWith(-1);
   });
 
+  it('the header is the way up, the folder\'s name and its star: the arrow says where it goes, and no parent name repeats it (2026-12-01)', () => {
+    const t = setup();
+    const up = t.container.querySelector('button[aria-label="Up to Music"]') as HTMLElement;
+    expect((up.parentElement as HTMLElement).title).toBe('Up to Music');
+    fireEvent.click(up);
+    expect(t.onGoTo).toHaveBeenCalledWith(0);
+    expect(t.container.querySelector('.file-browser__trail')!.textContent).toBe('Samples');
+    expect(t.container.querySelector('.file-browser__head')!.textContent).not.toContain('Music');
+    cleanup();
+    const top = setup({ trail: [{ id: 'm', name: 'Music' }] });
+    expect(top.container.querySelector('button[aria-label="Up to Folders"]')).not.toBeNull();
+  });
+
   it('an error offers Try again; no places offers Add a folder', () => {
     const t = setup({ status: 'error', error: 'Nope', rows: [] });
     fireEvent.click([...t.container.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!);

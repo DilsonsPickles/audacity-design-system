@@ -1,10 +1,9 @@
 .file-browser { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; height: 100%; box-sizing: border-box; background: var(--fb-bg); color: var(--fb-text); font-size: 12px; line-height: 16px; }
 .file-browser__head { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px; flex: none; }
-.file-browser__trail { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; white-space: nowrap; color: var(--fb-text-secondary); }
+.file-browser__trail { display: flex; align-items: center; flex: 1 1 0; min-width: 0; white-space: nowrap; }
+.file-browser__up { display: inline-flex; flex: none; }
 .file-browser__head > .file-browser__trail:first-child { padding-left: 4px; }
 .file-browser__here { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--fb-text); }
-.file-browser__crumb { flex: 0 10 auto; min-width: 24px; overflow: hidden; text-overflow: ellipsis; padding: 2px 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 2px; }
-.file-browser__crumb:hover { color: var(--fb-text); text-decoration: underline; }
 .file-browser__search { padding: 0 8px 8px; flex: none; }
 .file-browser__list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 4px; border-top: 1px solid var(--fb-border); }
 .file-browser__row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 3px; cursor: default; user-select: none; }

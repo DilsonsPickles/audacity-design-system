@@ -99,6 +99,7 @@ export function FileBrowserPanel({
   }, [layout]);
   const wide = layout === 'columns' && !!columns && !narrow;
 
+  const upLabel = `Up to ${trail.length > 1 ? trail[trail.length - 2].name : 'Folders'}`;
   const starButton = (
     <span className="file-browser__star" data-on={isFavourite ? '' : undefined}>
       <GhostButton size="compact" icon={isFavourite ? 'star-filled' : 'star'} ariaLabel={isFavourite ? 'Remove from favourites' : 'Add to favourites'} onClick={onToggleFavourite} />
@@ -183,23 +184,19 @@ export function FileBrowserPanel({
       ) : (
         <>
           <div className="file-browser__head">
-            {!atPlaces && <GhostButton size="compact" icon="chevron-left" ariaLabel="Up one folder" onClick={() => onGoTo(trail.length - 2)} />}
+            {/* THE ARROW IS THE WAY UP (2026-12-01, "do we need the arrow AND the
+                breadcrumb?"): the parent's name beside it did the same thing, cut
+                short; it is the arrow's tooltip now, and the folder's own name has
+                the row */}
+            {!atPlaces && (
+              <span className="file-browser__up" title={upLabel}>
+                <GhostButton size="compact" icon="chevron-left" ariaLabel={upLabel} onClick={() => onGoTo(trail.length - 2)} />
+              </span>
+            )}
             {trail.length > 1 && <GhostButton size="compact" icon="home" ariaLabel="Favourites and folders" onClick={() => onGoTo(-1)} />}
-            <nav className="file-browser__trail" aria-label="Folder">
-              {atPlaces ? <span className="file-browser__here">Folders</span> : (
-                <>
-                  {trail.length > 1 && (
-                    <>
-                      <button type="button" className="file-browser__crumb" onClick={() => onGoTo(trail.length - 2)} title={trail.slice(0, -1).map((t) => t.name).join(' ▸ ')}>
-                        {trail[trail.length - 2].name}
-                      </button>
-                      <span aria-hidden="true">▸</span>
-                    </>
-                  )}
-                  <span className="file-browser__here">{trail[trail.length - 1].name}</span>
-                </>
-              )}
-            </nav>
+            <span className="file-browser__trail">
+              <span className="file-browser__here" title={atPlaces ? undefined : trail[trail.length - 1].name}>{atPlaces ? 'Folders' : trail[trail.length - 1].name}</span>
+            </span>
             {!atPlaces && starButton}
             {atPlaces && addFolderButton}
           </div>
