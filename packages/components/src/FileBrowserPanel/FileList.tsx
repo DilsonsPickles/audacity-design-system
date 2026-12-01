@@ -56,7 +56,15 @@ export function FileList({
   // Into another folder: the list starts over, and keeps the focus if it had it
   React.useEffect(() => { anchorRef.current = null; setActiveId(null); }, [folderId]);
   React.useEffect(() => {
-    if (active) listRef.current?.querySelector(`[data-file-row="${CSS.escape(active.id)}"]`)?.scrollIntoView?.({ block: 'nearest' });
+    // Up and down alone: scrollIntoView would also scroll the columns
+    // sideways, back to a level above as soon as it had been listed
+    const list = listRef.current;
+    const row = active && list?.querySelector<HTMLElement>(`[data-file-row="${CSS.escape(active.id)}"]`);
+    if (!list || !row) return;
+    const box = list.getBoundingClientRect();
+    const at = row.getBoundingClientRect();
+    if (at.top < box.top) list.scrollTop -= box.top - at.top;
+    else if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom;
   }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const audio = rows.filter((r) => r.kind === 'audio');

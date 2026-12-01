@@ -85,7 +85,7 @@ describe('useFileBrowser', () => {
     act(() => first.hook.result.current.onToggleFavourite(first.hook.result.current.rows[0]));
     expect(first.hook.result.current.rows[0]).toMatchObject({ name: 'Loops', favourite: true });
     act(() => first.hook.result.current.onGoTo(-1));
-    await waitFor(() => expect(first.hook.result.current.rows.map((r) => [r.name, r.group, r.detail])).toEqual([['Loops', 'Favourites', 'Music'], ['Music', 'Folders', undefined]]));
+    await waitFor(() => expect(first.hook.result.current.rows.map((r) => [r.name, r.group, r.detail])).toEqual([['Loops', 'Favourites', undefined], ['Music', 'Folders', undefined]]));
     first.hook.unmount();
 
     const again = setup();
@@ -96,6 +96,16 @@ describe('useFileBrowser', () => {
     expect(again.hook.result.current.isFavourite).toBe(true);
     act(() => again.hook.result.current.onToggleFavourite(null));
     expect(again.hook.result.current.isFavourite).toBe(false);
+  });
+
+  it('two favourites of one name say which folder each is in; the rest say nothing', async () => {
+    localStorage.setItem('audacity-preferences', JSON.stringify({ fileBrowserFavourites: [
+      [{ id: 'm', name: 'Music' }, { id: 'm/a', name: 'A' }, { id: 'm/a/Loops', name: 'Loops' }],
+      [{ id: 'm', name: 'Music' }, { id: 'm/b', name: 'B' }, { id: 'm/b/Loops', name: 'Loops' }],
+      [{ id: 'm', name: 'Music' }, { id: 'm/Vox', name: 'Vox' }],
+    ] }));
+    const t = setup();
+    await waitFor(() => expect(t.hook.result.current.rows.slice(0, 3).map((r) => [r.name, r.detail])).toEqual([['Loops', 'A'], ['Loops', 'B'], ['Vox', undefined]]));
   });
 
   it('a starred place is listed once; removing a place takes the favourites in it', async () => {

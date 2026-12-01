@@ -152,8 +152,8 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
   const placeRows = React.useMemo<FileBrowserRow[]>(() => {
     const starred = favourites.map((t): FileBrowserRow => ({
       id: `${FAVOURITE_ROW}${t[t.length - 1].id}`, name: t[t.length - 1].name, kind: 'place', favourite: true, group: 'Favourites',
-      // whose it is, for the two that share a name
-      detail: t.length > 1 ? t[t.length - 2].name : undefined,
+      // whose it is, for the ones that share a name
+      detail: t.length > 1 && favourites.some((o) => o !== t && o[o.length - 1].name === t[t.length - 1].name) ? t[t.length - 2].name : undefined,
     }));
     // A starred place is listed once, above
     const rest = places.filter((p) => !favouriteIds.has(p.id));

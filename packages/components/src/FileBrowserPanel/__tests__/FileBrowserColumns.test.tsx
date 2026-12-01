@@ -112,6 +112,17 @@ describe('the Files panel as columns', () => {
     expect(t.onRetry).toHaveBeenCalledWith(1);
   });
 
+  it('bringing a row into view scrolls its own list, never the columns sideways', () => {
+    const into = vi.fn();
+    const real = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = into;
+    const t = setup();
+    act(() => t.list(1).focus());
+    fireEvent.keyDown(t.list(1), { key: 'ArrowDown' });
+    Element.prototype.scrollIntoView = real;
+    expect(into).not.toHaveBeenCalled();
+  });
+
   it('a row’s menu says which column it is in', () => {
     const t = setup();
     fireEvent.contextMenu(t.row('v'), { clientX: 5, clientY: 6 });
