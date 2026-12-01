@@ -325,6 +325,11 @@ function setApplicationMenu() {
         { role: 'selectAll' },
         { type: 'separator' },
         { label: 'Edit Labels…', accelerator: 'CmdOrCtrl+B', click: send('edit:labels') },
+        // Shown, not registered (the zoom items' pattern): the keypress is
+        // the renderer's, a menu click goes through the bridge (2026-12-01)
+        { label: 'Group Clips', accelerator: 'CmdOrCtrl+G', registerAccelerator: false, click: send('edit:group-clips') },
+        { label: 'Ungroup Clips', accelerator: 'CmdOrCtrl+Shift+G', registerAccelerator: false, click: send('edit:ungroup-clips') },
+        { type: 'separator' },
         { label: 'Preferences…', accelerator: 'CmdOrCtrl+,', click: send('edit:preferences') },
       ],
     },
@@ -360,7 +365,7 @@ function setApplicationMenu() {
     {
       label: 'Tracks',
       submenu: [
-        { label: 'Group Selected Tracks', accelerator: 'CmdOrCtrl+G', click: send('tracks:group-selected') },
+        { label: 'Group Selected Tracks', click: send('tracks:group-selected') },
       ],
     },
     {

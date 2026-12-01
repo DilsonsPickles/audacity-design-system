@@ -12,6 +12,7 @@ import { handlePlayheadMove, handleEscape, handleDeleteTimeRange, handleBracketE
 import { scrollPlayheadIntoView } from '../utils/scrollPlayheadIntoView';
 import { handleTrackCreation } from './handlers/trackCreationHandlers';
 import { handleEffectsKey } from './handlers/effectsPanelHandlers';
+import { handleGroupClips, handleUngroupClips } from './handlers/groupHandlers';
 import { handleSplitAtPlayhead, handleSplitAllTracks } from './handlers/splitHandlers';
 import { handleDuplicate } from './handlers/duplicateHandlers';
 import { pendingClipMoveResolution } from '../utils/pendingClipMoveResolution';
@@ -1040,6 +1041,14 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
         handleDeleteTimeRange(playheadDeps);
+        return;
+      }
+
+      // --- Cmd/Ctrl+G / Cmd/Ctrl+Shift+G: group / ungroup the selected clips
+      // (2026-12-01, the real build's group-clips) ---
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'g' || e.key === 'G')) {
+        e.preventDefault();
+        (e.shiftKey ? handleUngroupClips : handleGroupClips)({ state, dispatch });
         return;
       }
 

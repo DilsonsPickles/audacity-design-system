@@ -151,4 +151,20 @@ describe('ClipContextMenu › the Figma "Context menu/Clip" frame (43 - Fades, 2
     fireEvent.click(getByText('Red'));
     expect(onColorChange).toHaveBeenCalledWith('red');
   });
+
+  it('Group / Ungroup clips follow Split, only when the host wires them — the frame is a lone clip\'s menu (2026-12-01)', () => {
+    const onGroup = vi.fn();
+    const onUngroup = vi.fn();
+    const { getByText } = render(
+      <ThemeProvider>
+        <ClipContextMenu isOpen x={0} y={0} onClose={() => {}} os="macos" onGroup={onGroup} onUngroup={onUngroup} />
+      </ThemeProvider>,
+    );
+    const labels = labelsOf(document.body);
+    expect(labels.slice(labels.indexOf('Split'), labels.indexOf('Split') + 4)).toEqual(['Split', 'Split at silences', 'Group clips', 'Ungroup clips']);
+    expect(getByText('⌘G')).toBeTruthy();
+    expect(getByText('⌘⇧G')).toBeTruthy();
+    fireEvent.click(getByText('Group clips'));
+    expect(onGroup).toHaveBeenCalledTimes(1);
+  });
 });

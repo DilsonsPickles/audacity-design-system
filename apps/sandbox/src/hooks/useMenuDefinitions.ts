@@ -1,3 +1,4 @@
+import { handleGroupClips, handleUngroupClips, selectedGroupIds, selectionCanGroup } from './handlers/groupHandlers';
 import React from 'react';
 import type { MenuItem } from '@audacity-ui/components';
 import { createMenuDefinitions } from '../data/menuDefinitions';
@@ -188,13 +189,6 @@ export function useMenuDefinitions(options: UseMenuDefinitionsOptions): Record<s
     }
   };
 
-  // Edit › Group / Ungroup clips act on the SELECTED clips (2026-10-14)
-  const selectedClipGroupIds = (() => {
-    const ids = new Set<string>();
-    let count = 0;
-    for (const t of state.tracks) for (const c of t.clips) if (c.selected) { count++; if (c.groupId !== undefined) ids.add(c.groupId); }
-    return { count, ids: Array.from(ids) };
-  })();
   const menuDefinitions = createMenuDefinitions({
     isCloudProject,
     dontShowSaveModalAgain,
@@ -219,10 +213,11 @@ export function useMenuDefinitions(options: UseMenuDefinitionsOptions): Record<s
     onOpenPreferences: () => setIsPreferencesModalOpen(true),
     onOpenGoTo: () => setIsGoToOpen(true),
     onOpenSetSelection: setIsSetSelectionOpen ? () => setIsSetSelectionOpen(true) : undefined,
-    canGroupClips: selectedClipGroupIds.count >= 2,
-    canUngroupClips: selectedClipGroupIds.ids.length > 0,
-    onGroupClips: () => dispatch({ type: 'GROUP_SELECTED_CLIPS' }),
-    onUngroupClips: () => { for (const groupId of selectedClipGroupIds.ids) dispatch({ type: 'UNGROUP_CLIPS', payload: { groupId } }); },
+    // On the SELECTED clips (2026-10-14); the keys' own handlers
+    canGroupClips: selectionCanGroup(state.tracks),
+    canUngroupClips: selectedGroupIds(state.tracks).length > 0,
+    onGroupClips: () => handleGroupClips({ state, dispatch }),
+    onUngroupClips: () => handleUngroupClips({ state, dispatch }),
     onOpenKeyboardMap: () => setIsKeyboardMapOpen(true),
     onOpenDebugPanel: setIsDebugPanelOpen ? () => setIsDebugPanelOpen(true) : undefined,
     onToggleMixer: () => setMixerPanelOpen((prev) => !prev),

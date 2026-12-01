@@ -74,6 +74,12 @@ export interface ClipContextMenuProps {
   /** Split at silences — the real build's "disjoin" */
   onSplitAtSilences?: () => void;
 
+  /** Group clips (⌘G) — shown only when wired: the host wires it when the
+   *  clicked clip is one of several selected (2026-12-01) */
+  onGroup?: () => void;
+  /** Ungroup clips (⌘⇧G) — shown only when wired: the clip is in a group */
+  onUngroup?: () => void;
+
   /** Whether "Stretch with tempo changes" is on (the check) */
   stretchWithTempo?: boolean;
   /** Toggle stretch with tempo changes */
@@ -128,6 +134,8 @@ export const ClipContextMenu: React.FC<ClipContextMenuProps> = ({
   onEditFades,
   onSplit,
   onSplitAtSilences,
+  onGroup,
+  onUngroup,
   stretchWithTempo = false,
   onToggleStretchWithTempo,
   onOpenPitchSpeedDialog,
@@ -189,6 +197,10 @@ export const ClipContextMenu: React.FC<ClipContextMenuProps> = ({
 
       <ContextMenuItem label="Split" shortcut={chord('Ctrl+I', os)} onClick={onSplit} onClose={onClose} />
       <ContextMenuItem label="Split at silences" shortcut={chord('Ctrl+Alt+I', os)} onClick={onSplitAtSilences} onClose={onClose} />
+
+      {(onGroup || onUngroup) && <div className="clip-context-menu-divider" role="separator" />}
+      {onGroup && <ContextMenuItem label="Group clips" shortcut={chord('Ctrl+G', os)} onClick={onGroup} onClose={onClose} />}
+      {onUngroup && <ContextMenuItem label="Ungroup clips" shortcut={chord('Ctrl+Shift+G', os)} onClick={onUngroup} onClose={onClose} />}
 
       <div className="clip-context-menu-divider" role="separator" />
 

@@ -2118,6 +2118,10 @@ describe('Track management', () => {
     // Figma frame; the pair lives in the Edit menu, on the selection). ---
     expect(await paletteRowEnabled('Group clips')).toBe(true);
     await runFromPalette('Group clips');
+    // ⌘⇧G takes it apart and ⌘G makes it again (2026-12-01)
+    fireEvent.keyDown(document, { key: 'G', code: 'KeyG', metaKey: true, shiftKey: true });
+    expect(await paletteRowEnabled('Ungroup clips')).toBe(false);
+    fireEvent.keyDown(document, { key: 'g', code: 'KeyG', metaKey: true });
 
     // Sanity: both clips are now grouped — with either selected alone,
     // Edit › Ungroup clips is live (a plain header click selects the one

@@ -32,6 +32,8 @@ export function useElectronMenuBridge(options: UseElectronMenuBridgeOptions): vo
     'file:save': () => menuByLabel.get('Save Project')?.(),
     'file:save-as': () => menuByLabel.get('Save project as...')?.(),
     'edit:labels': () => menuByLabel.get('Edit Labels...')?.(),
+    'edit:group-clips': () => menuByLabel.get('Group clips')?.(),
+    'edit:ungroup-clips': () => menuByLabel.get('Ungroup clips')?.(),
     'edit:preferences': () => menuByLabel.get('Preferences')?.(),
     'view:toggle-effects': () => menuByLabel.get('Show effects')?.(),
     'view:toggle-rms': () => menuByLabel.get('Show RMS in waveform')?.(),

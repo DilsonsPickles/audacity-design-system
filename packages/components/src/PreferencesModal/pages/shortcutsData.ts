@@ -151,6 +151,7 @@ export const SHORTCUT_ROWS: ReadonlyArray<ShortcutRow> = [
     { id: '62g', action: 'Mute the track you are on (the selected tracks when it is among them)', shortcut: '⇧U' },
     { id: '62h', action: 'Split at the playhead (at both edges of a time selection)', shortcut: '⌘I' },
     { id: '62i', action: 'Split every track at the playhead', shortcut: '⌘⇧I' },
+    { id: '62m', action: 'Group / ungroup the selected clips', shortcut: '⌘G / ⌘⇧G', contexts: ['clip-selected'] },
     { id: '62j', action: 'New audio track (⌘⇧T stereo)', shortcut: '⌘T · ⌘⇧T' },
     { id: '62k', action: 'New label track', shortcut: '⌘⇧L' },
     { id: '62l', action: 'Playhead to the project start / end (Shift: select to it)', shortcut: 'Home / End' },

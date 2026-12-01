@@ -142,11 +142,13 @@ export function createMenuDefinitions(deps: MenuDefinitionDeps): Record<string, 
     ...(deps.onOpenSetSelection ? [{ label: 'Set selection...', onClick: deps.onOpenSetSelection }] : []),
     {
       label: 'Group clips',
+      shortcut: 'Ctrl+G',
       disabled: !deps.canGroupClips,
       onClick: deps.onGroupClips,
     },
     {
       label: 'Ungroup clips',
+      shortcut: 'Ctrl+Shift+G',
       disabled: !deps.canUngroupClips,
       onClick: deps.onUngroupClips,
     },
@@ -287,8 +289,8 @@ export function createMenuDefinitions(deps: MenuDefinitionDeps): Record<string, 
 
   const tracksMenuItems: MenuItem[] = [
     {
+      // No chord: ⌘G groups CLIPS (2026-12-01), as in the real build
       label: 'Group selected tracks',
-      shortcut: 'Ctrl+G',
       onClick: deps.onGroupSelectedTracks,
     },
   ];

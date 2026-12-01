@@ -14,6 +14,7 @@ import type { Clip } from '../contexts/TracksContext';
 import { useClipProperties } from '../contexts/ClipPropertiesContext';
 import type { ClipboardState } from '../hooks/useKeyboardShortcuts';
 import { FadeDialog, FADE_MIXED, type FadeDialogEdits, type FadeDialogValues } from './FadeDialog';
+import { selectionCanGroup } from '../hooks/handlers/groupHandlers';
 import { fadeTargets } from '../utils/fadeTargets';
 import { isCollapsedHeight } from '../utils/trackHeightMemory';
 import { DEFAULT_TRACK_HEIGHT } from '../constants/canvas';
@@ -282,6 +283,12 @@ export function AppContextMenus({
             onSplitAtSilences={() => {
               setClipContextMenu(null);
             }}
+            onGroup={targetClip?.selected && selectionCanGroup(tracks)
+              ? () => { dispatch({ type: 'GROUP_SELECTED_CLIPS' }); setClipContextMenu(null); }
+              : undefined}
+            onUngroup={targetClip?.groupId !== undefined
+              ? () => { dispatch({ type: 'UNGROUP_CLIPS', payload: { groupId: targetClip.groupId! } }); setClipContextMenu(null); }
+              : undefined}
             stretchWithTempo={false}
             onToggleStretchWithTempo={() => {
             }}
