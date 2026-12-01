@@ -34,9 +34,7 @@
 .file-browser__head-space { flex: 1 1 0; min-width: 8px; }
 .file-browser__head-search { flex: 0 1 200px; min-width: 100px; margin-left: 8px; }
 .file-browser__columns { display: flex; flex: 1 1 0; min-height: 0; min-width: 0; border-top: 1px solid var(--fb-border); }
-.file-browser__columns-scroll { display: flex; flex: 1 1 0; min-width: 0; overflow-x: auto; overflow-y: hidden; background: var(--fb-inset); }
-/* (the theme's hover tone is lighter than the inset in one theme) */
-.file-browser__column .file-browser__row:not([aria-selected='true']):hover { background: color-mix(in srgb, var(--fb-text) 6%, transparent); }
+.file-browser__columns-scroll { display: flex; flex: 1 1 0; min-width: 0; overflow-x: auto; overflow-y: hidden; }
 .file-browser__column { position: relative; display: flex; flex: none; box-sizing: border-box; min-height: 0; border-right: 1px solid var(--fb-border); }
 .file-browser__column > .file-browser__list { min-width: 0; border-top: 0; }
 /* over the column's line, half either side */
