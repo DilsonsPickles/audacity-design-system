@@ -26,6 +26,8 @@ export interface FileListProps {
   onDragStart?: (ids: string[], e: React.DragEvent) => void;
   onDragEnd?: () => void;
   onPreviewToggle: (id: string) => void;
+  /** From the beginning, whether or not it is playing */
+  onPreviewPlay: (id: string) => void;
   preview: FileBrowserPreview | null;
   /** The row whose folder is open beside this list */
   openId?: string;
@@ -43,7 +45,7 @@ export interface FileListProps {
  *  wide view (2026-12-01, taken out of FileBrowserPanel as it was). */
 export function FileList({
   folderId, label, rows, status, error, onRetry, emptyText, emptyAction, selectedIds, onSelectionChange, onOpenFolder, onUp, onAdd,
-  onRowContextMenu, onDragStart, onDragEnd, onPreviewToggle, preview, openId, above = false, tabIndex = 0, ownFocus = false, listRef: given, className = '',
+  onRowContextMenu, onDragStart, onDragEnd, onPreviewToggle, onPreviewPlay, preview, openId, above = false, tabIndex = 0, ownFocus = false, listRef: given, className = '',
 }: FileListProps) {
   const own = React.useRef<HTMLDivElement>(null);
   const listRef = given ?? own;
@@ -115,6 +117,12 @@ export function FileList({
       onUp?.();
       return;
     }
+    // Escape stops a preview; with none playing it is the app's
+    if (e.key === 'Escape' && preview?.status === 'playing') {
+      take();
+      onPreviewToggle(preview.id);
+      return;
+    }
     if (!active) return;
     const index = rows.indexOf(active);
     const to = e.key === 'ArrowDown' ? index + 1 : e.key === 'ArrowUp' ? index - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? rows.length - 1 : null;
@@ -133,7 +141,9 @@ export function FileList({
       onAdd(ids.includes(active.id) ? ids : [active.id]);
     } else if (e.key === 'ArrowRight' && !e.shiftKey) {
       take();
-      if (active.kind === 'audio') onPreviewToggle(active.id); else onOpenFolder(active, true);
+      // Ableton's (2026-12-01): → starts it over, playing or not
+      if (active.kind !== 'audio') onOpenFolder(active, true);
+      else if (!e.repeat) onPreviewPlay(active.id);
     } else if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
       take();
       const rect = listRef.current?.querySelector(`[data-file-row="${CSS.escape(active.id)}"]`)?.getBoundingClientRect();

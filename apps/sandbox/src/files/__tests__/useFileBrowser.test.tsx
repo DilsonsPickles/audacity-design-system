@@ -67,6 +67,16 @@ describe('useFileBrowser', () => {
     expect(t.manager.stopPreview).toHaveBeenCalled();
   });
 
+  it('plays from the start again while it is playing (→)', async () => {
+    const t = setup();
+    await t.openMusic();
+    await act(async () => t.hook.result.current.onPreviewPlay('m/a.wav'));
+    act(() => t.hook.result.current.onPreviewSeek('m/a.wav', 2));
+    await act(async () => t.hook.result.current.onPreviewPlay('m/a.wav'));
+    expect(t.manager.playPreview.mock.calls.map((c) => (c as unknown as [unknown, number])[1])).toEqual([0, 2, 0]);
+    expect(t.hook.result.current.preview?.status).toBe('playing');
+  });
+
   it('with auto-play off it loads and waits; nothing plays over a recording', async () => {
     const t = setup();
     await t.openMusic();

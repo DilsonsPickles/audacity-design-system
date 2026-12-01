@@ -8,7 +8,7 @@ const COLUMN_MIN = 120;
 const COLUMN_MAX = 480;
 
 export interface FileBrowserColumnsProps extends Pick<FileListProps,
-  'selectedIds' | 'onSelectionChange' | 'onAdd' | 'onDragStart' | 'onDragEnd' | 'onPreviewToggle'> {
+  'selectedIds' | 'onSelectionChange' | 'onAdd' | 'onDragStart' | 'onDragEnd' | 'onPreviewToggle' | 'onPreviewPlay'> {
   columns: FileBrowserColumn[];
   /** `depth` = the index in `columns` of the list the row is in */
   onOpenFolder: (row: FileBrowserRow, depth: number) => void;

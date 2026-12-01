@@ -62,6 +62,7 @@ export function FilesDockPanel({ browser, cache, os, layout = 'list', onAdd, onA
         preview={browser.preview}
         getPreviewPosition={browser.getPreviewPosition}
         onPreviewToggle={browser.onPreviewToggle}
+        onPreviewPlay={browser.onPreviewPlay}
         onPreviewSeek={browser.onPreviewSeek}
         autoPlay={browser.autoPlay}
         onAutoPlayChange={browser.onAutoPlayChange}

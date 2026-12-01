@@ -14,7 +14,7 @@ const LOOPS: FileBrowserColumn = { id: 'l', trailIndex: 1, name: 'Loops', status
 function setup(over: Partial<FileBrowserPanelProps> = {}) {
   const spies = {
     onRetry: vi.fn(), onQueryChange: vi.fn(), onSelectionChange: vi.fn(), onOpenFolder: vi.fn(), onGoTo: vi.fn(), onAdd: vi.fn(), onAddFolder: vi.fn(),
-    onRowContextMenu: vi.fn(), onDragStart: vi.fn(), onPreviewToggle: vi.fn(), onPreviewSeek: vi.fn(), onAutoPlayChange: vi.fn(), onToggleFavourite: vi.fn(), onColumnWidthsChange: vi.fn(),
+    onRowContextMenu: vi.fn(), onDragStart: vi.fn(), onPreviewToggle: vi.fn(), onPreviewPlay: vi.fn(), onPreviewSeek: vi.fn(), onAutoPlayChange: vi.fn(), onToggleFavourite: vi.fn(), onColumnWidthsChange: vi.fn(),
   };
   function Host() {
     const [selected, setSelected] = React.useState<string[]>([]);

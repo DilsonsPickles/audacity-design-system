@@ -17,7 +17,7 @@ const ROWS: FileBrowserRow[] = [
 function setup(over: Partial<FileBrowserPanelProps> = {}) {
   const spies = {
     onRetry: vi.fn(), onQueryChange: vi.fn(), onSelectionChange: vi.fn(), onOpenFolder: vi.fn(), onGoTo: vi.fn(), onAdd: vi.fn(),
-    onAddFolder: vi.fn(), onRowContextMenu: vi.fn(), onDragStart: vi.fn(), onPreviewToggle: vi.fn(), onPreviewSeek: vi.fn(), onAutoPlayChange: vi.fn(), onToggleFavourite: vi.fn(),
+    onAddFolder: vi.fn(), onRowContextMenu: vi.fn(), onDragStart: vi.fn(), onPreviewToggle: vi.fn(), onPreviewPlay: vi.fn(), onPreviewSeek: vi.fn(), onAutoPlayChange: vi.fn(), onToggleFavourite: vi.fn(),
   };
   function Host() {
     const [selected, setSelected] = React.useState<string[]>([]);
@@ -81,9 +81,31 @@ describe('FileBrowserPanel', () => {
     t.click('a');
     for (const k of ['ArrowRight', 'ArrowLeft', 'Enter', ' ']) t.key(k);
     document.removeEventListener('keydown', listen);
-    expect(t.onPreviewToggle).toHaveBeenCalledWith('a');
+    expect(t.onPreviewPlay).toHaveBeenCalledWith('a');
     expect(t.onGoTo).toHaveBeenCalledWith(0);
     expect(heard.mock.calls.map((c) => c[0])).toEqual([' ']);
+  });
+
+  it('→ plays from the start each time, playing or not, and not over and over while held; Escape stops it (2026-12-01)', () => {
+    const playing = { id: 'a', name: 'a.wav', status: 'playing' as const, duration: 2, peaks: [1, 1] };
+    const t = setup({ preview: playing });
+    const heard = vi.fn();
+    const listen = (e: KeyboardEvent) => heard(e.key);
+    document.addEventListener('keydown', listen);
+    t.click('a');
+    t.key('ArrowRight'); t.key('ArrowRight');
+    expect(t.onPreviewPlay).toHaveBeenCalledTimes(2);
+    t.key('ArrowRight', { repeat: true });
+    expect(t.onPreviewPlay).toHaveBeenCalledTimes(2);
+    expect(t.onPreviewToggle).not.toHaveBeenCalled();
+    t.key('Escape');
+    expect(t.onPreviewToggle).toHaveBeenCalledWith('a');
+    expect(heard).not.toHaveBeenCalled();
+    cleanup();
+    const quiet = setup();
+    quiet.key('Escape'); // nothing playing: the app's
+    document.removeEventListener('keydown', listen);
+    expect(heard).toHaveBeenCalledWith('Escape');
   });
 
   it('a double-click adds the file; a drag carries the selection, or the row alone outside it', () => {

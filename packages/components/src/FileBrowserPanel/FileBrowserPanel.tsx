@@ -20,7 +20,7 @@ export type { FileBrowserColumn, FileBrowserPreview, FileBrowserRow } from './ty
  *
  * The list is ONE tab stop. ↑ ↓ move and select (Shift extends, ⌘A takes
  * every file), Enter opens a folder or adds the selected files, → opens a
- * folder or plays a file, ← and Backspace go up. Space is not taken: it is
+ * folder or plays a file from its start (Escape stops it), ← and Backspace go up. Space is not taken: it is
  * the project's Play wherever the focus is.
  *
  * In the bottom dock, wide and short, it is COLUMNS (2026-12-01,
@@ -57,6 +57,8 @@ export interface FileBrowserPanelProps {
   /** Seconds into the previewed file, read each frame while it plays */
   getPreviewPosition: () => number | null;
   onPreviewToggle: (id: string) => void;
+  /** From the beginning, whether or not it is playing */
+  onPreviewPlay: (id: string) => void;
   onPreviewSeek: (id: string, seconds: number) => void;
   autoPlay: boolean;
   onAutoPlayChange: (on: boolean) => void;
@@ -77,7 +79,7 @@ export const COLUMNS_MIN_WIDTH = 480;
 export function FileBrowserPanel({
   trail, rows, status, error, onRetry, query, onQueryChange, selectedIds, onSelectionChange,
   onOpenFolder, onGoTo, onAdd, onAddFolder, onToggleFavourite, isFavourite, onRowContextMenu, onDragStart, onDragEnd,
-  preview, getPreviewPosition, onPreviewToggle, onPreviewSeek, autoPlay, onAutoPlayChange,
+  preview, getPreviewPosition, onPreviewToggle, onPreviewPlay, onPreviewSeek, autoPlay, onAutoPlayChange,
   emptyPlacesText = 'Add a folder to see the audio in it', layout = 'list', columns, columnWidths = [], onColumnWidthsChange, className = '',
 }: FileBrowserPanelProps) {
   const { theme } = useTheme();
@@ -169,6 +171,7 @@ export function FileBrowserPanel({
             preview={preview}
             getPreviewPosition={getPreviewPosition}
             onPreviewToggle={onPreviewToggle}
+            onPreviewPlay={onPreviewPlay}
             onPreviewSeek={onPreviewSeek}
             widths={columnWidths}
             onWidthsChange={(w) => onColumnWidthsChange?.(w)}
@@ -217,6 +220,7 @@ export function FileBrowserPanel({
             onDragStart={onDragStart}
             onDragEnd={onDragEnd}
             onPreviewToggle={onPreviewToggle}
+            onPreviewPlay={onPreviewPlay}
             preview={preview}
             listRef={listRef}
           />

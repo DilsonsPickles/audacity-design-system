@@ -271,6 +271,11 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
     else void show(id, true);
   }, [show, stopPreview]);
 
+  const onPreviewPlay = React.useCallback((id: string) => {
+    window.clearTimeout(settleRef.current);
+    void show(id, true);
+  }, [show]);
+
   // The project starting to play or record, and the panel closing, end it
   React.useEffect(() => { if (isPlaying || isRecording) stopPreview(); }, [isPlaying, isRecording, stopPreview]);
   React.useEffect(() => { if (!open) { window.clearTimeout(settleRef.current); stopPreview(); } }, [open, stopPreview]);
@@ -316,6 +321,7 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
     onColumnWidthsChange: (widths: number[]) => updatePreference('fileBrowserColumnWidths', widths),
     onAutoPlayChange: (on: boolean) => { updatePreference('fileBrowserAutoPlay', on); if (!on) stopPreview(); },
     onPreviewToggle,
+    onPreviewPlay,
     onPreviewSeek: (id: string, seconds: number) => play(id, seconds),
     getPreviewPosition: () => audioManagerRef.current.getPreviewPosition(),
     stopPreview,
