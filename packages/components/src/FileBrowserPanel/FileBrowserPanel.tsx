@@ -131,6 +131,7 @@ export function FileBrowserPanel({
       aria-label="Files"
       style={{
         '--fb-bg': theme.background.surface.default,
+        '--fb-inset': theme.background.surface.inset,
         colorScheme: isLightColour(theme.background.surface.default) ? 'light' : 'dark',
         '--fb-text': theme.foreground.text.primary,
         '--fb-text-secondary': theme.foreground.text.secondary,
