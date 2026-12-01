@@ -4,7 +4,7 @@ import type { Track } from '../contexts/TracksContext';
  * A MOVE TAKES THE WHOLE GROUP (2026-12-01). Selecting a clip selects its
  * group, except that a SPLIT selects only the pieces it should — so a group
  * can have one piece selected, for Delete, Cut, Copy and the edits. Moving
- * that piece, by drag or by key, still moves every clip in its group.
+ * that piece, by drag or by key, selects and moves every clip in its group.
  */
 
 export interface MovePosition { clipId: number; trackIndex: number; startTime: number }

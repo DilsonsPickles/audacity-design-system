@@ -228,6 +228,10 @@ export interface ClipDragState {
    *  range select — so the first movement selects the dragged clip in
    *  place of what was selected. Cleared once that has happened. */
   selectOnFirstMove?: boolean;
+  /** A drag from a SELECTED clip whose group is not all selected (a split's
+   *  piece, 2026-12-01): `selectedClipsInitialPositions` already lists the
+   *  whole group; the first movement selects it. Cleared once it has. */
+  selectGroupOnFirstMove?: boolean;
 }
 
 export interface StereoChannelResizeDragState {

@@ -1,5 +1,4 @@
 import React from 'react';
-import { movesWithSelection } from '../utils/groupMoves';
 import type { ClipDragState, Track } from '../contexts/TracksContext';
 
 export interface UseDragHighlightIdsOptions {
@@ -34,20 +33,19 @@ export function useDragHighlightIds(options: UseDragHighlightIdsOptions): UseDra
     return new Set<number>([dragState.clip.id]);
   }, [isDraggingClips, clipDragStateRef]);
 
-  // Every moving clip (the selected ones and their groups) while Cmd/Ctrl is held during a Cmd+Arrow
+  // Every selected clip while Cmd/Ctrl is held during a Cmd+Arrow
   // clip nudge. Used to lift z-index only — the ghost 50% opacity
   // that mouse-drag applies is intentionally omitted so keyboard
   // moves render the clip solidly on top of anything it passes over.
   const raisedClipIds = React.useMemo(() => {
     if (!isCmdArrowMoving) return new Set<number>();
     const ids = new Set<number>();
-    const moves = movesWithSelection(tracks);
     tracks.forEach((t) => {
       t.clips.forEach((c) => {
-        if (moves(c as { selected?: boolean; groupId?: string })) ids.add(c.id);
+        if (c.selected) ids.add(c.id);
       });
       (t.midiClips || []).forEach((c) => {
-        if (moves(c as { selected?: boolean; groupId?: string })) ids.add(c.id);
+        if (c.selected) ids.add(c.id);
       });
     });
     return ids;

@@ -1,7 +1,6 @@
 import type { TracksState, TracksAction, Clip } from '../TracksContext';
 import { applyCut } from '../../utils/cutOperations';
-import { dissolveDegenerateGroups } from './shared';
-import { movesWithSelection } from '../../utils/groupMoves';
+import { dissolveDegenerateGroups, expandSelectionToGroups, tracksWithSelectedClips } from './shared';
 import { splitClipAt } from '../../utils/splitClip';
 import { computeCrossfadeRoll } from '../../utils/crossfadeRoll';
 import { resolveTimeSelectionScope } from '../../utils/timeSelectionScope';
@@ -21,6 +20,20 @@ function raiseClips(clips: Clip[], shouldRaise: (c: Clip) => boolean): Clip[] {
   const raised: Clip[] = [];
   for (const c of clips) (shouldRaise(c) ? raised : staying).push(c);
   return raised.length > 0 ? [...staying, ...raised] : clips;
+}
+
+/** A MOVE SELECTS AND TAKES THE WHOLE GROUP (2026-12-01): a split can leave
+ *  one piece of a group selected. The rest of its group is selected first,
+ *  its tracks with it, and the move runs on that. Null when every group in
+ *  the selection is whole already. */
+function moveWithGroups(state: TracksState, action: TracksAction): TracksState | null {
+  const tracks = expandSelectionToGroups(state.tracks);
+  const grew = tracks !== state.tracks
+    && tracks.some((t, ti) => t.clips.some((c, ci) => c !== state.tracks[ti].clips[ci]));
+  if (!grew) return null;
+  const whole = { ...state, tracks, selectedTrackIndices: tracksWithSelectedClips(tracks) };
+  const next = clipsReducer(whole, action);
+  return next === whole ? state : next; // refused: nothing changes
 }
 
 export function clipsReducer(state: TracksState, action: TracksAction): TracksState {
@@ -508,8 +521,10 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
 
     case 'MOVE_SELECTED_CLIPS': {
       const { deltaSeconds } = action.payload;
-      // The selected clips and the rest of their groups (utils/groupMoves.ts)
-      const moves = movesWithSelection(state.tracks);
+      {
+        const grouped = moveWithGroups(state, action);
+        if (grouped) return grouped;
+      }
 
       // Find the leftmost selected clip. Clamp the group's shared
       // delta so that clip never crosses time 0 — otherwise a
@@ -520,13 +535,13 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
       let firstSelectedClip: { start: number; duration: number } | null = null;
       state.tracks.forEach(track => {
         track.clips.forEach(clip => {
-          if (moves(clip)) {
+          if (clip.selected) {
             if (clip.start < leftmostStart) leftmostStart = clip.start;
             if (!firstSelectedClip) firstSelectedClip = clip;
           }
         });
         track.midiClips?.forEach(clip => {
-          if (moves(clip)) {
+          if (clip.selected) {
             if (clip.start < leftmostStart) leftmostStart = clip.start;
             if (!firstSelectedClip) firstSelectedClip = clip;
           }
@@ -541,13 +556,13 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
         ...track,
         clips: raiseClips(
           track.clips.map(clip => {
-            if (!moves(clip)) return clip;
+            if (!clip.selected) return clip;
             return { ...clip, start: clip.start + clampedDelta };
           }),
-          clip => moves(clip),
+          clip => !!clip.selected,
         ),
         midiClips: track.midiClips?.map(clip => {
-          if (!moves(clip)) return clip;
+          if (!clip.selected) return clip;
           return { ...clip, start: clip.start + clampedDelta };
         }),
       }));
@@ -577,19 +592,21 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
 
     case 'MOVE_SELECTED_CLIPS_TO_TRACK': {
       const { direction } = action.payload;
-      // The selected clips and the rest of their groups (utils/groupMoves.ts)
-      const moves = movesWithSelection(state.tracks);
+      {
+        const grouped = moveWithGroups(state, action);
+        if (grouped) return grouped;
+      }
 
       // Collect all selected clips (audio + midi) with their track indices
       const selectedEntries: Array<{ trackIndex: number; clip: Clip; isMidi: boolean }> = [];
       state.tracks.forEach((track, trackIndex) => {
         track.clips.forEach(clip => {
-          if (moves(clip)) {
+          if (clip.selected) {
             selectedEntries.push({ trackIndex, clip, isMidi: false });
           }
         });
         track.midiClips?.forEach(clip => {
-          if (moves(clip)) {
+          if (clip.selected) {
             selectedEntries.push({ trackIndex, clip: clip as unknown as Clip, isMidi: true }); // justified: MidiClip treated as Clip in cross-track move (common id/start/duration fields used)
           }
         });
@@ -653,16 +670,18 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
 
     case 'MOVE_SELECTED_CLIPS_TO_NEW_TRACK': {
       const { newTrack } = action.payload;
-      // The selected clips and the rest of their groups (utils/groupMoves.ts)
-      const moves = movesWithSelection(state.tracks);
+      {
+        const grouped = moveWithGroups(state, action);
+        if (grouped) return grouped;
+      }
 
       const selectedEntries: Array<{ trackIndex: number; clip: Clip; isMidi: boolean }> = [];
       state.tracks.forEach((track, trackIndex) => {
         track.clips.forEach(clip => {
-          if (moves(clip)) selectedEntries.push({ trackIndex, clip, isMidi: false });
+          if (clip.selected) selectedEntries.push({ trackIndex, clip, isMidi: false });
         });
         track.midiClips?.forEach(clip => {
-          if (moves(clip)) {
+          if (clip.selected) {
             selectedEntries.push({ trackIndex, clip: clip as unknown as Clip, isMidi: true }); // justified: MidiClip treated as Clip for uniform cross-track move (common id/start/duration fields used)
           }
         });

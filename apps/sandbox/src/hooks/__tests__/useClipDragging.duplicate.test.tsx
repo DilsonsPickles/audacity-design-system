@@ -254,4 +254,25 @@ describe('a drag does not snap to the clips it is moving (2026-12-01)', () => {
     act(() => { fireEvent.mouseUp(document); });
     expect(last.tracks[0].clips.map((c) => [c.id, Math.round(c.start * 100)]).sort()).toEqual([[1, 120], [2, 320], [3, 520]]);
   });
+
+  it('a drag that takes in the rest of a group selects it, once it moves', () => {
+    let last!: ReturnType<typeof useTracksState>;
+    const { container } = render(
+      <TracksProvider initialTracks={[{ id: 1, name: 'A', clips: [clip(1, 1, { groupId: 'g' }), clip(2, 4, { groupId: 'g', selected: true }), clip(3, 9)] }] as unknown as Track[]}>
+        <Harness seed={(tracks) => ({ ...seedFor(2, [2, 1])(tracks), duplicateOnFirstMove: false, selectGroupOnFirstMove: true })} onState={(s) => { last = s; }} />
+      </TracksProvider>,
+    );
+    const el = container.querySelector('[data-testid="container"]') as HTMLElement;
+    Object.defineProperty(el, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, top: 0, width: 2000, height: 200, right: 2000, bottom: 200, x: 0, y: 0, toJSON: () => ({}) }),
+    });
+    const selected = () => last.tracks[0].clips.filter((c) => c.selected).map((c) => c.id).sort();
+    fireEvent.mouseDown(el, { clientX: 400, clientY: 50 });
+    expect(selected()).toEqual([2]);
+    act(() => { fireEvent.mouseMove(document, { clientX: 450, clientY: 50 }); });
+    act(() => { fireEvent.mouseUp(document); });
+    expect(selected()).toEqual([1, 2]);
+    expect(Object.fromEntries(last.tracks[0].clips.map((c) => [c.id, c.start]))).toEqual({ 1: 1.5, 2: 4.5, 3: 9 });
+  });
 });

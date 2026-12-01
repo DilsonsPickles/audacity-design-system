@@ -252,6 +252,10 @@ export function useClipMouseDown({
                 }));
               }
 
+              // A drag always takes the whole group (2026-12-01)
+              const named = sweepMembers ?? selectedClipsInitialPositions;
+              const moving = withGroupMembers(tracks, named);
+
               // Start clip drag
               clipDragStateRef.current = {
                 clip: clip as Clip, // justified: allClips merges Clip|MidiClip; ClipDragState.clip is Clip
@@ -260,9 +264,9 @@ export function useClipMouseDown({
                 initialX: x,
                 initialTrackIndex: trackIndex,
                 initialStartTime: clip.start,
-                // A drag always takes the whole group (2026-12-01)
-                selectedClipsInitialPositions: withGroupMembers(tracks, sweepMembers ?? selectedClipsInitialPositions),
+                selectedClipsInitialPositions: moving,
                 ...(sweepMembers ? { sweepOnFirstMove: true } : {}),
+                ...(clip.selected && !duplicating && !sweepMembers && moving.length > named.length ? { selectGroupOnFirstMove: true } : {}),
                 ...(duplicating ? { duplicateOnFirstMove: true } : {}),
                 ...(!duplicating && !sweepMembers && !clip.selected ? { selectOnFirstMove: true } : {}),
               };

@@ -140,6 +140,13 @@ export function useClipDragging(options: UseClipDraggingOptions): UseClipDraggin
         dispatch({ type: 'SELECT_CLIP', payload: { trackIndex: dragState.trackIndex, clipId: dragState.clip.id } });
       }
 
+      // A drag that takes in the rest of a group selects it (2026-12-01)
+      if (dragState.selectGroupOnFirstMove) {
+        dragState.selectGroupOnFirstMove = false;
+        const members = dragState.selectedClipsInitialPositions ?? [];
+        dispatch({ type: 'SELECT_CLIPS', payload: members.map((m) => ({ trackIndex: m.trackIndex, clipId: m.clipId })) });
+      }
+
       // Option+drag: the first movement turns the drag into a DUPLICATE.
       // Copies of every clip in the drag appear over their sources and
       // become the selection; the drag state is rewritten to move the
