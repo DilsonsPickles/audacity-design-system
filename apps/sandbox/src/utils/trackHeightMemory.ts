@@ -91,3 +91,14 @@ export function expandTracks(tracks: readonly HeightTrack[], targets: readonly n
   }
   return updates;
 }
+
+/** G (2026-12-01): collapse and expand on one key. ANY OPEN target means
+ *  collapse them all; only when every one is collapsed do they expand — so
+ *  a mixed set takes one press to become uniform and the next to open. A
+ *  group header has no height of its own and takes no part. */
+export function toggleTracks(tracks: readonly (HeightTrack & { type?: string })[], targets: readonly number[], memory: HeightMemory): HeightUpdate[] {
+  const rows = targets.filter((i) => tracks[i] && tracks[i].type !== 'folder');
+  return rows.some((i) => !isCollapsedHeight(heightOf(tracks[i])))
+    ? collapseTracks(tracks, rows, memory)
+    : expandTracks(tracks, rows, memory);
+}

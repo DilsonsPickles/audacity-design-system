@@ -1416,8 +1416,8 @@ describe('Selection playback', () => {
     const items = () => [...document.querySelectorAll('[data-track-panel-menu] [role="menuitem"]')];
     const labels = () => items().map((i) => i.querySelector('.context-menu-item-label')?.textContent?.trim());
     await waitFor(() => expect(labels()).toEqual(['Add track', 'Collapse all tracks', 'Expand collapsed tracks', 'Fit tracks to height', 'Reset all track heights']));
-    // The all-tracks chords, Audacity 3's (the test host's OS is Windows)
-    expect(items().map((i) => i.querySelector('.context-menu-item-shortcut')?.textContent ?? '')).toEqual(['', 'Ctrl+Shift+C', 'Ctrl+Shift+X', 'Ctrl+Shift+F', '']);
+    // The all-tracks keys; Expand wears ⇧G once nothing is open (the test host's OS is Windows)
+    expect(items().map((i) => i.querySelector('.context-menu-item-shortcut')?.textContent ?? '')).toEqual(['', 'Shift+G', 'Ctrl+Shift+X', 'Shift+H', 'Shift+N']);
     // Add a track from here: the parent opens on a click, the types are the flyout's
     fireEvent.click(items()[0]);
     await waitFor(() => expect(labels().slice(1, 5)).toEqual(['Mono', 'Stereo', 'Label', 'MIDI']));
@@ -1559,6 +1559,57 @@ describe('Selection playback', () => {
       expect((panels()[0] as HTMLElement).style.height).toBe('114px');
       expect((panels()[1] as HTMLElement).style.height).toBe('114px');
     });
+  });
+
+  it('G toggles collapse, N resets, on the track you are on; Shift is every track; a held G does not flip (2026-12-01)', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await addTrackType(container, 'Mono');
+    await waitFor(() => expect(trackPanelNames(container)).toContain('Mono 1'));
+    await addTrackType(container, 'Mono');
+    await waitFor(() => expect(trackPanelNames(container)).toContain('Mono 2'));
+    const heights = () => Array.from(container.querySelectorAll<HTMLElement>('.track-control-side-panel__track')).map((p) => p.style.height);
+    const panel1 = container.querySelectorAll('[aria-label*="track controls"]')[1] as HTMLElement;
+    act(() => { panel1.focus(); });
+    const press = (letter: string, over = {}) => fireEvent.keyDown(document.body, { key: letter, code: `Key${letter.toUpperCase()}`, ...over });
+
+    press('g');
+    await waitFor(() => expect(heights()).toEqual(['114px', '44px']));
+    press('g', { repeat: true });
+    press('g', { repeat: true });
+    press('g', { repeat: true });
+    expect(heights()).toEqual(['114px', '44px']);
+    // One open, one collapsed: Shift+G collapses the rest, then opens them all
+    press('G', { shiftKey: true });
+    await waitFor(() => expect(heights()).toEqual(['44px', '44px']));
+    press('G', { shiftKey: true });
+    await waitFor(() => expect(heights()).toEqual(['114px', '114px']));
+
+    press('g');
+    await waitFor(() => expect(heights()).toEqual(['114px', '44px']));
+    press('n');
+    await waitFor(() => expect(heights()).toEqual(['114px', '114px']));
+    press('G', { shiftKey: true });
+    await waitFor(() => expect(heights()).toEqual(['44px', '44px']));
+    press('N', { shiftKey: true });
+    await waitFor(() => expect(heights()).toEqual(['114px', '114px']));
+
+    // A volume slider that was clicked has the focus and no use for a letter; a text field keeps it
+    const slider = panel1.querySelector('input[type="range"]') as HTMLInputElement;
+    fireEvent.keyDown(slider, { key: 'g', code: 'KeyG' });
+    await waitFor(() => expect(heights()).toContain('44px'));
+    press('N', { shiftKey: true }); // (the slider is gone from a collapsed track)
+    await waitFor(() => expect(heights()).toEqual(['114px', '114px']));
+    const text = document.createElement('input');
+    document.body.appendChild(text);
+    fireEvent.keyDown(text, { key: 'g', code: 'KeyG' });
+    expect(heights()).toEqual(['114px', '114px']);
+    text.remove();
+
+    // ⌘G is Group clips, not this
+    press('g', { metaKey: true });
+    expect(heights()).toEqual(['114px', '114px']);
   });
 
   it('Option+Cmd+Down/Up steps the focused track taller/shorter by 24px (Down = taller, the bottom edge moving down); with Shift every track (2026-10-08)', async () => {

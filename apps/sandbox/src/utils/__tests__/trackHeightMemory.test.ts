@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { collapseTracks, expandTracks, resetTracks, COLLAPSED_TRACK_HEIGHT, type HeightMemory } from '../trackHeightMemory';
+import { collapseTracks, expandTracks, resetTracks, toggleTracks, COLLAPSED_TRACK_HEIGHT, type HeightMemory } from '../trackHeightMemory';
 
 const tracks = [
   { id: 'a', height: 200 },
@@ -65,5 +65,21 @@ describe('collapse remembers, expand restores (2026-10-22)', () => {
       { index: 1, height: 114 },
     ]);
     expect(memory.size).toBe(0);
+  });
+});
+
+describe('toggle (G, 2026-12-01)', () => {
+  it('any open target: collapse them all; all collapsed: expand them to what they were', () => {
+    const memory: HeightMemory = new Map();
+    expect(toggleTracks(tracks, [0, 1, 2], memory)).toEqual([{ index: 0, height: 44 }, { index: 1, height: 44 }]);
+    const collapsed = tracks.map((t) => ({ ...t, height: 44 }));
+    expect(toggleTracks(collapsed, [0, 1, 2], memory)).toEqual([
+      { index: 0, height: 200 }, { index: 1, height: 114 }, { index: 2, height: 114 },
+    ]);
+  });
+
+  it('a group header has no height of its own: it neither counts as open nor is resized', () => {
+    const withGroup = [{ id: 'g', type: 'folder' }, { id: 'a', height: 44 }];
+    expect(toggleTracks(withGroup, [0, 1], new Map([['a', 90]]))).toEqual([{ index: 1, height: 90 }]);
   });
 });

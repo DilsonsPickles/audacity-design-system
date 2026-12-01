@@ -49,10 +49,10 @@ export const TrackContextMenu: React.FC<TrackContextMenuProps> = ({
   os = 'macos',
 }) => {
   const heightItems = [
-    ['Collapse', onCollapseTrack, 'Ctrl+Alt+C'],
-    ['Expand', onExpandTrack, 'Ctrl+Alt+X'],
-    ['Fit to height', onFitTrackToHeight, 'Ctrl+Alt+F'],
-    ['Reset height', onResetTrackHeight, 'Ctrl+Alt+0'],
+    ['Collapse', onCollapseTrack, 'G'],
+    ['Expand', onExpandTrack, 'G'],
+    ['Fit to height', onFitTrackToHeight, 'H'],
+    ['Reset height', onResetTrackHeight, 'N'],
   ] as const;
   const hasHeightItems = heightItems.some(([, handler]) => handler);
   return (

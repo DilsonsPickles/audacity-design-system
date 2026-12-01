@@ -78,6 +78,9 @@ export interface UseKeyboardShortcutsOptions {
    *  ⌘0 is, and the key the blow-up's move to F freed) */
   onResetSelectedTrackHeights?: () => void;
   onResetAllTrackHeights?: () => void;
+  /** G / Shift+G: collapse or expand the track I'm on / every track (2026-12-01) */
+  onToggleSelectedTracks?: () => void;
+  onToggleAllTracks?: () => void;
   /** Cmd/Ctrl+= and Cmd/Ctrl+-: horizontal zoom in / out (2026-10-12 —
    *  the real app's Ctrl+= / Ctrl+-; Cmd+1 / Cmd+3 were Audacity 3's) */
   /** ⌘P: the command palette (2026-10-13) */
@@ -130,6 +133,8 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
     onFitSelectedTracksToHeight,
     onResetSelectedTrackHeights,
     onResetAllTrackHeights,
+    onToggleSelectedTracks,
+    onToggleAllTracks,
     onCommandPalette,
     onToggleMixer,
     onSpeedStep,
@@ -224,6 +229,31 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
         e.preventDefault();
         handleF6(e, navDeps);
         return;
+      }
+
+      // --- G / H / N: TRACK HEIGHT on single keys (2026-12-01, "Idea B:
+      //     single keys") — G collapse / expand, H fit, N reset ("normal"),
+      //     on the track I'm on; Shift = every track. The ⌥⌘ family and
+      //     Audacity 3's ⌘⇧ chords stay. A held key never repeats: G
+      //     would flip the track open and shut. Above the input guard, as
+      //     the ⌥⌘ arrows are: a click on the volume slider leaves the
+      //     focus in a range input, which has no use for a letter.
+      if (!e.metaKey && !e.ctrlKey && !e.altKey) {
+        const letter = e.key.toLowerCase();
+        const cb = letter === 'g' ? (e.shiftKey ? onToggleAllTracks : onToggleSelectedTracks)
+          : letter === 'h' ? (e.shiftKey ? onFitTracksToHeight : onFitSelectedTracksToHeight)
+            : letter === 'n' ? (e.shiftKey ? onResetAllTrackHeights : onResetSelectedTrackHeights) : undefined;
+        if (cb) {
+          const target = e.target as HTMLElement;
+          const isTextField = target.tagName === 'TEXTAREA' || target.isContentEditable
+            || target.getAttribute('contenteditable') === 'true' || target.getAttribute('role') === 'textbox'
+            || (target.tagName === 'INPUT' && !['range', 'checkbox', 'radio', 'button'].includes((target as HTMLInputElement).type));
+          if (!isTextField) {
+            e.preventDefault();
+            if (!e.repeat) cb();
+            return;
+          }
+        }
       }
 
       // Navigation keys indicate keyboard navigation mode

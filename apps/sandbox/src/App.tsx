@@ -64,7 +64,7 @@ import { handleCopy, handleCut, handlePaste } from './hooks/handlers/clipboardHa
 import { handleDelete } from './hooks/handlers/deleteHandlers';
 import type { TrackType } from '@audacity-ui/components';
 import { resolveTracksImOn as resolveTracksImOnRule } from './utils/tracksImOn';
-import { collapseTracks, expandTracks, resetTracks, isCollapsedHeight, type HeightMemory, type HeightUpdate } from './utils/trackHeightMemory';
+import { collapseTracks, expandTracks, resetTracks, toggleTracks, isCollapsedHeight, type HeightMemory, type HeightUpdate } from './utils/trackHeightMemory';
 import { effectiveTrackStride } from './utils/trackFolders';
 import { TOP_GAP, TRACK_GAP, DEFAULT_TRACK_HEIGHT } from './constants/canvas';
 import { MuseHubProvider, useMuseHub, useInstalledEffects } from './contexts/MuseHubContext';
@@ -1014,6 +1014,14 @@ function CanvasDemoContent() {
   const handleExpandSelectedTracks = React.useCallback(() => {
     applyHeightUpdates(expandTracks(state.tracks, resolveTracksImOn(), heightMemoryRef.current));
   }, [state.tracks, resolveTracksImOn, applyHeightUpdates]);
+  // G / Shift+G (2026-12-01, "Idea B: single keys"): collapse or expand
+  // the track I'm on / every track (toggleTracks has the mixed rule)
+  const handleToggleSelectedTracks = React.useCallback(() => {
+    applyHeightUpdates(toggleTracks(state.tracks, resolveTracksImOn(), heightMemoryRef.current));
+  }, [state.tracks, resolveTracksImOn, applyHeightUpdates]);
+  const handleToggleAllTracks = React.useCallback(() => {
+    applyHeightUpdates(toggleTracks(state.tracks, state.tracks.map((_, i) => i), heightMemoryRef.current));
+  }, [state.tracks, applyHeightUpdates]);
   // ⌥⌘0 (2026-11-12, "a chord for reset to default height?"): the track
   // I'm on back to 114, whatever it is; Shift = every track
   const handleResetSelectedTracks = React.useCallback(() => {
@@ -1164,6 +1172,8 @@ function CanvasDemoContent() {
     onFitSelectedTracksToHeight: handleFitSelectedTracksToHeight,
     onResetSelectedTrackHeights: handleResetSelectedTracks,
     onResetAllTrackHeights: handleResetAllTrackHeights,
+    onToggleSelectedTracks: handleToggleSelectedTracks,
+    onToggleAllTracks: handleToggleAllTracks,
     onZoomIn: zoomIn,
     onZoomOut: zoomOut,
   });

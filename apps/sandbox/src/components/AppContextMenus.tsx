@@ -461,11 +461,11 @@ export function AppContextMenus({
               ))}
             </ContextMenuItem>
             <ContextMenuItem isDivider label="" />
-            <ContextMenuItem label="Collapse all tracks" shortcut={formatPaletteShortcut('Ctrl+Shift+C', os)} disabled={!tracks.some((t) => !isCollapsedHeight(t.height || DEFAULT_TRACK_HEIGHT))} onClick={() => { setTrackPanelContextMenu(null); onCollapseAllTracks?.(); }} />
-            <ContextMenuItem label="Expand collapsed tracks" shortcut={formatPaletteShortcut('Ctrl+Shift+X', os)} disabled={!tracks.some((t) => isCollapsedHeight(t.height || DEFAULT_TRACK_HEIGHT))} onClick={() => { setTrackPanelContextMenu(null); onExpandAllTracks?.(); }} />
-            <ContextMenuItem label="Fit tracks to height" shortcut={formatPaletteShortcut('Ctrl+Shift+F', os)} onClick={() => { setTrackPanelContextMenu(null); onFitTracksToHeight?.(); }} />
+            <ContextMenuItem label="Collapse all tracks" shortcut={formatPaletteShortcut(tracks.some((t) => !isCollapsedHeight(t.height || DEFAULT_TRACK_HEIGHT)) ? 'Shift+G' : 'Ctrl+Shift+C', os)} disabled={!tracks.some((t) => !isCollapsedHeight(t.height || DEFAULT_TRACK_HEIGHT))} onClick={() => { setTrackPanelContextMenu(null); onCollapseAllTracks?.(); }} />
+            <ContextMenuItem label="Expand collapsed tracks" shortcut={formatPaletteShortcut(tracks.some((t) => !isCollapsedHeight(t.height || DEFAULT_TRACK_HEIGHT)) ? 'Ctrl+Shift+X' : 'Shift+G', os)} disabled={!tracks.some((t) => isCollapsedHeight(t.height || DEFAULT_TRACK_HEIGHT))} onClick={() => { setTrackPanelContextMenu(null); onExpandAllTracks?.(); }} />
+            <ContextMenuItem label="Fit tracks to height" shortcut={formatPaletteShortcut('Shift+H', os)} onClick={() => { setTrackPanelContextMenu(null); onFitTracksToHeight?.(); }} />
             <ContextMenuItem isDivider label="" />
-            <ContextMenuItem label="Reset all track heights" onClick={() => { setTrackPanelContextMenu(null); onResetAllTrackHeights?.(); }} />
+            <ContextMenuItem label="Reset all track heights" shortcut={formatPaletteShortcut('Shift+N', os)} onClick={() => { setTrackPanelContextMenu(null); onResetAllTrackHeights?.(); }} />
           </div>
         </ContextMenu>
       )}

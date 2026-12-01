@@ -1044,14 +1044,14 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
             onClick: () => { handler?.(index); handleMenuClose(); },
             onClose: handleMenuClose,
           });
-          // Each with the chord that does the same to the track you are
-          // on (2026-10-29, "put the shortcuts in the right click menu");
-          // Reset has none
+          // Each with the key that does the same to the track you are on
+          // (2026-10-29; the single keys since 2026-12-01 — G is whichever
+          // of Collapse and Expand would do anything)
           const heightItems = ([
-            ['Collapse', onCollapseTrack, 'Ctrl+Alt+C'],
-            ['Expand', onExpandTrack, 'Ctrl+Alt+X'],
-            ['Fit to height', onFitTrackToHeight, 'Ctrl+Alt+F'],
-            ['Reset height', onResetTrackHeight, 'Ctrl+Alt+0'],
+            ['Collapse', onCollapseTrack, 'G'],
+            ['Expand', onExpandTrack, 'G'],
+            ['Fit to height', onFitTrackToHeight, 'H'],
+            ['Reset height', onResetTrackHeight, 'N'],
           ] as const).flatMap(([label, handler, chord]) => (handler ? [[label, handler, chord] as const] : []));
           const format = trackSampleFormats[index] ?? 'float32';
           const formatLabel = TRACK_SAMPLE_FORMATS.find((f) => f.id === format)?.label ?? '32-bit Float';

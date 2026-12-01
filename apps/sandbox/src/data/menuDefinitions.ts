@@ -189,20 +189,22 @@ export function createMenuDefinitions(deps: MenuDefinitionDeps): Record<string, 
       // AU3 heritage: View > Track Size > Fit to Height / Expand All /
       // Collapse All. Our Menu has no submenus, so they live flat in View.
       label: 'Fit tracks to height',
-      shortcut: 'Ctrl+Shift+F',
+      // The single keys (2026-12-01); Audacity 3's chords still work
+      shortcut: 'Shift+H',
       onClick: deps.onFitTracksToHeight,
     },
     {
       // Audacity 3's name for it: Expand only undoes a collapse
       // (2026-10-29), so it says so, and dims with nothing collapsed
       label: 'Expand collapsed tracks',
-      shortcut: 'Ctrl+Shift+X',
+      // ⇧G does whichever of the two it would (toggleTracks' rule)
+      shortcut: deps.anyTrackOpen ? 'Ctrl+Shift+X' : 'Shift+G',
       onClick: deps.onExpandAllTracks,
       disabled: !deps.anyTrackCollapsed,
     },
     {
       label: 'Collapse all tracks',
-      shortcut: 'Ctrl+Shift+C',
+      shortcut: deps.anyTrackOpen ? 'Shift+G' : 'Ctrl+Shift+C',
       onClick: deps.onCollapseAllTracks,
       disabled: !deps.anyTrackOpen,
     },
@@ -210,26 +212,26 @@ export function createMenuDefinitions(deps: MenuDefinitionDeps): Record<string, 
       // Back to the default height, whatever each track is (2026-10-29 —
       // Expand never shrinks, so this is the way back to normal)
       label: 'Reset all track heights',
-      shortcut: 'Ctrl+Alt+Shift+0',
+      shortcut: 'Shift+N',
       onClick: deps.onResetAllTrackHeights,
     },
     {
       // The one-track forms (2026-10-08, "collapse just the selected
       // track"): the selected tracks, or the track you are on
       label: 'Expand selected tracks',
-      shortcut: 'Ctrl+Alt+X',
+      shortcut: 'G',
       onClick: deps.onExpandSelectedTracks,
       disabled: !deps.anyTrackCollapsed,
     },
     {
       label: 'Collapse selected tracks',
-      shortcut: 'Ctrl+Alt+C',
+      shortcut: 'G',
       onClick: deps.onCollapseSelectedTracks,
       disabled: !deps.anyTrackOpen,
     },
     {
       label: 'Fit selected tracks to height',
-      shortcut: 'Ctrl+Alt+F',
+      shortcut: 'H',
       onClick: deps.onFitSelectedTracksToHeight,
     },
     // Horizontal zoom (2026-10-12): the real app's Ctrl+= / Ctrl+-
