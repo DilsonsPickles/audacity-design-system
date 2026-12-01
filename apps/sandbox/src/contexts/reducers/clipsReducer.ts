@@ -1,6 +1,7 @@
 import type { TracksState, TracksAction, Clip } from '../TracksContext';
 import { applyCut } from '../../utils/cutOperations';
 import { dissolveDegenerateGroups } from './shared';
+import { splitClipAt } from '../../utils/splitClip';
 import { computeCrossfadeRoll } from '../../utils/crossfadeRoll';
 import { resolveTimeSelectionScope } from '../../utils/timeSelectionScope';
 import { DEFAULT_CROSSFADE_SHAPE, isDefaultQuickFadeShape, type FadeShape } from '@audacity-ui/components';
@@ -328,63 +329,7 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
           }
 
           // mutation.type === 'split'
-          const originalTrimStart = clip.trimStart ?? 0;
-          const originalEnd = clip.start + clip.duration;
-          const fullDuration = clip.fullDuration ?? (originalTrimStart + clip.duration);
-
-          // A cut edge has NO fade: the left half keeps only the original's
-          // fade-in, the right half only its fade-out (shapes go with them).
-          // Spreading the whole clip into both put the fade-out on the left
-          // half's cut edge and the fade-in on the right's — every split
-          // grew two fades that nobody asked for.
-          //
-          // A FADE BELONGS TO ITS EDGE, SHORTENED TO FIT (2026-10-27, "go
-          // with the edge-owned fade, shortened to fit" — after a day with
-          // fade PIECES, slices of the curve that kept the sound exact but
-          // drew curves no gesture could make: "that's making impossible
-          // fade curves"). A cut inside a fade leaves the half that holds
-          // the fade's edge a WHOLE fade, silence to full, squeezed into the
-          // half's length; the other half has none. The volume never jumps
-          // at the cut — the left half reaches full at its end and the right
-          // half starts there — but the fade gets quicker. The SHORTENED
-          // length is what is stored: keeping the original behind the scenes
-          // let the fade regrow when the half's edge was dragged back out.
-          const leftLength = mutation.leftEnd - clip.start;
-          const rightLength = originalEnd - mutation.rightStart;
-          const fitted = (len: number | undefined, room: number) => {
-            if (len === undefined) return undefined;
-            const n = Math.min(len, room);
-            return n >= MIN_FADE_SECONDS ? n : undefined;
-          };
-          const { fadeOut: _lo, fadeOutShape: _los, crossfadeOutShape: _lxs, ...leftBase } = clip;
-          const { fadeIn: _ri, fadeInShape: _ris, crossfadeInShape: _rxs, ...rightBase } = clip;
-          const leftFadeIn = fitted(clip.fadeIn, leftLength);
-          const rightFadeOut = fitted(clip.fadeOut, rightLength);
-
-          // Left segment keeps the original id and waveform reference.
-          const leftSegment: Clip = {
-            ...leftBase,
-            fadeIn: leftFadeIn,
-            ...(leftFadeIn === undefined ? { fadeInShape: undefined } : {}),
-            duration: leftLength,
-            fullDuration,
-          };
-
-          // Right segment gets a fresh id; trimStart advances by skipped audio length.
-          // `sourceClipId` is carried forward (or set to the original id on
-          // first split) so the audio engine can find the shared buffer.
-          const rightSegment: Clip = {
-            ...rightBase,
-            fadeOut: rightFadeOut,
-            ...(rightFadeOut === undefined ? { fadeOutShape: undefined } : {}),
-            id: nextId++,
-            start: mutation.rightStart,
-            duration: originalEnd - mutation.rightStart,
-            trimStart: originalTrimStart + (mutation.rightStart - clip.start),
-            fullDuration,
-            sourceClipId: clip.sourceClipId ?? clip.id,
-          };
-
+          const [leftSegment, rightSegment] = splitClipAt(clip, mutation.leftEnd, mutation.rightStart, nextId++);
           newClips.push(leftSegment, rightSegment);
         }
 

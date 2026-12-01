@@ -1,4 +1,6 @@
 import { announce, formatTimeForA11y } from '@audacity-ui/components';
+import { splitTracksAtRange } from '../../utils/splitClip';
+import { resolveTimeSelectionScope } from '../../utils/timeSelectionScope';
 import type { TracksState, TracksAction, Clip } from '../../contexts/TracksContext';
 
 export interface SplitHandlerDeps {
@@ -7,7 +9,9 @@ export interface SplitHandlerDeps {
 }
 
 /**
- * Cmd/Ctrl+I: Split clip(s) at the playhead.
+ * Cmd/Ctrl+I: Split clip(s) at the playhead — or, with a TIME SELECTION, at
+ * both of its edges, selecting only the pieces that sat within it
+ * (2026-12-01; the range comes first, as it does for Delete, Cut and Copy).
  *
  * Mirrors the Model-3 delete rule: focus disambiguates the selection.
  * Resolve the user's intent in two steps:
@@ -23,6 +27,12 @@ export function handleSplitAtPlayhead(e: KeyboardEvent, deps: SplitHandlerDeps):
   e.preventDefault();
 
   const { state, dispatch } = deps;
+
+  // Skip clip-derived selections, as Cut does.
+  if (state.timeSelection && state.timeSelection.renderOnCanvas !== false) {
+    splitAtRange(state, dispatch);
+    return;
+  }
 
   type Target = { trackIndex: number; clip: Clip };
   const playhead = state.playheadPosition;
@@ -160,6 +170,27 @@ export function handleSplitAtPlayhead(e: KeyboardEvent, deps: SplitHandlerDeps):
   } else {
     announce(`${targets.length} clips split.`);
   }
+}
+
+function splitAtRange(state: TracksState, dispatch: React.Dispatch<TracksAction>): void {
+  const range = state.timeSelection;
+  if (!range) return;
+  const { tracks, inside, cuts } = splitTracksAtRange(
+    state.tracks,
+    range.startTime,
+    range.endTime,
+    resolveTimeSelectionScope(range, state.selectedTrackIndices, state.tracks.map((_, i) => i)),
+  );
+  if (cuts === 0) {
+    announce('The selection does not cut any clip.');
+    return;
+  }
+  dispatch({ type: 'REPLACE_TRACKS_EDIT', payload: tracks });
+  // Also drops the range: the pieces that were in it are the selection now.
+  dispatch({ type: 'SELECT_CLIPS', payload: inside });
+  announce(
+    `Split at the selection's edges. ${inside.length} ${inside.length === 1 ? 'clip' : 'clips'} selected.`,
+  );
 }
 
 /**

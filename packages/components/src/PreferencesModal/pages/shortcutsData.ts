@@ -149,7 +149,7 @@ export const SHORTCUT_ROWS: ReadonlyArray<ShortcutRow> = [
     { id: '62e', action: 'Play / Stop and set the cursor', shortcut: 'X' },
     { id: '62f', action: 'Solo the track you are on (the selected tracks when it is among them)', shortcut: '⇧S' },
     { id: '62g', action: 'Mute the track you are on (the selected tracks when it is among them)', shortcut: '⇧U' },
-    { id: '62h', action: 'Split at the playhead', shortcut: '⌘I' },
+    { id: '62h', action: 'Split at the playhead (at both edges of a time selection)', shortcut: '⌘I' },
     { id: '62i', action: 'Split every track at the playhead', shortcut: '⌘⇧I' },
     { id: '62j', action: 'New audio track (⌘⇧T stereo)', shortcut: '⌘T · ⌘⇧T' },
     { id: '62k', action: 'New label track', shortcut: '⌘⇧L' },

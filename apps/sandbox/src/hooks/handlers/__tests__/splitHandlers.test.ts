@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { handleSplitAtPlayhead, handleSplitAllTracks } from '../splitHandlers';
-import { initialState } from '../../../contexts/TracksContext';
+import { initialState, tracksReducer, type TracksState, type TracksAction, type Clip } from '../../../contexts/TracksContext';
 
 const makeState = (o = {}) => ({ ...initialState, ...o });
 const keyEvent = (over = {}) =>
@@ -84,5 +84,89 @@ describe('handleSplitAllTracks', () => {
     const mutForClip20 = mutations.find(m => m.clipId === 20);
     expect(mutForClip20).toBeDefined();
     expect(mutForClip20!.type).toBe('split');
+  });
+});
+
+/** A time range: Cmd+I splits at BOTH its edges and selects only what sat
+ *  within it (2026-12-01). Run through the real reducer, so the pieces, the
+ *  selection and the undo step are the app's. */
+describe('handleSplitAtPlayhead with a time selection', () => {
+  const clip = (id: number, start: number, duration: number, over: Partial<Clip> = {}): Clip =>
+    ({ id, name: `c${id}`, start, duration, trimStart: 0, envelopePoints: [], ...over } as Clip);
+
+  const setup = (trackClips: Clip[][], range: { startTime: number; endTime: number; tracks?: number[] }, over = {}) => {
+    const state = {
+      ...initialState,
+      tracks: trackClips.map((clips, i) => ({ id: i + 1, name: `t${i}`, clips })),
+      timeSelection: range,
+      // a finished range drag parks the playhead at its start
+      playheadPosition: range.startTime,
+      focusedTrackIndex: 0,
+      selectedTrackIndices: range.tracks ?? [],
+      ...over,
+    } as unknown as TracksState;
+    const run = { state };
+    const dispatch = (a: TracksAction) => { run.state = tracksReducer(run.state, a); };
+    handleSplitAtPlayhead(keyEvent(), { state, dispatch: dispatch as React.Dispatch<TracksAction> });
+    return run;
+  };
+  const pieces = (s: TracksState, t = 0) =>
+    [...s.tracks[t].clips].sort((a, b) => a.start - b.start).map((c) => [c.start, c.duration, !!c.selected]);
+
+  it('splits at both edges and selects only the piece inside the range', () => {
+    const run = setup([[clip(1, 0, 10, { trimStart: 1 })]], { startTime: 3, endTime: 7, tracks: [0] });
+    expect(pieces(run.state)).toEqual([[0, 3, false], [3, 4, true], [7, 3, false]]);
+    const byStart = [...run.state.tracks[0].clips].sort((a, b) => a.start - b.start);
+    expect(byStart.map((c) => c.trimStart)).toEqual([1, 4, 8]);
+    expect(byStart.map((c) => c.sourceClipId ?? c.id)).toEqual([1, 1, 1]);
+    expect(new Set(byStart.map((c) => c.id)).size).toBe(3);
+    expect(run.state.timeSelection).toBeNull();
+  });
+
+  it('splits every track in the range, each with its own piece selected, and no other track', () => {
+    const run = setup(
+      [[clip(1, 0, 10)], [clip(2, 0, 10)], [clip(3, 0, 10)]],
+      { startTime: 3, endTime: 7, tracks: [0, 1] },
+    );
+    expect(pieces(run.state, 0)).toEqual([[0, 3, false], [3, 4, true], [7, 3, false]]);
+    expect(pieces(run.state, 1)).toEqual([[0, 3, false], [3, 4, true], [7, 3, false]]);
+    expect(pieces(run.state, 2)).toEqual([[0, 10, false]]);
+    expect(run.state.selectedTrackIndices).toEqual([0, 1]);
+  });
+
+  it('a range over one edge of a clip splits it once; a clip wholly inside is selected uncut', () => {
+    const run = setup([[clip(1, 0, 5), clip(2, 5, 2), clip(3, 8, 5)]], { startTime: 3, endTime: 10, tracks: [0] });
+    expect(pieces(run.state)).toEqual([
+      [0, 3, false], [3, 2, true], [5, 2, true], [8, 2, true], [10, 3, false],
+    ]);
+  });
+
+  it('drops a selection made before: a clip selected outside the range is neither split nor kept selected', () => {
+    const run = setup(
+      [[clip(1, 0, 10)], [clip(2, 0, 10, { selected: true })]],
+      { startTime: 3, endTime: 7, tracks: [0] },
+    );
+    expect(pieces(run.state, 1)).toEqual([[0, 10, false]]);
+    expect(pieces(run.state, 0)[1]).toEqual([3, 4, true]);
+  });
+
+  it('is one undo step', () => {
+    const run = setup([[clip(1, 0, 10)]], { startTime: 3, endTime: 7, tracks: [0] });
+    const undone = tracksReducer(run.state, { type: 'UNDO' });
+    expect(undone.tracks[0].clips.map((c) => [c.start, c.duration])).toEqual([[0, 10]]);
+  });
+
+  it('a range that cuts no clip changes nothing', () => {
+    const run = setup([[clip(1, 0, 2)]], { startTime: 3, endTime: 7, tracks: [0] });
+    expect(pieces(run.state)).toEqual([[0, 2, false]]);
+    expect(run.state.timeSelection).not.toBeNull();
+  });
+
+  it('a fade stays with its edge, shortened to fit; the cut edges have none', () => {
+    const run = setup([[clip(1, 0, 10, { fadeIn: 5, fadeOut: 2 })]], { startTime: 3, endTime: 7, tracks: [0] });
+    const [l, m, r] = [...run.state.tracks[0].clips].sort((a, b) => a.start - b.start);
+    expect([l.fadeIn, l.fadeOut]).toEqual([3, undefined]);
+    expect([m.fadeIn, m.fadeOut]).toEqual([undefined, undefined]);
+    expect([r.fadeIn, r.fadeOut]).toEqual([undefined, 2]);
   });
 });
