@@ -51,6 +51,8 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
   const source = React.useCallback(() => (sourceRef.current ??= getFileSource(dexieHandleStore)), []);
 
   const [trail, setTrail] = React.useState(preferences.fileBrowserTrail);
+  // The favourite the trail was opened from: the columns start there
+  const [storedRoot, setRoot] = React.useState(preferences.fileBrowserTrailRoot);
   const [places, setPlaces] = React.useState<FilePlace[]>([]);
   const [entries, setEntries] = React.useState<FileEntry[]>([]);
   const [status, setStatus] = React.useState<'loading' | 'ready' | 'error'>('loading');
@@ -93,9 +95,15 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
     }
   }, [source, os, updatePreference]);
 
-  const go = React.useCallback((next: typeof trail) => {
+  const rootRef = React.useRef(storedRoot);
+  rootRef.current = storedRoot;
+  /** `root`: opened from a favourite or a place; absent = on from here */
+  const go = React.useCallback((next: typeof trail, root = rootRef.current) => {
+    const from = root < next.length ? root : 0;
     setTrail(next);
+    setRoot(from);
     updatePreference('fileBrowserTrail', next);
+    updatePreference('fileBrowserTrailRoot', from);
     const known = next.length > 0 ? levelsRef.current[next[next.length - 1].id] : undefined;
     const quiet = known !== undefined && !known.error;
     setEntries(quiet ? known.entries : []);
@@ -113,11 +121,6 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
       (e) => setLevels((l) => ({ ...l, [id]: { entries: [], error: listErrorText(e, os) } })),
     );
   }, [source, os]);
-  /** The open levels above the last, where they are not known yet */
-  const loadLevels = React.useCallback(() => {
-    trail.slice(0, -1).forEach(({ id }) => { if (!levelsRef.current[id]) listLevel(id); });
-  }, [trail, listLevel]);
-
   // Listed afresh each time the panel opens: files come and go behind it
   const trailRef = React.useRef(trail);
   trailRef.current = trail;
@@ -136,13 +139,21 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
     [stored, places],
   );
   const favouriteIds = React.useMemo(() => new Set(favourites.map((t) => t[t.length - 1].id)), [favourites]);
+  // (unstarred while inside it, it is a folder like any other)
+  const root = storedRoot < trail.length && favouriteIds.has(trail[storedRoot].id) ? storedRoot : 0;
+  /** The open levels above the last, where they are not known yet */
+  const loadLevels = React.useCallback(() => {
+    trail.slice(root, -1).forEach(({ id }) => { if (!levelsRef.current[id]) listLevel(id); });
+  }, [trail, root, listLevel]);
+  /** A column's index as a length of the trail */
+  const lengthAt = (depth: number) => (depth === 0 ? 0 : root + depth);
   /** The trail a row opens */
-  const trailOf = React.useCallback((row: FileBrowserRow, depth = trail.length): typeof trail => (
+  const trailOf = React.useCallback((row: FileBrowserRow, length = trail.length): typeof trail => (
     favourites.find((t) => `${FAVOURITE_ROW}${t[t.length - 1].id}` === row.id)
-      ?? (row.kind === 'place' ? [{ id: row.id, name: row.name }] : [...trail.slice(0, depth), { id: row.id, name: row.name }])
+      ?? (row.kind === 'place' ? [{ id: row.id, name: row.name }] : [...trail.slice(0, length), { id: row.id, name: row.name }])
   ), [favourites, trail]);
-  const onToggleFavourite = React.useCallback((row: FileBrowserRow | null, depth?: number) => {
-    const target = row ? trailOf(row, depth) : trail;
+  const onToggleFavourite = React.useCallback((row: FileBrowserRow | null, length?: number) => {
+    const target = row ? trailOf(row, length) : trail;
     const id = target[target.length - 1]?.id;
     if (id === undefined) return;
     const has = stored.some((t) => t[t.length - 1]?.id === id);
@@ -172,21 +183,23 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
 
   /** The places, then every open folder (2026-12-01). The last is `rows` */
   const columns = React.useMemo<FileBrowserColumn[]>(() => {
-    const last = trail.length;
-    return [null, ...trail].map((folder, i): FileBrowserColumn => {
-      const next = trail[i];
+    const shown = trail.slice(root);
+    const last = shown.length;
+    return [null, ...shown].map((folder, i): FileBrowserColumn => {
+      const next = shown[i];
       const level = folder ? levels[folder.id] : undefined;
       const above = i < last && folder;
       return {
         id: folder?.id ?? null,
+        trailIndex: folder ? root + i - 1 : -1,
         name: folder?.name ?? 'Folders',
         rows: !folder ? placeRows : i === last ? rows : level ? rowsOf(level.entries, '') : [],
         status: above ? (level ? (level.error ? 'error' : 'ready') : 'loading') : i === last ? status : 'ready',
         error: above ? level?.error : i === last ? error : undefined,
-        openId: !next ? undefined : folder ? next.id : placeRows.find((r) => realId(r.id) === next.id)?.id,
+        openId: !next ? undefined : folder ? next.id : (placeRows.find((r) => r.id === (root > 0 ? `${FAVOURITE_ROW}${next.id}` : next.id)) ?? placeRows.find((r) => realId(r.id) === next.id))?.id,
       };
     });
-  }, [trail, levels, placeRows, rowsOf, rows, status, error]);
+  }, [trail, root, levels, placeRows, rowsOf, rows, status, error]);
 
   const itemOf = React.useCallback((id: string): AudioFileItem | null => {
     const all = [entriesRef.current, ...Object.values(levelsRef.current).map((l) => l.entries)];
@@ -265,7 +278,7 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
   const onAddFolder = React.useCallback(async () => {
     try {
       const added = await source().addFolder();
-      if (added) go([added]);
+      if (added) go([added], 0);
     } catch {
       toast.error('Folder not added', 'This folder could not be opened');
     }
@@ -288,12 +301,15 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
     onSelectionChange,
     /** Of one open level (counted as `columns` is), or the folder shown */
     onRetry: (depth?: number) => {
-      if (depth !== undefined && depth > 0 && depth < trail.length) listLevel(trail[depth - 1].id);
+      if (depth !== undefined && depth > 0 && lengthAt(depth) < trail.length) listLevel(trail[lengthAt(depth) - 1].id);
       else void load(trail);
     },
-    onOpenFolder: (row: FileBrowserRow, depth?: number) => go(trailOf(row, depth)),
+    onOpenFolder: (row: FileBrowserRow, depth?: number) => {
+      const next = trailOf(row, depth === undefined ? undefined : lengthAt(depth));
+      go(next, row.id.startsWith(FAVOURITE_ROW) ? next.length - 1 : row.kind === 'place' ? 0 : undefined);
+    },
     onGoTo: (index: number) => go(trail.slice(0, index + 1)),
-    onToggleFavourite,
+    onToggleFavourite: (row: FileBrowserRow | null, depth?: number) => onToggleFavourite(row, depth === undefined ? undefined : lengthAt(depth)),
     isFavourite: trail.length > 0 && favouriteIds.has(trail[trail.length - 1].id),
     onAddFolder: () => void onAddFolder(),
     columnWidths: preferences.fileBrowserColumnWidths,

@@ -98,6 +98,46 @@ describe('useFileBrowser', () => {
     expect(again.hook.result.current.isFavourite).toBe(false);
   });
 
+  it('opened from a favourite, the columns start there and it is the row marked; its place is not', async () => {
+    const t = setup();
+    await t.openMusic();
+    act(() => t.hook.result.current.onToggleFavourite(t.hook.result.current.rows[0]));
+    const columns = () => t.hook.result.current.columns.map((c) => [c.name, c.openId, c.trailIndex]);
+    // By the place: the whole path
+    act(() => t.hook.result.current.onOpenFolder(t.hook.result.current.rows[0]));
+    await waitFor(() => expect(columns()).toEqual([['Folders', 'm', -1], ['Music', 'm/Loops', 0], ['Loops', undefined, 1]]));
+    // By the favourite: from it on
+    act(() => t.hook.result.current.onOpenFolder(t.hook.result.current.columns[0].rows[0], 0));
+    await waitFor(() => expect(columns()).toEqual([['Folders', 'favourite:m/Loops', -1], ['Loops', undefined, 1]]));
+    expect(t.hook.result.current.trail.map((s) => s.name)).toEqual(['Music', 'Loops']);
+    t.hook.unmount();
+
+    // Kept, with the trail; going up past it, or unstarring it, shows the whole path again
+    const again = setup();
+    await waitFor(() => expect(again.hook.result.current.columns.map((c) => c.name)).toEqual(['Folders', 'Loops']));
+    act(() => again.hook.result.current.onToggleFavourite(null));
+    expect(again.hook.result.current.columns.map((c) => c.name)).toEqual(['Folders', 'Music', 'Loops']);
+    act(() => again.hook.result.current.loadLevels());
+    await waitFor(() => expect(again.hook.result.current.columns[1].status).toBe('ready'));
+    act(() => again.hook.result.current.onGoTo(0));
+    await waitFor(() => expect(again.hook.result.current.columns.map((c) => c.openId)).toEqual(['m', undefined]));
+  });
+
+  it('a folder opened in a favourite goes on from it', async () => {
+    FOLDERS['m/Loops'].push({ id: 'm/Loops/Deep', name: 'Deep', kind: 'folder' });
+    FOLDERS['m/Loops/Deep'] = [];
+    const t = setup();
+    await t.openMusic();
+    act(() => t.hook.result.current.onToggleFavourite(t.hook.result.current.rows[0]));
+    act(() => t.hook.result.current.onOpenFolder(t.hook.result.current.columns[0].rows[0], 0));
+    await waitFor(() => expect(t.names()).toContain('Deep'));
+    act(() => t.hook.result.current.onOpenFolder(t.hook.result.current.columns[1].rows.find((r) => r.name === 'Deep')!, 1));
+    expect(t.hook.result.current.trail.map((s) => s.name)).toEqual(['Music', 'Loops', 'Deep']);
+    expect(t.hook.result.current.columns.map((c) => c.name)).toEqual(['Folders', 'Loops', 'Deep']);
+    await waitFor(() => expect(t.hook.result.current.status).toBe('ready'));
+    FOLDERS['m/Loops'].pop();
+  });
+
   it('two favourites of one name say which folder each is in; the rest say nothing', async () => {
     localStorage.setItem('audacity-preferences', JSON.stringify({ fileBrowserFavourites: [
       [{ id: 'm', name: 'Music' }, { id: 'm/a', name: 'A' }, { id: 'm/a/Loops', name: 'Loops' }],

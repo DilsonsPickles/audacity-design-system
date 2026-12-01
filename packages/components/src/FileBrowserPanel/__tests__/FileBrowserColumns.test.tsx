@@ -7,9 +7,9 @@ import { FileBrowserPanel, type FileBrowserColumn, type FileBrowserPanelProps } 
 
 afterEach(cleanup);
 
-const PLACES: FileBrowserColumn = { id: null, name: 'Folders', status: 'ready', openId: 'm', rows: [{ id: 'm', name: 'Music', kind: 'place' }, { id: 'k', name: 'Desktop', kind: 'place' }] };
-const MUSIC: FileBrowserColumn = { id: 'm', name: 'Music', status: 'ready', openId: 'l', rows: [{ id: 'l', name: 'Loops', kind: 'folder' }, { id: 'v', name: 'Vox', kind: 'folder' }, { id: 'a', name: 'a.wav', kind: 'audio' }] };
-const LOOPS: FileBrowserColumn = { id: 'l', name: 'Loops', status: 'ready', rows: [{ id: 'x', name: 'x.wav', kind: 'audio' }, { id: 'y', name: 'y.wav', kind: 'audio' }] };
+const PLACES: FileBrowserColumn = { id: null, trailIndex: -1, name: 'Folders', status: 'ready', openId: 'm', rows: [{ id: 'm', name: 'Music', kind: 'place' }, { id: 'k', name: 'Desktop', kind: 'place' }] };
+const MUSIC: FileBrowserColumn = { id: 'm', trailIndex: 0, name: 'Music', status: 'ready', openId: 'l', rows: [{ id: 'l', name: 'Loops', kind: 'folder' }, { id: 'v', name: 'Vox', kind: 'folder' }, { id: 'a', name: 'a.wav', kind: 'audio' }] };
+const LOOPS: FileBrowserColumn = { id: 'l', trailIndex: 1, name: 'Loops', status: 'ready', rows: [{ id: 'x', name: 'x.wav', kind: 'audio' }, { id: 'y', name: 'y.wav', kind: 'audio' }] };
 
 function setup(over: Partial<FileBrowserPanelProps> = {}) {
   const spies = {

@@ -121,7 +121,7 @@ export function FileBrowserColumns({
             // A file chosen in a level above closes the deeper ones; moving
             // over its folders does not
             const file = above && column.rows.some((r) => r.kind === 'audio' && ids.includes(r.id));
-            if (file) onGoTo(depth - 1);
+            if (file) onGoTo(column.trailIndex);
             onSelectionChange(ids, options);
           }}
           onOpenFolder={(row, into) => {

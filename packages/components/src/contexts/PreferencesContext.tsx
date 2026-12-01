@@ -160,6 +160,8 @@ export interface PreferencesState {
   fileBrowserAutoPlay: boolean;
   /** The folder it was left in, from its place down; empty = the places */
   fileBrowserTrail: Array<{ id: string; name: string }>;
+  /** Where in that trail the favourite it was opened from is (2026-12-01); 0 = from its place */
+  fileBrowserTrailRoot: number;
   /** The Files panel's columns in the bottom dock, by depth (2026-12-01) */
   fileBrowserColumnWidths: number[];
   /** The starred folders, each as its trail from its place down, in the order starred */
@@ -266,6 +268,7 @@ const defaultPreferences: PreferencesState = {
   // The Files panel
   fileBrowserAutoPlay: true,
   fileBrowserTrail: [],
+  fileBrowserTrailRoot: 0,
   fileBrowserColumnWidths: [],
   fileBrowserFavourites: [],
 

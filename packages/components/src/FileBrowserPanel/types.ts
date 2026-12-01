@@ -24,6 +24,9 @@ export interface FileBrowserPreview {
 export interface FileBrowserColumn {
   /** The folder; null = the places */
   id: string | null;
+  /** Where it is in the trail; -1 = the places. Opened from a favourite, the
+   *  columns start part of the way down it */
+  trailIndex: number;
   name: string;
   rows: FileBrowserRow[];
   status: 'loading' | 'ready' | 'error';
