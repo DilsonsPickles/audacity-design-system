@@ -177,7 +177,7 @@ export interface EditorLayoutProps {
    *  dropped from the desktop, so it is there with the panel closed. */
   files?: {
     isOpen: boolean;
-    render: () => React.ReactNode;
+    render: (placement: 'side' | 'bottom') => React.ReactNode;
     onClose: () => void;
     onDrop: (items: AudioFileItem[], at: FilePlacement) => void;
     cache: DecodeCache;
@@ -957,7 +957,7 @@ export function EditorLayout(props: EditorLayoutProps) {
           {activeLeftDockTab === 'macros' && macrosDockedLeft && <MacrosDockPanel placement="start" />}
           {activeLeftDockTab === 'clip-properties' && propsDockedLeft && <ClipPropertiesDockPanel placement="start" />}
           {activeLeftDockTab === 'toolbars' && bankDockedLeft && toolBank?.render('side')}
-          {activeLeftDockTab === 'files' && filesDockedLeft && files?.render()}
+          {activeLeftDockTab === 'files' && filesDockedLeft && files?.render('side')}
         </DockPanel>
       )}
       {/* The toolbar dock on the left panels' inner edge (2026-11-10) */}
@@ -1786,7 +1786,7 @@ export function EditorLayout(props: EditorLayoutProps) {
           {activeRightDockTab === 'macros' && macrosDockedRight && <MacrosDockPanel placement="end" />}
           {activeRightDockTab === 'clip-properties' && propsDockedRight && <ClipPropertiesDockPanel placement="end" />}
           {activeRightDockTab === 'toolbars' && bankDockedRight && toolBank?.render('side')}
-          {activeRightDockTab === 'files' && filesDockedRight && files?.render()}
+          {activeRightDockTab === 'files' && filesDockedRight && files?.render('side')}
         </DockPanel>
       )}
     </div>
@@ -2013,7 +2013,7 @@ export function EditorLayout(props: EditorLayoutProps) {
       toolBank={bankDockedBottom ? toolBank?.render('bottom') : null}
       onCloseToolBank={toolBank?.onClose}
       onToolBankMenuClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setDockMenu({ x: rect.right, y: rect.bottom, tab: 'toolbars' }); }}
-      files={filesDockedBottom ? files?.render() : null}
+      files={filesDockedBottom ? files?.render('bottom') : null}
       onCloseFiles={files?.onClose}
       onFilesMenuClick={(e) => { const rect = e.currentTarget.getBoundingClientRect(); setDockMenu({ x: rect.right, y: rect.bottom, tab: 'files' }); }}
       onTabTearOff={handleDockTabTearOff}

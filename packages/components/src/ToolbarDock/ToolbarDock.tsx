@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { isLightColour } from '../utils/isLightColour';
 import { useTheme } from '../ThemeProvider';
 import { useContainerTabGroup } from '../hooks/useContainerTabGroup';
 import { barDisplayName, isVerticalRegion, regionSide, type BarPlacement, type ToolbarBar, type ToolbarBarAxis, type ToolbarOrientation, type ToolbarRegion, isToolSeparator, isToolSpacer } from '../utils/toolbarLayout';
@@ -138,16 +139,6 @@ const OVERFLOW_BUTTON = 28;
 const MIN_BAR_SIZE = GUTTER + OVERFLOW_BUTTON;
 /** A resize lands on the bar's natural size within this distance */
 const RESIZE_SNAP_PX = 6;
-/** Whether a #rrggbb colour is light (relative luminance over a half) */
-function isLightColour(hex: string): boolean {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return true;
-  const n = parseInt(m[1], 16);
-  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  const l = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
-  return l > 0.5;
-}
-
 /** What a grow / stretch tool needs when it states no minSize */
 const DEFAULT_MIN_STRETCH = 80;
 /** A row's padding at its end, and above / below (ToolbarDock.css) */

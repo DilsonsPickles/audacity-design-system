@@ -1,5 +1,5 @@
 import React from 'react';
-import { usePreferences, type FileBrowserPreview, type FileBrowserRow } from '@audacity-ui/components';
+import { usePreferences, type FileBrowserColumn, type FileBrowserPreview, type FileBrowserRow } from '@audacity-ui/components';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 import { toast } from '@audacity-ui/components';
 import { formatFileSize } from './audioFileTypes';
@@ -22,6 +22,8 @@ export interface UseFileBrowserOptions {
 /** A favourite's row: its folder may be in the same list */
 const FAVOURITE_ROW = 'favourite:';
 const realId = (rowId: string): string => (rowId.startsWith(FAVOURITE_ROW) ? rowId.slice(FAVOURITE_ROW.length) : rowId);
+
+type Levels = Record<string, { entries: FileEntry[]; error?: string }>;
 
 const PEAKS = 160;
 /** The outline the preview strip draws: each slice's highest sample */
@@ -59,12 +61,17 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
   const loadToken = React.useRef(0);
   const previewToken = React.useRef(0);
   const bufferRef = React.useRef<{ id: string; buffer: AudioBuffer } | null>(null);
+  // Every open level's listing, by folder id (the column view, 2026-12-01)
+  const [levels, setLevels] = React.useState<Levels>({});
+  const levelsRef = React.useRef(levels);
+  levelsRef.current = levels;
   const entriesRef = React.useRef(entries);
   entriesRef.current = entries;
 
-  const load = React.useCallback(async (next: typeof trail) => {
+  /** `quiet`: what is shown is known already, and only being refreshed */
+  const load = React.useCallback(async (next: typeof trail, quiet = false) => {
     const token = ++loadToken.current;
-    setStatus('loading');
+    if (!quiet) setStatus('loading');
     setError(undefined);
     try {
       const found = await source().places();
@@ -76,6 +83,7 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
       const listed = here.length > 0 ? await source().list(here[here.length - 1].id) : [];
       if (token !== loadToken.current) return;
       setEntries(listed);
+      if (here.length > 0) setLevels((l) => ({ ...l, [here[here.length - 1].id]: { entries: listed } }));
       setStatus('ready');
     } catch (e) {
       if (token !== loadToken.current) return;
@@ -88,17 +96,35 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
   const go = React.useCallback((next: typeof trail) => {
     setTrail(next);
     updatePreference('fileBrowserTrail', next);
-    setEntries([]);
+    const known = next.length > 0 ? levelsRef.current[next[next.length - 1].id] : undefined;
+    const quiet = known !== undefined && !known.error;
+    setEntries(quiet ? known.entries : []);
+    if (quiet) setStatus('ready');
+    // What is no longer open is forgotten, and listed afresh if it is again
+    setLevels((l) => Object.fromEntries(next.flatMap((t) => (l[t.id] ? [[t.id, l[t.id]]] : []))));
     setQuery('');
     setSelected([]);
-    void load(next);
+    void load(next, quiet);
   }, [load, updatePreference]);
+
+  const listLevel = React.useCallback((id: string) => {
+    source().list(id).then(
+      (found) => setLevels((l) => ({ ...l, [id]: { entries: found } })),
+      (e) => setLevels((l) => ({ ...l, [id]: { entries: [], error: listErrorText(e, os) } })),
+    );
+  }, [source, os]);
+  /** The open levels above the last, where they are not known yet */
+  const loadLevels = React.useCallback(() => {
+    trail.slice(0, -1).forEach(({ id }) => { if (!levelsRef.current[id]) listLevel(id); });
+  }, [trail, listLevel]);
 
   // Listed afresh each time the panel opens: files come and go behind it
   const trailRef = React.useRef(trail);
   trailRef.current = trail;
   React.useEffect(() => {
-    if (open) void load(trailRef.current);
+    if (!open) return;
+    setLevels({});
+    void load(trailRef.current);
   }, [open, load]);
 
   // FAVOURITE FOLDERS (2026-11-30, "let me set 'favourite folders'"): any
@@ -111,37 +137,60 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
   );
   const favouriteIds = React.useMemo(() => new Set(favourites.map((t) => t[t.length - 1].id)), [favourites]);
   /** The trail a row opens */
-  const trailOf = React.useCallback((row: FileBrowserRow): typeof trail => (
+  const trailOf = React.useCallback((row: FileBrowserRow, depth = trail.length): typeof trail => (
     favourites.find((t) => `${FAVOURITE_ROW}${t[t.length - 1].id}` === row.id)
-      ?? (row.kind === 'place' ? [{ id: row.id, name: row.name }] : [...trail, { id: row.id, name: row.name }])
+      ?? (row.kind === 'place' ? [{ id: row.id, name: row.name }] : [...trail.slice(0, depth), { id: row.id, name: row.name }])
   ), [favourites, trail]);
-  const onToggleFavourite = React.useCallback((row: FileBrowserRow | null) => {
-    const target = row ? trailOf(row) : trail;
+  const onToggleFavourite = React.useCallback((row: FileBrowserRow | null, depth?: number) => {
+    const target = row ? trailOf(row, depth) : trail;
     const id = target[target.length - 1]?.id;
     if (id === undefined) return;
     const has = stored.some((t) => t[t.length - 1]?.id === id);
     updatePreference('fileBrowserFavourites', has ? stored.filter((t) => t[t.length - 1]?.id !== id) : [...stored, target]);
   }, [trailOf, trail, stored, updatePreference]);
 
-  const rows = React.useMemo<FileBrowserRow[]>(() => {
-    if (trail.length === 0) {
-      const starred = favourites.map((t): FileBrowserRow => ({
-        id: `${FAVOURITE_ROW}${t[t.length - 1].id}`, name: t[t.length - 1].name, kind: 'place', favourite: true, group: 'Favourites',
-        // whose it is, for the two that share a name
-        detail: t.length > 1 ? t[t.length - 2].name : undefined,
-      }));
-      // A starred place is listed once, above
-      const rest = places.filter((p) => !favouriteIds.has(p.id));
-      return [...starred, ...rest.map((p): FileBrowserRow => ({ id: p.id, name: p.name, kind: 'place', favourite: false, group: starred.length > 0 ? 'Folders' : undefined }))];
-    }
-    const q = query.trim().toLowerCase();
-    return entries
+  const placeRows = React.useMemo<FileBrowserRow[]>(() => {
+    const starred = favourites.map((t): FileBrowserRow => ({
+      id: `${FAVOURITE_ROW}${t[t.length - 1].id}`, name: t[t.length - 1].name, kind: 'place', favourite: true, group: 'Favourites',
+      // whose it is, for the two that share a name
+      detail: t.length > 1 ? t[t.length - 2].name : undefined,
+    }));
+    // A starred place is listed once, above
+    const rest = places.filter((p) => !favouriteIds.has(p.id));
+    return [...starred, ...rest.map((p): FileBrowserRow => ({ id: p.id, name: p.name, kind: 'place', favourite: false, group: starred.length > 0 ? 'Folders' : undefined }))];
+  }, [places, favourites, favouriteIds]);
+  const rowsOf = React.useCallback((list: FileEntry[], search: string): FileBrowserRow[] => {
+    const q = search.trim().toLowerCase();
+    return list
       .filter((e) => !q || e.name.toLowerCase().includes(q))
       .map((e) => ({ id: e.id, name: e.name, kind: e.kind, detail: e.size !== undefined ? formatFileSize(e.size) : undefined, favourite: e.kind === 'folder' ? favouriteIds.has(e.id) : undefined }));
-  }, [trail.length, places, entries, query, favourites, favouriteIds]);
+  }, [favouriteIds]);
+  const rows = React.useMemo(
+    () => (trail.length === 0 ? placeRows : rowsOf(entries, query)),
+    [trail.length, placeRows, rowsOf, entries, query],
+  );
+
+  /** The places, then every open folder (2026-12-01). The last is `rows` */
+  const columns = React.useMemo<FileBrowserColumn[]>(() => {
+    const last = trail.length;
+    return [null, ...trail].map((folder, i): FileBrowserColumn => {
+      const next = trail[i];
+      const level = folder ? levels[folder.id] : undefined;
+      const above = i < last && folder;
+      return {
+        id: folder?.id ?? null,
+        name: folder?.name ?? 'Folders',
+        rows: !folder ? placeRows : i === last ? rows : level ? rowsOf(level.entries, '') : [],
+        status: above ? (level ? (level.error ? 'error' : 'ready') : 'loading') : i === last ? status : 'ready',
+        error: above ? level?.error : i === last ? error : undefined,
+        openId: !next ? undefined : folder ? next.id : placeRows.find((r) => realId(r.id) === next.id)?.id,
+      };
+    });
+  }, [trail, levels, placeRows, rowsOf, rows, status, error]);
 
   const itemOf = React.useCallback((id: string): AudioFileItem | null => {
-    const entry = entriesRef.current.find((e) => e.id === id && e.kind === 'audio');
+    const all = [entriesRef.current, ...Object.values(levelsRef.current).map((l) => l.entries)];
+    const entry = all.flat().find((e) => e.id === id && e.kind === 'audio');
     return entry ? { key: `${source().kind}:${id}:${entry.size ?? ''}`, name: entry.name, read: () => source().read(id) } : null;
   }, [source]);
   const itemsOf = React.useCallback(
@@ -226,21 +275,29 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
     await source().removeFolder(id);
     // its favourites go with it
     updatePreference('fileBrowserFavourites', stored.filter((t) => t[0]?.id !== id));
-    void load([]);
-  }, [source, load, stored, updatePreference]);
+    // Out of it, if that is where the panel is
+    if (trailRef.current.length === 0 || trailRef.current[0].id === id) go([]);
+    else void load(trailRef.current, true);
+  }, [source, load, go, stored, updatePreference]);
 
   return {
-    trail, rows, status, error, query, preview, autoPlay,
+    trail, rows, columns, loadLevels, status, error, query, preview, autoPlay,
     selectedIds: React.useMemo(() => new Set(selected), [selected]),
     selected,
     setQuery,
     onSelectionChange,
-    onRetry: () => void load(trail),
-    onOpenFolder: (row: FileBrowserRow) => go(trailOf(row)),
+    /** Of one open level (counted as `columns` is), or the folder shown */
+    onRetry: (depth?: number) => {
+      if (depth !== undefined && depth > 0 && depth < trail.length) listLevel(trail[depth - 1].id);
+      else void load(trail);
+    },
+    onOpenFolder: (row: FileBrowserRow, depth?: number) => go(trailOf(row, depth)),
     onGoTo: (index: number) => go(trail.slice(0, index + 1)),
     onToggleFavourite,
     isFavourite: trail.length > 0 && favouriteIds.has(trail[trail.length - 1].id),
     onAddFolder: () => void onAddFolder(),
+    columnWidths: preferences.fileBrowserColumnWidths,
+    onColumnWidthsChange: (widths: number[]) => updatePreference('fileBrowserColumnWidths', widths),
     onAutoPlayChange: (on: boolean) => { updatePreference('fileBrowserAutoPlay', on); if (!on) stopPreview(); },
     onPreviewToggle,
     onPreviewSeek: (id: string, seconds: number) => play(id, seconds),

@@ -108,6 +108,42 @@ describe('useFileBrowser', () => {
     await waitFor(() => expect(t.hook.result.current.rows[0].favourite).toBe(false));
   });
 
+  /** THE COLUMN VIEW (2026-12-01): every open level is listed, the places first */
+  it('columns: the places, then each open folder, with the row that opened the next', async () => {
+    const t = setup();
+    await t.openMusic();
+    const columns = () => t.hook.result.current.columns.map((c) => [c.name, c.rows.map((r) => r.name), c.openId]);
+    expect(columns()).toEqual([['Folders', ['Music'], 'm'], ['Music', ['Loops', 'a.wav', 'b.wav'], undefined]]);
+    act(() => t.hook.result.current.onOpenFolder(t.hook.result.current.rows[0]));
+    // The level above is still there while the next one lists
+    expect(columns()[1]).toEqual(['Music', ['Loops', 'a.wav', 'b.wav'], 'm/Loops']);
+    await waitFor(() => expect(columns()[2]).toEqual(['Loops', ['c.wav'], undefined]));
+    // A folder opened from a level above closes the deeper ones
+    act(() => t.hook.result.current.onOpenFolder(t.hook.result.current.columns[0].rows[0], 0));
+    expect(columns().map((c) => c[0])).toEqual(['Folders', 'Music']);
+    expect(t.hook.result.current.columns[1].status).toBe('ready'); // known already: no Loading… flash
+    expect(t.hook.result.current.columns[1].rows).toHaveLength(3);
+  });
+
+  it('columns: levels not visited this session are listed when asked for, and a search filters the last alone', async () => {
+    const first = setup();
+    await first.openMusic();
+    act(() => first.hook.result.current.onOpenFolder(first.hook.result.current.rows[0]));
+    await waitFor(() => expect(first.names()).toEqual(['c.wav']));
+    first.hook.unmount();
+
+    const again = setup();
+    await waitFor(() => expect(again.names()).toEqual(['c.wav']));
+    expect(again.source.list).toHaveBeenCalledTimes(1);
+    expect(again.hook.result.current.columns[1].status).toBe('loading');
+    act(() => again.hook.result.current.loadLevels());
+    await waitFor(() => expect(again.hook.result.current.columns[1].rows.map((r) => r.name)).toEqual(['Loops', 'a.wav', 'b.wav']));
+    act(() => again.hook.result.current.setQuery('zzz'));
+    expect(again.hook.result.current.columns.map((c) => c.rows.length)).toEqual([1, 3, 0]);
+    // A file in a level above can be read too: it is on screen
+    expect(again.hook.result.current.itemsOf(['m/a.wav']).map((i) => i.name)).toEqual(['a.wav']);
+  });
+
   it('hands out readable files for the rows asked for, never a folder', async () => {
     const t = setup();
     await t.openMusic();

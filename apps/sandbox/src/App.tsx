@@ -2204,8 +2204,9 @@ function CanvasDemoContent() {
             onClose: () => setFilesPanelOpen(false),
             onDrop: (items, at) => void fileImport.placeFiles(items, at),
             cache: fileImport.cache,
-            render: () => (
+            render: (placement) => (
               <FilesDockPanel
+                layout={placement === 'bottom' ? 'columns' : 'list'}
                 browser={fileBrowser}
                 cache={fileImport.cache}
                 os={preferences.operatingSystem === 'windows' ? 'windows' : 'macos'}

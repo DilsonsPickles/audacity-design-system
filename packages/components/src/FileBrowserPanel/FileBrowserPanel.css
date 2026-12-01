@@ -1,4 +1,4 @@
-.file-browser { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; height: 100%; box-sizing: border-box; color: var(--fb-text); font-size: 12px; line-height: 16px; }
+.file-browser { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; min-width: 0; height: 100%; box-sizing: border-box; background: var(--fb-bg); color: var(--fb-text); font-size: 12px; line-height: 16px; }
 .file-browser__head { display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px; flex: none; }
 .file-browser__trail { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; white-space: nowrap; color: var(--fb-text-secondary); }
 .file-browser__head > .file-browser__trail:first-child { padding-left: 4px; }
@@ -28,3 +28,22 @@
 .file-browser__group { padding: 8px 8px 4px; font-size: 11px; font-weight: 600; color: var(--fb-text-secondary); }
 .file-browser__row-star { display: inline-flex; flex: none; }
 .file-browser__row-star, .file-browser__star[data-on] .icon { color: var(--fb-accent); }
+
+/* ── The column view (the bottom dock, 2026-12-01) ── */
+.file-browser__head-name { flex: 0 1 auto; padding-left: 4px; white-space: nowrap; }
+.file-browser__head-space { flex: 1 1 0; min-width: 8px; }
+.file-browser__head-search { flex: 0 1 200px; min-width: 100px; margin-left: 8px; }
+.file-browser__columns { display: flex; flex: 1 1 0; min-height: 0; min-width: 0; border-top: 1px solid var(--fb-border); }
+.file-browser__columns-scroll { display: flex; flex: 1 1 0; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+.file-browser__column { position: relative; display: flex; flex: none; box-sizing: border-box; min-height: 0; border-right: 1px solid var(--fb-border); }
+.file-browser__column > .file-browser__list { min-width: 0; border-top: 0; }
+/* over the column's line, half either side */
+.file-browser__column-edge { position: absolute; top: 0; bottom: 0; right: -4px; width: 7px; z-index: 1; cursor: col-resize; touch-action: none; }
+.file-browser__column .file-browser__row[data-open]:not([aria-selected='true']) { background: color-mix(in srgb, var(--fb-text) 12%, transparent); }
+.file-browser__preview-pane { display: flex; flex-direction: column; gap: 8px; flex: 1 0 240px; box-sizing: border-box; min-height: 0; padding: 12px; }
+.file-browser__preview-pane > .file-browser__here { flex: none; white-space: nowrap; }
+.file-browser__preview--large { display: grid; grid-template: 'wave wave' minmax(0, 1fr) 'play time' 24px / auto 1fr; gap: 8px; flex: 0 1 112px; height: auto; min-height: 0; }
+.file-browser__preview--large .ghost-button { grid-area: play; }
+.file-browser__preview--large .file-browser__time { grid-area: time; align-self: center; text-align: left; }
+.file-browser__preview--large .file-browser__wave, .file-browser__preview--large .file-browser__preview-note { grid-area: wave; height: auto; min-height: 24px; }
+.file-browser__list[data-no-focus-frame]:focus-visible { outline: none; }
