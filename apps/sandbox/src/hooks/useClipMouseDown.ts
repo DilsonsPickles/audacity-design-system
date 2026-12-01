@@ -211,28 +211,21 @@ export function useClipMouseDown({
                 sweepMembers = members;
               }
 
-              // THE PRESS DOES NOT SELECT (user decision 2026-10-13, "should
-              // moving a clip select it?" — no: selection is for deleting
-              // and bulk actions, and a move is a single edit). A press
-              // that is released without moving is a CLICK, and the click
+              // THE PRESS DOES NOT SELECT; THE DRAG DOES, ONCE IT MOVES
+              // (2026-12-01, reversing 2026-10-13's drag-selects-nothing).
+              // A press released without moving is a CLICK, and the click
               // selects (CanvasTrackList.onClipClick); a press that moves
-              // is a DRAG, which drops a selection the clip is not in and
-              // selects nothing (useClipDragging, `dropSelectionOnFirstMove`
-              // — the edit rule). The clip takes the focus on the press
-              // either way, so Delete / Copy after a drag still find it.
-              // (Until then the press selected the clip exclusively.)
+              // selects the clip in place of what was selected
+              // (useClipDragging, `selectOnFirstMove`). The clip takes the
+              // focus on the press either way.
               let selectedClipsInitialPositions;
-              let dropSelectionOnFirstMove = false;
               if (!clip.selected) {
                 // (A modified press changes nothing at the press. A
-                // duplicating drag selects its copies when it moves; a
-                // Shift drag selects the clip when it moves — so that a
-                // Shift+CLICK stays the range select.)
+                // duplicating drag selects its copies when it moves.)
                 if (!modifiedPress) {
                   // Clear time selection when starting drag on unselected clip
                   dispatch({ type: 'SET_TIME_SELECTION', payload: null });
                   setSpectralSelection(null);
-                  dropSelectionOnFirstMove = true;
                 }
 
                 selectedClipsInitialPositions = [{
@@ -270,9 +263,8 @@ export function useClipMouseDown({
                 // A drag always takes the whole group (2026-12-01)
                 selectedClipsInitialPositions: withGroupMembers(tracks, sweepMembers ?? selectedClipsInitialPositions),
                 ...(sweepMembers ? { sweepOnFirstMove: true } : {}),
-                ...(dropSelectionOnFirstMove && !sweepMembers ? { dropSelectionOnFirstMove: true } : {}),
                 ...(duplicating ? { duplicateOnFirstMove: true } : {}),
-                ...(e.shiftKey && !duplicating && !clip.selected ? { selectOnFirstMove: true } : {}),
+                ...(!duplicating && !sweepMembers && !clip.selected ? { selectOnFirstMove: true } : {}),
               };
               didDragRef.current = false; // Reset drag flag
               onDragStart?.();

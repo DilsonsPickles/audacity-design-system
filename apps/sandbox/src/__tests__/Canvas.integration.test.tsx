@@ -123,7 +123,7 @@ describe('Clip selection', () => {
   });
 });
 
-describe('a press does not select; a click does, a drag drops the selection (2026-10-13)', () => {
+describe('a press does not select; a click does, and so does a drag once it moves (2026-12-01)', () => {
   const tracks = (): Track[] => [
     {
       id: 1,
@@ -145,7 +145,7 @@ describe('a press does not select; a click does, a drag drops the selection (202
     expect(isClipSelected(container, 2)).toBe(true);
     expect(isClipSelected(container, 1)).toBe(false);
   });
-  it('a drag of an unselected clip moves it alone, drops the selection and selects nothing', () => {
+  it('a drag of an unselected clip moves it alone and selects it, in place of what was selected', () => {
     const { container } = renderCanvas(tracks());
     const header = clipHeaderEl(container, 2);
     fireEvent.mouseDown(header, { clientX: 560, clientY: 10, button: 0 });
@@ -154,7 +154,7 @@ describe('a press does not select; a click does, a drag drops the selection (202
     fireEvent.mouseUp(document, { clientX: 620, clientY: 10 });
     fireEvent.click(header, { clientX: 620, clientY: 10 });
     expect(isClipSelected(container, 1)).toBe(false);
-    expect(isClipSelected(container, 2)).toBe(false);
+    expect(isClipSelected(container, 2)).toBe(true);
     expect(parseFloat(clipEl(container, 2).style.left)).toBeGreaterThan(parseFloat(clipEl(container, 1).style.left) + 500);
     expect(clipEl(container, 1).style.left).toBe(`${12}px`);
   });
@@ -778,7 +778,7 @@ describe('Clip drag below a track group', () => {
     fireEvent.mouseMove(document, { clientX: 120, clientY: rowTop + 18 });
     await waitFor(() => expect(parseInt(clipEl(container, 2).style.left, 10)).toBe(leftBefore + 60));
     fireEvent.mouseUp(document, { clientX: 120, clientY: rowTop + 18 });
-    // A drag no longer selects the clip it moved (2026-10-13)
-    expect(isClipSelected(container, 2)).toBe(false);
+    // A drag selects the clip it moves (2026-12-01)
+    expect(isClipSelected(container, 2)).toBe(true);
   });
 });
