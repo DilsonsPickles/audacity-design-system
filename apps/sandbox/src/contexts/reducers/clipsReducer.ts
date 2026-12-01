@@ -1,6 +1,7 @@
 import type { TracksState, TracksAction, Clip } from '../TracksContext';
 import { applyCut } from '../../utils/cutOperations';
 import { dissolveDegenerateGroups } from './shared';
+import { movesWithSelection } from '../../utils/groupMoves';
 import { splitClipAt } from '../../utils/splitClip';
 import { computeCrossfadeRoll } from '../../utils/crossfadeRoll';
 import { resolveTimeSelectionScope } from '../../utils/timeSelectionScope';
@@ -507,6 +508,8 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
 
     case 'MOVE_SELECTED_CLIPS': {
       const { deltaSeconds } = action.payload;
+      // The selected clips and the rest of their groups (utils/groupMoves.ts)
+      const moves = movesWithSelection(state.tracks);
 
       // Find the leftmost selected clip. Clamp the group's shared
       // delta so that clip never crosses time 0 — otherwise a
@@ -517,13 +520,13 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
       let firstSelectedClip: { start: number; duration: number } | null = null;
       state.tracks.forEach(track => {
         track.clips.forEach(clip => {
-          if (clip.selected) {
+          if (moves(clip)) {
             if (clip.start < leftmostStart) leftmostStart = clip.start;
             if (!firstSelectedClip) firstSelectedClip = clip;
           }
         });
         track.midiClips?.forEach(clip => {
-          if (clip.selected) {
+          if (moves(clip)) {
             if (clip.start < leftmostStart) leftmostStart = clip.start;
             if (!firstSelectedClip) firstSelectedClip = clip;
           }
@@ -538,13 +541,13 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
         ...track,
         clips: raiseClips(
           track.clips.map(clip => {
-            if (!clip.selected) return clip;
+            if (!moves(clip)) return clip;
             return { ...clip, start: clip.start + clampedDelta };
           }),
-          clip => !!clip.selected,
+          clip => moves(clip),
         ),
         midiClips: track.midiClips?.map(clip => {
-          if (!clip.selected) return clip;
+          if (!moves(clip)) return clip;
           return { ...clip, start: clip.start + clampedDelta };
         }),
       }));
@@ -574,17 +577,19 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
 
     case 'MOVE_SELECTED_CLIPS_TO_TRACK': {
       const { direction } = action.payload;
+      // The selected clips and the rest of their groups (utils/groupMoves.ts)
+      const moves = movesWithSelection(state.tracks);
 
       // Collect all selected clips (audio + midi) with their track indices
       const selectedEntries: Array<{ trackIndex: number; clip: Clip; isMidi: boolean }> = [];
       state.tracks.forEach((track, trackIndex) => {
         track.clips.forEach(clip => {
-          if (clip.selected) {
+          if (moves(clip)) {
             selectedEntries.push({ trackIndex, clip, isMidi: false });
           }
         });
         track.midiClips?.forEach(clip => {
-          if (clip.selected) {
+          if (moves(clip)) {
             selectedEntries.push({ trackIndex, clip: clip as unknown as Clip, isMidi: true }); // justified: MidiClip treated as Clip in cross-track move (common id/start/duration fields used)
           }
         });
@@ -648,14 +653,16 @@ export function clipsReducer(state: TracksState, action: TracksAction): TracksSt
 
     case 'MOVE_SELECTED_CLIPS_TO_NEW_TRACK': {
       const { newTrack } = action.payload;
+      // The selected clips and the rest of their groups (utils/groupMoves.ts)
+      const moves = movesWithSelection(state.tracks);
 
       const selectedEntries: Array<{ trackIndex: number; clip: Clip; isMidi: boolean }> = [];
       state.tracks.forEach((track, trackIndex) => {
         track.clips.forEach(clip => {
-          if (clip.selected) selectedEntries.push({ trackIndex, clip, isMidi: false });
+          if (moves(clip)) selectedEntries.push({ trackIndex, clip, isMidi: false });
         });
         track.midiClips?.forEach(clip => {
-          if (clip.selected) {
+          if (moves(clip)) {
             selectedEntries.push({ trackIndex, clip: clip as unknown as Clip, isMidi: true }); // justified: MidiClip treated as Clip for uniform cross-track move (common id/start/duration fields used)
           }
         });

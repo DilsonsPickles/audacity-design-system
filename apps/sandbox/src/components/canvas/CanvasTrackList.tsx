@@ -1,3 +1,4 @@
+import { movingTrackSpan } from '../../utils/groupMoves';
 import React from 'react';
 import { TrackNew, CLIP_CONTENT_OFFSET, scrollIntoViewIfNeeded, announce, useCollapseTransition, type SpectrogramScale, type ClipHandleHint } from '@audacity-ui/components';
 import { GROUP_COLLAPSE_MS, GROUP_COLLAPSE_EASING, computeGroupLayout, groupLabelIndent, type GroupRowLayout } from '@audacity-ui/core';
@@ -710,14 +711,8 @@ const CanvasTrack = React.memo(function CanvasTrack({
           // Detect whether the move would push the bottommost selected clip
           // past the last track. If so, and we have the factory, dispatch the
           // combined create-and-move action for single-step undo.
-          const maxSelectedTrackIndex = tracksRef.current.reduce((max, t, ti) => {
-            const hasSelected = t.clips.some(c => c.selected) || (t.midiClips || []).some(c => c.selected);
-            return hasSelected ? Math.max(max, ti) : max;
-          }, -1);
-          const minSelectedTrackIndex = tracksRef.current.reduce((min, t, ti) => {
-            const hasSelected = t.clips.some(c => c.selected) || (t.midiClips || []).some(c => c.selected);
-            return hasSelected ? Math.min(min, ti) : min;
-          }, Infinity);
+          // The moving clips' rows, their groups' included (utils/groupMoves.ts)
+          const { min: minSelectedTrackIndex, max: maxSelectedTrackIndex } = movingTrackSpan(tracksRef.current) ?? { min: Infinity, max: -1 };
           const wouldOverflow = direction === 1 && maxSelectedTrackIndex + 1 >= tracksRef.current.length;
           // Top clip already at track 0 — nothing to do, keep focus where it is.
           if (direction === -1 && minSelectedTrackIndex === 0) return;

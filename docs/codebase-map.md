@@ -132,7 +132,7 @@ EditorLayout's focus routing and track-management math are extracted the same wa
 | `playheadSelectionHandlers.ts` | Playhead move, selection extend |
 | `transportHandlers.ts` | Space/play/stop/record transport keys |
 | `trackCreationHandlers.ts` | Cmd+T / Shift+T / Shift+L — new mono/stereo/label track |
-| `groupHandlers.ts` | Cmd+G / Cmd+Shift+G — group / ungroup the selected clips (menu items share them) |
+| `groupHandlers.ts` | Cmd+G / Cmd+Shift+G — group / ungroup the selected clips (menu items share them); `utils/groupMoves.ts` = a move takes the whole group |
 | `splitHandlers.ts` | Cmd+I / Cmd+Shift+I — split clip(s) at the playhead, or at both edges of a time selection (`utils/splitClip.ts`) |
 | `duplicateHandlers.ts` | Cmd/Ctrl+D — duplicate focused clip(s)/track(s) |
 | `effectsPanelHandlers.ts` | E — toggle effects panel with focus capture/restore |

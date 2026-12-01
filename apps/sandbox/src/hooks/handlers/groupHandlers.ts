@@ -15,13 +15,13 @@ export function selectedGroupIds(tracks: Track[]): string[] {
   return Array.from(ids);
 }
 
-/** Two or more clips selected that are not one group already (selecting a
- *  grouped clip selects its whole group, so one id on all of them is it) */
+/** Two or more clips selected that are not exactly one whole group already */
 export function selectionCanGroup(tracks: Track[]): boolean {
   const clips = selectedClipsOf(tracks);
   if (clips.length < 2) return false;
   const first = clips[0].groupId;
-  return first === undefined || clips.some((c) => c.groupId !== first);
+  if (first === undefined || clips.some((c) => c.groupId !== first)) return true;
+  return tracks.some((t) => t.clips.some((c) => c.groupId === first && !c.selected));
 }
 
 /** Cmd/Ctrl+G, Edit › Group clips: the selected clips become one group. */

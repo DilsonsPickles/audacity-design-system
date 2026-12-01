@@ -118,6 +118,7 @@ export function useSplitTool(deps: UseSplitToolDeps): UseSplitToolResult {
         // original clipId, so the mutation's clipId points to it.
         dispatch({
           type: 'SELECT_CLIPS',
+          exact: true, // the pieces alone, not their groups (2026-12-01)
           payload: mutations.map((m) => ({
             trackIndex: m.trackIndex,
             clipId: m.clipId,

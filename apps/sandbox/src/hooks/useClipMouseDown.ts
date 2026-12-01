@@ -4,6 +4,7 @@ import { CLIP_CONTENT_OFFSET, useAppearancePrefs } from '@audacity-ui/components
 import { calculateLabelRows, isPointInLabel, getLabelMetrics, labelPtToPx } from '../utils/labelLayout';
 import type { Track, Clip, TracksAction, ClipDragState } from '../contexts/TracksContext';
 import type { SpectralSelection } from '../contexts/SpectralSelectionContext';
+import { withGroupMembers } from '../utils/groupMoves';
 import { resolveTimeSelectionScope } from '../utils/timeSelectionScope';
 
 interface ClipMouseDownConfig {
@@ -234,26 +235,11 @@ export function useClipMouseDown({
                   dropSelectionOnFirstMove = true;
                 }
 
-                // If the clip is in a group, include every member in the drag (state from
-                // SELECT_CLIP hasn't propagated yet, so we compute the expansion ourselves).
-                const clipGroupId = (clip as { groupId?: string }).groupId;
-                if (clipGroupId) {
-                  const members: Array<{ clipId: number; trackIndex: number; startTime: number }> = [];
-                  tracks.forEach((t, ti) => {
-                    t.clips.forEach(c => {
-                      if (c.groupId === clipGroupId) {
-                        members.push({ clipId: c.id, trackIndex: ti, startTime: c.start });
-                      }
-                    });
-                  });
-                  selectedClipsInitialPositions = members;
-                } else {
-                  selectedClipsInitialPositions = [{
-                    clipId: clip.id,
-                    trackIndex: trackIndex,
-                    startTime: clip.start,
-                  }];
-                }
+                selectedClipsInitialPositions = [{
+                  clipId: clip.id,
+                  trackIndex: trackIndex,
+                  startTime: clip.start,
+                }];
               } else {
                 // Clip is already selected - get all selected clips for multi-drag
                 // Don't clear time selection - it will move with the clips
@@ -281,7 +267,8 @@ export function useClipMouseDown({
                 initialX: x,
                 initialTrackIndex: trackIndex,
                 initialStartTime: clip.start,
-                selectedClipsInitialPositions: sweepMembers ?? selectedClipsInitialPositions,
+                // A drag always takes the whole group (2026-12-01)
+                selectedClipsInitialPositions: withGroupMembers(tracks, sweepMembers ?? selectedClipsInitialPositions),
                 ...(sweepMembers ? { sweepOnFirstMove: true } : {}),
                 ...(dropSelectionOnFirstMove && !sweepMembers ? { dropSelectionOnFirstMove: true } : {}),
                 ...(duplicating ? { duplicateOnFirstMove: true } : {}),

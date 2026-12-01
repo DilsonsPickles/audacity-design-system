@@ -187,6 +187,13 @@ export function useClipDragging(options: UseClipDraggingOptions): UseClipDraggin
         provisionalDragInitializedRef.current = true;
       }
 
+      // Build moving-clip-id set for snap (don't snap to ourselves).
+      const movingIds = new Set<number>(
+        dragState.selectedClipsInitialPositions && dragState.selectedClipsInitialPositions.length > 1
+          ? dragState.selectedClipsInitialPositions.map((p: { clipId: number }) => p.clipId)
+          : [dragState.clip.id]
+      );
+
       // Calculate raw new start time.
       const rawStart = Math.max(0, (x - dragState.offsetX - clipContentOffset) / pixelsPerSecond);
       let newStartTime = rawStart;
@@ -220,7 +227,7 @@ export function useClipDragging(options: UseClipDraggingOptions): UseClipDraggin
           const t = tracks[ti];
           const allClips = [...(t.clips || []), ...(t.midiClips || [])];
           for (const c of allClips) {
-            if (c.id === dragState.clip?.id) continue;
+            if (movingIds.has(c.id)) continue;
             for (const otherEdge of [c.start, c.start + c.duration]) {
               for (const movingEdge of [rawStart, rawStart + draggedDuration]) {
                 const d = Math.abs(movingEdge - otherEdge);
@@ -269,13 +276,6 @@ export function useClipDragging(options: UseClipDraggingOptions): UseClipDraggin
           newTrackIndex = dragState.trackIndex;
         }
       }
-
-      // Build moving-clip-id set for snap (don't snap to ourselves).
-      const movingIds = new Set<number>(
-        dragState.selectedClipsInitialPositions && dragState.selectedClipsInitialPositions.length > 1
-          ? dragState.selectedClipsInitialPositions.map((p: { clipId: number }) => p.clipId)
-          : [dragState.clip.id]
-      );
 
       // Compute target edges on destination track (non-moving clips only).
       const destClips = tracks[newTrackIndex]?.clips ?? [];

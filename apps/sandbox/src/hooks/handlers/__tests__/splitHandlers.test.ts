@@ -169,4 +169,30 @@ describe('handleSplitAtPlayhead with a time selection', () => {
     expect([m.fadeIn, m.fadeOut]).toEqual([undefined, undefined]);
     expect([r.fadeIn, r.fadeOut]).toEqual([undefined, 2]);
   });
+
+  /** A GROUPED clip: the split selects its pieces alone, and the group stands (2026-12-01) */
+  it('a range split of a grouped clip selects only the piece inside, every piece still in the group', () => {
+    const run = setup([[clip(1, 0, 10, { groupId: 'g' })], [clip(2, 0, 10, { groupId: 'g' })]], { startTime: 3, endTime: 7, tracks: [0] });
+    expect(pieces(run.state, 0)).toEqual([[0, 3, false], [3, 4, true], [7, 3, false]]);
+    expect(pieces(run.state, 1)).toEqual([[0, 10, false]]);
+    expect(run.state.tracks.flatMap((t) => t.clips.map((c) => c.groupId))).toEqual(['g', 'g', 'g', 'g']);
+    expect(run.state.selectedTrackIndices).toEqual([0]);
+  });
+
+  it('⌘I at the playhead of a grouped clip selects only the left piece; so does ⌘⇧I', () => {
+    const state = {
+      ...initialState, playheadPosition: 4, focusedTrackIndex: 0,
+      tracks: [
+        { id: 1, name: 'a', clips: [clip(1, 0, 10, { groupId: 'g' })] },
+        { id: 2, name: 'b', clips: [clip(2, 20, 5, { groupId: 'g' })] },
+      ],
+    } as unknown as TracksState;
+    for (const handler of [handleSplitAtPlayhead, handleSplitAllTracks]) {
+      let s = state;
+      handler(keyEvent(), { state, dispatch: ((a: TracksAction) => { s = tracksReducer(s, a); }) as React.Dispatch<TracksAction> });
+      expect(pieces(s, 0)).toEqual([[0, 4, true], [4, 6, false]]);
+      expect(pieces(s, 1)).toEqual([[20, 5, false]]);
+    }
+  });
 });
+

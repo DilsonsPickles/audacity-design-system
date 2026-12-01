@@ -63,7 +63,7 @@ export function selectionReducer(state: TracksState, action: TracksAction): Trac
           selected: wanted.has(`${tIndex}:${clip.id}`),
         })),
       }));
-      const expandedTracks = expandSelectionToGroups(newTracks);
+      const expandedTracks = action.exact ? newTracks : expandSelectionToGroups(newTracks);
       const last = action.payload[action.payload.length - 1];
       // Clip selection selects the holding tracks (2026-09-10 rule).
       // Focus is still intentionally left untouched — moving focus to

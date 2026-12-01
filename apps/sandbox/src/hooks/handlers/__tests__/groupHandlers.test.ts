@@ -41,4 +41,9 @@ describe('⌘G / ⌘⇧G on the selected clips', () => {
     ]));
     expect(groups(state)).toEqual([undefined, undefined, 'h', 'h']);
   });
+
+  it('some of a group\'s clips (a split\'s piece selection) can become a group of their own', () => {
+    const part = [clip(1, { selected: true, groupId: 'g' }), clip(2, { selected: true, groupId: 'g' }), clip(3, { groupId: 'g' })];
+    expect(selectionCanGroup(stateOf(part).tracks)).toBe(true);
+  });
 });

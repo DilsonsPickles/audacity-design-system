@@ -159,6 +159,7 @@ export function handleSplitAtPlayhead(e: KeyboardEvent, deps: SplitHandlerDeps):
   // — the user's "current" clips after the cut.
   dispatch({
     type: 'SELECT_CLIPS',
+    exact: true, // the pieces alone, not their groups (2026-12-01)
     payload: mutations.map((m) => ({
       trackIndex: m.trackIndex,
       clipId: m.clipId,
@@ -187,7 +188,7 @@ function splitAtRange(state: TracksState, dispatch: React.Dispatch<TracksAction>
   }
   dispatch({ type: 'REPLACE_TRACKS_EDIT', payload: tracks });
   // Also drops the range: the pieces that were in it are the selection now.
-  dispatch({ type: 'SELECT_CLIPS', payload: inside });
+  dispatch({ type: 'SELECT_CLIPS', payload: inside, exact: true });
   announce(
     `Split at the selection's edges. ${inside.length} ${inside.length === 1 ? 'clip' : 'clips'} selected.`,
   );
@@ -237,6 +238,7 @@ export function handleSplitAllTracks(e: KeyboardEvent, deps: SplitHandlerDeps): 
   // split reducer runs.
   dispatch({
     type: 'SELECT_CLIPS',
+    exact: true, // the pieces alone, not their groups (2026-12-01)
     payload: mutations.map((m) => ({
       trackIndex: m.trackIndex,
       clipId: m.clipId,

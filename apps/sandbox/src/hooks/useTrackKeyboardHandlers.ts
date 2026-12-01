@@ -1,3 +1,4 @@
+import { movingTrackSpan } from '../utils/groupMoves';
 import { useCallback } from 'react';
 import { nearestFocusableTrack } from '../utils/trackFocus';
 import { nearestClipOnNeighbourTrack } from '../utils/clipVerticalNav';
@@ -209,14 +210,8 @@ export function useTrackKeyboardHandlers(
     }
 
     if (focusedHasSelectedClip || promotedFromTimeSelection) {
-      const maxSelectedTrackIndex = tracks.reduce((max, t, ti) => {
-        const hasSelected = t.clips.some(c => c.selected) || (t.midiClips || []).some(c => c.selected);
-        return hasSelected ? Math.max(max, ti) : max;
-      }, -1);
-      const minSelectedTrackIndex = tracks.reduce((min, t, ti) => {
-        const hasSelected = t.clips.some(c => c.selected) || (t.midiClips || []).some(c => c.selected);
-        return hasSelected ? Math.min(min, ti) : min;
-      }, Infinity);
+      // The moving clips' rows, their groups' included (utils/groupMoves.ts)
+      const { min: minSelectedTrackIndex, max: maxSelectedTrackIndex } = movingTrackSpan(tracks) ?? { min: Infinity, max: -1 };
       const wouldOverflow = direction === 1 && maxSelectedTrackIndex + 1 >= tracks.length;
       // Top clip already at track 0 — nothing to do, keep focus where it is.
       if (direction === -1 && minSelectedTrackIndex === 0) return;

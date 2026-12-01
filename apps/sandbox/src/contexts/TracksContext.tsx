@@ -347,7 +347,8 @@ export type TracksAction =
   | { type: 'UPDATE_CHANNEL_SPLIT_RATIO'; payload: { index: number; ratio: number } }
   | { type: 'UPDATE_TRACK_VIEW'; payload: { index: number; viewMode: 'waveform' | 'spectrogram' | 'split' } }
   | { type: 'SELECT_CLIP'; payload: { trackIndex: number; clipId: number } }
-  | { type: 'SELECT_CLIPS'; payload: Array<{ trackIndex: number; clipId: number }> }
+  /** `exact`: these clips alone, a grouped clip's group not pulled in — a split's selection (2026-12-01) */
+  | { type: 'SELECT_CLIPS'; payload: Array<{ trackIndex: number; clipId: number }>; exact?: boolean }
   | { type: 'SELECT_CLIP_RANGE'; payload: { trackIndex: number; clipId: number } }
   | { type: 'SELECT_TRACK'; payload: number }
   | { type: 'UPDATE_CLIP_ENVELOPE_POINTS'; payload: { trackIndex: number; clipId: number; envelopePoints: EnvelopePoint[] } }

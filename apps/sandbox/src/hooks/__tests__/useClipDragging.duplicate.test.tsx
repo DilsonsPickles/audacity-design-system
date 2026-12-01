@@ -235,3 +235,23 @@ describe('a drag from inside the time selection sweeps the bracketed clips — o
     expect(timeSelection()).toBeNull();
   });
 });
+
+describe('a drag does not snap to the clips it is moving (2026-12-01)', () => {
+  it('butted clips dragged together follow a slow pointer, every step of it', () => {
+    let last!: ReturnType<typeof useTracksState>;
+    const { container } = render(
+      <TracksProvider initialTracks={[{ id: 1, name: 'A', clips: [clip(1, 1), clip(2, 3), clip(3, 5)] }] as unknown as Track[]}>
+        <Harness seed={(tracks) => ({ ...seedFor(2, [2, 1, 3])(tracks), duplicateOnFirstMove: false })} onState={(s) => { last = s; }} />
+      </TracksProvider>,
+    );
+    const el = container.querySelector('[data-testid="container"]') as HTMLElement;
+    Object.defineProperty(el, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({ left: 0, top: 0, width: 2000, height: 200, right: 2000, bottom: 200, x: 0, y: 0, toJSON: () => ({}) }),
+    });
+    fireEvent.mouseDown(el, { clientX: 300, clientY: 50 });
+    for (let x = 302; x <= 320; x += 2) act(() => { fireEvent.mouseMove(document, { clientX: x, clientY: 50 }); });
+    act(() => { fireEvent.mouseUp(document); });
+    expect(last.tracks[0].clips.map((c) => [c.id, Math.round(c.start * 100)]).sort()).toEqual([[1, 120], [2, 320], [3, 520]]);
+  });
+});
