@@ -31,6 +31,19 @@ describe('DockPanel', () => {
     expect(container.querySelector('[data-testid="dock-content"]')).not.toBeNull();
   });
 
+  it('reports the width once at the release, and a double-click on the edge restores the default (2026-12-01)', () => {
+    const onResizeEnd = vi.fn();
+    const { container } = renderDock({ width: 300, defaultWidth: 240, onResizeEnd });
+    const handle = container.querySelector('.side-panel__resize-handle')!;
+    fireEvent.mouseDown(handle);
+    fireEvent.mouseMove(document, { clientX: 350 });
+    expect(onResizeEnd).not.toHaveBeenCalled();
+    fireEvent.mouseUp(document);
+    expect(onResizeEnd).toHaveBeenLastCalledWith(350);
+    fireEvent.doubleClick(handle);
+    expect(onResizeEnd).toHaveBeenLastCalledWith(240);
+  });
+
   it('reports tab changes', () => {
     const onTabChange = vi.fn();
     const { container } = renderDock({ onTabChange });

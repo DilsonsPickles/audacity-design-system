@@ -43,18 +43,20 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 4px;
+  /* 6px, over the panel's 1px border too (2026-12-01): it was 4px and
+     stopped a pixel short of the visible edge */
+  width: 6px;
   cursor: ew-resize;
   z-index: 10;
   transition: background-color 0.15s;
 }
 
 .side-panel__resize-handle--left {
-  right: 0;
+  right: -1px;
 }
 
 .side-panel__resize-handle--right {
-  left: 0;
+  left: -1px;
 }
 
 .side-panel__resize-handle:hover,

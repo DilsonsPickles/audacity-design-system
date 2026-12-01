@@ -32,6 +32,10 @@ export interface DockPanelProps {
   maxWidth?: number;
   /** Called when panel is resized */
   onResize?: (width: number) => void;
+  /** Called once when a resize ends — the place to persist */
+  onResizeEnd?: (width: number) => void;
+  /** Double-clicking the edge restores this width */
+  defaultWidth?: number;
   /** Additional CSS class */
   className?: string;
   /** Content of the active tab */
@@ -58,6 +62,8 @@ export const DockPanel: React.FC<DockPanelProps> = ({
   minWidth = 200,
   maxWidth = 400,
   onResize,
+  onResizeEnd,
+  defaultWidth,
   className = '',
   children,
 }) => {
@@ -76,6 +82,8 @@ export const DockPanel: React.FC<DockPanelProps> = ({
       minWidth={minWidth}
       maxWidth={maxWidth}
       onResize={onResize}
+      onResizeEnd={onResizeEnd}
+      defaultWidth={defaultWidth}
       className={`dock-panel ${className}`}
       style={style}
     >

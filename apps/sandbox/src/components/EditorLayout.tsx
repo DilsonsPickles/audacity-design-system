@@ -259,7 +259,7 @@ export function EditorLayout(props: EditorLayoutProps) {
   const { trackSelectionMode } = useEditingBehaviorPrefs();
   // Label text size — surfaced in the label track's context menu (global
   // preference; all label tracks share it).
-  const { labelTextSizePt, trackPanelWidth, clipStyle, updatePreference: updateAppearancePreference } = useAppearancePrefs();
+  const { labelTextSizePt, trackPanelWidth, leftDockWidth, rightDockWidth, clipStyle, updatePreference: updateAppearancePreference } = useAppearancePrefs();
   const { operatingSystem } = useGeneralPrefs();
   const { setIsSpectrogramSettingsOpen, setIsPluginManagerOpen } = useDialogs();
   const {
@@ -923,7 +923,9 @@ export function EditorLayout(props: EditorLayoutProps) {
       {leftDockTabs.length > 0 && (
         <DockPanel
           position="left"
-          width={240}
+          width={leftDockWidth}
+          defaultWidth={240}
+          onResizeEnd={(w) => updateAppearancePreference('leftDockWidth', Math.round(w))}
           minWidth={220}
           // (640, not 400, since the mixer docks here too — 2026-11-10)
           maxWidth={640}
@@ -1751,7 +1753,9 @@ export function EditorLayout(props: EditorLayoutProps) {
       {rightDockTabs.length > 0 && (
         <DockPanel
           position="right"
-          width={280}
+          width={rightDockWidth}
+          defaultWidth={280}
+          onResizeEnd={(w) => updateAppearancePreference('rightDockWidth', Math.round(w))}
           minWidth={220}
           maxWidth={640}
           tabs={rightDockTabs}

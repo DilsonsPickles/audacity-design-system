@@ -42,6 +42,10 @@ export interface PreferencesState {
   /** Width of the track-header side panel in px, set by dragging its
    *  right edge (2026-11-10). Default 280. */
   trackPanelWidth: number;
+  /** Widths of the left and right panel docks in px, set by dragging their
+   *  inner edges (2026-12-01). */
+  leftDockWidth: number;
+  rightDockWidth: number;
 
   // Audio Settings
   audioHost: string;
@@ -186,6 +190,8 @@ const defaultPreferences: PreferencesState = {
   clipStyle: 'colourful',
   labelTextSizePt: 9,
   trackPanelWidth: 280,
+  leftDockWidth: 240,
+  rightDockWidth: 280,
 
   // Audio Settings
   audioHost: 'core-audio',
@@ -298,6 +304,8 @@ export interface AppearancePrefsValue {
   clipStyle: PreferencesState['clipStyle'];
   labelTextSizePt: PreferencesState['labelTextSizePt'];
   trackPanelWidth: PreferencesState['trackPanelWidth'];
+  leftDockWidth: PreferencesState['leftDockWidth'];
+  rightDockWidth: PreferencesState['rightDockWidth'];
   updatePreference: PreferencesContextValue['updatePreference'];
 }
 
@@ -373,9 +381,11 @@ export function PreferencesProvider({ children }: PreferencesProviderProps) {
       clipStyle: preferences.clipStyle,
       labelTextSizePt: preferences.labelTextSizePt,
       trackPanelWidth: preferences.trackPanelWidth,
+      leftDockWidth: preferences.leftDockWidth,
+      rightDockWidth: preferences.rightDockWidth,
       updatePreference,
     }),
-    [preferences.theme, preferences.clipStyle, preferences.labelTextSizePt, preferences.trackPanelWidth, updatePreference]
+    [preferences.theme, preferences.clipStyle, preferences.labelTextSizePt, preferences.trackPanelWidth, preferences.leftDockWidth, preferences.rightDockWidth, updatePreference]
   );
 
   const editingBehaviorValue = useMemo<EditingBehaviorPrefsValue>(

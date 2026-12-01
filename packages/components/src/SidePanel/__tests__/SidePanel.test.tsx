@@ -47,6 +47,14 @@ describe('SidePanel (2026-11-10, drag-to-resize + double-click reset)', () => {
     expect(onResizeEnd).toHaveBeenLastCalledWith(360);
   });
 
+  it('keeps the dragged width after the release when the host\'s width prop never changes (2026-12-01)', () => {
+    const { panel, handle } = mount();
+    fireEvent.mouseDown(handle);
+    fireEvent.mouseMove(document, { clientX: 360 });
+    fireEvent.mouseUp(document, { clientX: 360 });
+    expect(panel.style.width).toBe('360px');
+  });
+
   it('clamps the drag between min and max', () => {
     const { panel, handle } = mount();
     fireEvent.mouseDown(handle);

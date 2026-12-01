@@ -80,9 +80,15 @@ export const SidePanel: React.FC<SidePanelProps> = ({
 
   // Adopt an externally-changed width (e.g. a persisted value loading,
   // or a reset) while we're not mid-drag, so the panel stays controlled.
+  // Only when the PROP changes (2026-12-01): re-reading it at the end of a
+  // drag snapped every dock back to the width its host had passed.
+  const isResizingRef = React.useRef(false);
+  isResizingRef.current = isResizing;
   React.useEffect(() => {
-    if (!isResizing) setCurrentWidth(width);
-  }, [width, isResizing]);
+    if (isResizingRef.current) return;
+    latestWidthRef.current = width;
+    setCurrentWidth(width);
+  }, [width]);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!resizable) return;
