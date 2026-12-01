@@ -147,16 +147,13 @@ describe('FileBrowserPanel', () => {
     expect(t.container.querySelector('[data-row-star]')).toBeNull();
   });
 
-  it('groups rows under their headings, the arrows walking straight through; Home goes back to them', () => {
+  it('groups rows under their headings, the arrows walking straight through', () => {
     const t = setup({ trail: [], rows: [
       { id: 'f', name: 'Loops', kind: 'place', group: 'Favourites', favourite: true }, { id: 'm', name: 'Music', kind: 'place', group: 'Folders', favourite: false },
     ] });
     expect([...t.container.querySelectorAll('[role="group"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Favourites', 'Folders']);
     t.key('ArrowDown'); t.key('ArrowDown');
     expect(t.onSelectionChange).toHaveBeenLastCalledWith(['m'], { preview: false });
-    const deep = setup();
-    fireEvent.click(deep.container.querySelector('button[aria-label="Favourites and folders"]')!);
-    expect(deep.onGoTo).toHaveBeenCalledWith(-1);
   });
 
   it('the header is the way up, the folder\'s name and its star: the arrow says where it goes, and no parent name repeats it (2026-12-01)', () => {
@@ -167,6 +164,8 @@ describe('FileBrowserPanel', () => {
     expect(t.onGoTo).toHaveBeenCalledWith(0);
     expect(t.container.querySelector('.file-browser__trail')!.textContent).toBe('Samples');
     expect(t.container.querySelector('.file-browser__head')!.textContent).not.toContain('Music');
+    // one way up: the arrow, and the star (2026-12-01: a home icon beside it was a second "back")
+    expect([...t.container.querySelectorAll('.file-browser__head button')].map((b) => b.getAttribute('aria-label'))).toEqual(['Up to Music', 'Add to favourites']);
     cleanup();
     const top = setup({ trail: [{ id: 'm', name: 'Music' }] });
     expect(top.container.querySelector('button[aria-label="Up to Folders"]')).not.toBeNull();

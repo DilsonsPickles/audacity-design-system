@@ -193,7 +193,6 @@ export function FileBrowserPanel({
                 <GhostButton size="compact" icon="chevron-left" ariaLabel={upLabel} onClick={() => onGoTo(trail.length - 2)} />
               </span>
             )}
-            {trail.length > 1 && <GhostButton size="compact" icon="home" ariaLabel="Favourites and folders" onClick={() => onGoTo(-1)} />}
             <span className="file-browser__trail">
               <span className="file-browser__here" title={atPlaces ? undefined : trail[trail.length - 1].name}>{atPlaces ? 'Folders' : trail[trail.length - 1].name}</span>
             </span>
