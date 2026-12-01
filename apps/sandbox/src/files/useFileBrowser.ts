@@ -43,8 +43,20 @@ export function previewPeaks(buffer: Pick<AudioBuffer, 'length' | 'getChannelDat
   });
 }
 
-/** The Files panel's state and what it does; kept by App, so moving the
- *  panel between docks loses nothing */
+/** Worked out once a file: reselecting it is free (a 4-minute file took up to
+ *  75 ms every time it was selected) */
+const knownPeaks = new WeakMap<AudioBuffer, number[]>();
+function peaksOf(buffer: AudioBuffer): number[] {
+  let peaks = knownPeaks.get(buffer);
+  if (!peaks) { peaks = previewPeaks(buffer); knownPeaks.set(buffer, peaks); }
+  return peaks;
+}
+
+/** Selections closer together than this are a run (a held arrow key) */
+const SETTLE_MS = 120;
+
+/** The Files panel's state and what it does; kept by FileBrowserProvider,
+ *  above the docks, so moving the panel between them loses nothing */
 export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isRecording, source: given }: UseFileBrowserOptions) {
   const { preferences, updatePreference } = usePreferences();
   const os = preferences.operatingSystem === 'windows' ? 'windows' : 'macos';
@@ -243,7 +255,7 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
         const buffer = await cache.get(item);
         if (token !== previewToken.current) return;
         bufferRef.current = { id, buffer };
-        setPreview({ id, name: item.name, status: 'ready', duration: buffer.duration, peaks: previewPeaks(buffer) });
+        setPreview({ id, name: item.name, status: 'ready', duration: buffer.duration, peaks: peaksOf(buffer) });
       } catch {
         if (token === previewToken.current) setPreview({ id, name: item.name, status: 'error', duration: 0, peaks: [] });
         return;
@@ -253,13 +265,20 @@ export function useFileBrowser({ open, cache, audioManagerRef, isPlaying, isReco
   }, [itemOf, stopPreview, cache, play]);
 
   const autoPlay = preferences.fileBrowserAutoPlay;
-  // Holding an arrow key runs past files: only the one it rests on is read
+  // Holding an arrow key runs past files: only the first and the one it
+  // rests on are read. A selection on its own is read AT ONCE (2026-12-01:
+  // every click and key press waited 120 ms before anything happened)
   const settleRef = React.useRef<number>();
+  const lastPreviewAt = React.useRef(-Infinity);
   const onSelectionChange = React.useCallback((ids: string[], options: { preview: boolean }) => {
     setSelected(ids);
     window.clearTimeout(settleRef.current);
     if (options.preview && ids.length === 1) {
-      settleRef.current = window.setTimeout(() => void show(ids[0], autoPlay), 120);
+      const now = performance.now();
+      const alone = now - lastPreviewAt.current > SETTLE_MS;
+      lastPreviewAt.current = now;
+      if (alone) void show(ids[0], autoPlay);
+      else settleRef.current = window.setTimeout(() => void show(ids[0], autoPlay), SETTLE_MS);
     }
   }, [show, autoPlay]);
   React.useEffect(() => () => window.clearTimeout(settleRef.current), []);

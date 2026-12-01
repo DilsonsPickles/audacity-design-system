@@ -110,7 +110,7 @@ import { useInitialTrackSelection } from './hooks/useInitialTrackSelection';
 import { generateTone } from './utils/generateTone';
 import { importAudio } from './utils/importAudio';
 import { useFileImport } from './files/useFileImport';
-import { useFileBrowser } from './files/useFileBrowser';
+import { FileBrowserProvider } from './files/FileBrowserContext';
 import { useGuardStrayFileDrops } from './files/useFileDrop';
 import { trackForAdding } from './files/planPlacement';
 import type { AudioFileItem } from './files/decodeAudio';
@@ -1552,9 +1552,6 @@ function CanvasDemoContent() {
   // the tracks or added at the playhead — and files dropped from the desktop
   const [filesPanelOpen, setFilesPanelOpen] = React.useState(false);
   const fileImport = useFileImport({ state, dispatch, audioManagerRef, projectId: currentProjectId });
-  const fileBrowser = useFileBrowser({
-    open: filesPanelOpen && activeMenuItem !== 'home', cache: fileImport.cache, audioManagerRef, isPlaying, isRecording: state.isRecording,
-  });
   useGuardStrayFileDrops();
   const addFilesAtPlayhead = (items: AudioFileItem[]) => void fileImport.placeFiles(items, {
     trackIndex: trackForAdding(state.tracks, state.focusedTrackIndex, state.selectedTrackIndices), time: state.playheadPosition,
@@ -1935,6 +1932,7 @@ function CanvasDemoContent() {
   }
 
   return (
+    <FileBrowserProvider open={filesPanelOpen && activeMenuItem !== 'home'} cache={fileImport.cache} audioManagerRef={audioManagerRef} isPlaying={isPlaying} isRecording={state.isRecording}>
     <PlaybackProvider value={playback}>
     <LoopRegionProvider value={loopRegion}>
     <TransportToolbarContainer {...transportToolbarProps}>
@@ -2207,7 +2205,6 @@ function CanvasDemoContent() {
             render: (placement) => (
               <FilesDockPanel
                 layout={placement === 'bottom' ? 'columns' : 'list'}
-                browser={fileBrowser}
                 cache={fileImport.cache}
                 os={preferences.operatingSystem === 'windows' ? 'windows' : 'macos'}
                 onAdd={addFilesAtPlayhead}
@@ -2876,6 +2873,7 @@ function CanvasDemoContent() {
     </TransportToolbarContainer>
     </LoopRegionProvider>
     </PlaybackProvider>
+    </FileBrowserProvider>
   );
 }
 

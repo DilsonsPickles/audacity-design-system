@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PreferencesProvider } from '@audacity-ui/components';
 import { DecodeCache } from '../decodeAudio';
 import { previewPeaks, useFileBrowser } from '../useFileBrowser';
+import { FileBrowserProvider, useFileBrowserContext } from '../FileBrowserContext';
+import { render } from '@testing-library/react';
 import type { FileEntry, FileSource } from '../fileSources';
 
 beforeEach(() => localStorage.clear());
@@ -75,6 +77,37 @@ describe('useFileBrowser', () => {
     await act(async () => t.hook.result.current.onPreviewPlay('m/a.wav'));
     expect(t.manager.playPreview.mock.calls.map((c) => (c as unknown as [unknown, number])[1])).toEqual([0, 2, 0]);
     expect(t.hook.result.current.preview?.status).toBe('playing');
+  });
+
+  /** WHY THE PREVIEW WAS LAGGY (2026-12-01): measured, not guessed */
+  it('a single selection is read at once; a run of them reads the first and the one it rests on', async () => {
+    const t = setup();
+    await t.openMusic();
+    act(() => t.hook.result.current.onSelectionChange(['m/a.wav'], { preview: true }));
+    expect(t.source.read).toHaveBeenCalledWith('m/a.wav'); // no wait
+    await act(async () => { await new Promise((r) => setTimeout(r, 200)); });
+    vi.mocked(t.source.read).mockClear();
+    // held arrow: a, b, a, b in quick succession
+    act(() => {
+      t.hook.result.current.onSelectionChange(['m/b.wav'], { preview: true });
+      t.hook.result.current.onSelectionChange(['m/a.wav'], { preview: true });
+      t.hook.result.current.onSelectionChange(['m/b.wav'], { preview: true });
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, 200)); });
+    await waitFor(() => expect(t.hook.result.current.preview).toMatchObject({ id: 'm/b.wav', status: 'playing' }));
+  });
+
+  it('a file\'s outline is worked out once, however often it is selected', async () => {
+    const reads = vi.fn(() => new Float32Array([0, 0.5, 0, 0, 0, 0, 0, 1]));
+    const buffer = { duration: 4, length: 8, numberOfChannels: 1, sampleRate: 44100, getChannelData: reads } as unknown as AudioBuffer;
+    const t = setup({ cache: new DecodeCache(async () => buffer) });
+    await t.openMusic();
+    await act(async () => t.hook.result.current.onPreviewPlay('m/a.wav'));
+    await waitFor(() => expect(t.hook.result.current.preview?.peaks.length).toBeGreaterThan(0));
+    const after = reads.mock.calls.length;
+    await act(async () => t.hook.result.current.onPreviewPlay('m/b.wav'));
+    await act(async () => t.hook.result.current.onPreviewPlay('m/a.wav'));
+    expect(reads.mock.calls.length).toBe(after);
   });
 
   it('with auto-play off it loads and waits; nothing plays over a recording', async () => {
@@ -218,3 +251,33 @@ it('the outline is each slice of the file at its loudest', () => {
   const data = new Float32Array([0, 0.5, 0, -1]);
   expect(previewPeaks({ length: 4, numberOfChannels: 1, getChannelData: () => data }, 2)).toEqual([0.5, 1]);
 });
+
+describe('FileBrowserProvider', () => {
+  it('selecting and previewing re-render the panel, never the app around it', async () => {
+    const source: FileSource = {
+      kind: 'desktop', places: async () => [{ id: 'm', name: 'Music', removable: false }], list: async (id) => FOLDERS[id] ?? [],
+      read: async () => new ArrayBuffer(1), addFolder: async () => null, removeFolder: async () => {},
+    };
+    const buffer = { duration: 4, length: 8, numberOfChannels: 1, sampleRate: 44100, getChannelData: () => new Float32Array(8) } as unknown as AudioBuffer;
+    const manager = { playPreview: vi.fn(async () => {}), stopPreview: vi.fn(), getPreviewPosition: () => null };
+    let appRenders = 0;
+    let browser!: ReturnType<typeof useFileBrowserContext>;
+    const Panel = () => { browser = useFileBrowserContext(); return null; };
+    const Rest = () => { appRenders += 1; return <Panel />; };
+    const tree = <Rest />;
+    render(
+      <PreferencesProvider>
+        <FileBrowserProvider open cache={new DecodeCache(async () => buffer)} audioManagerRef={{ current: manager as never }} isPlaying={false} isRecording={false} source={source}>
+          {tree}
+        </FileBrowserProvider>
+      </PreferencesProvider>,
+    );
+    await waitFor(() => expect(browser.rows.map((r) => r.name)).toEqual(['Music']));
+    const before = appRenders;
+    act(() => browser.setQuery('x'));
+    act(() => browser.onSelectionChange(['m'], { preview: false }));
+    expect(browser.selected).toEqual(['m']);
+    expect(appRenders).toBe(before);
+  });
+});
+

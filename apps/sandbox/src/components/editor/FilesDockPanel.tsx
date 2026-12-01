@@ -1,11 +1,10 @@
 import React from 'react';
 import { ContextMenu, ContextMenuItem, FileBrowserPanel, type FileBrowserRow } from '@audacity-ui/components';
-import type { FileBrowser } from '../../files/useFileBrowser';
+import { useFileBrowserContext } from '../../files/FileBrowserContext';
 import type { AudioFileItem, DecodeCache } from '../../files/decodeAudio';
 import { FILE_DRAG_TYPE, setDraggedFiles } from '../../files/fileDrag';
 
 export interface FilesDockPanelProps {
-  browser: FileBrowser;
   cache: DecodeCache;
   os: 'macos' | 'windows';
   /** The bottom dock shows a column per folder (2026-12-01) */
@@ -18,7 +17,8 @@ export interface FilesDockPanelProps {
 
 /** THE FILES PANEL in its dock (2026-11-30): the browser's state, the row
  *  menu, and the drag out of it onto the tracks (files/fileDrag.ts) */
-export function FilesDockPanel({ browser, cache, os, layout = 'list', onAdd, onAddToNewTracks }: FilesDockPanelProps) {
+export function FilesDockPanel({ cache, os, layout = 'list', onAdd, onAddToNewTracks }: FilesDockPanelProps) {
+  const browser = useFileBrowserContext();
   const [menu, setMenu] = React.useState<{ row: FileBrowserRow; x: number; y: number; depth?: number } | null>(null);
   // The columns show every open level, so each is listed
   const { loadLevels } = browser;
