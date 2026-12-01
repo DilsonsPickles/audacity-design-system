@@ -1,4 +1,5 @@
 import React from 'react';
+import { Icon } from '../Icon';
 import { GhostButton } from '../GhostButton';
 import type { FileBrowserPreview } from './types';
 
@@ -7,17 +8,41 @@ const formatTime = (seconds: number): string => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
-const WAVE_H = 28;
+const WAVE_H = 24;
 
-/** The previewed file's outline: a press on it plays from there */
-export function PreviewStrip({ preview, getPosition, onToggle, onSeek, large = false }: {
-  preview: FileBrowserPreview;
+export interface PreviewStripProps {
+  /** Null = no file yet: the strip keeps its place, empty */
+  preview: FileBrowserPreview | null;
   getPosition: () => number | null;
   onToggle: (id: string) => void;
   onSeek: (id: string, seconds: number) => void;
-  /** The column view's own pane: the outline over its controls */
-  large?: boolean;
-}) {
+  autoPlay: boolean;
+  onAutoPlayChange: (on: boolean) => void;
+}
+
+/** One thin line along the panel's foot (2026-12-01, Ableton's: "I prefer how
+ *  ableton looks… I don't like how we've styled it so big"): the headphone
+ *  switch, play / stop, the file's outline and its time. */
+export function PreviewStrip({ preview, getPosition, onToggle, onSeek, autoPlay, onAutoPlayChange }: PreviewStripProps) {
+  return (
+    <div className="file-browser__preview" data-file-preview={preview?.status ?? 'none'}>
+      <button
+        type="button"
+        className="file-browser__listen"
+        aria-pressed={autoPlay}
+        aria-label="Play files as I select them"
+        title="Play files as I select them"
+        onClick={() => onAutoPlayChange(!autoPlay)}
+      >
+        <Icon name="headphones" size={16} />
+      </button>
+      {preview ? <Outline preview={preview} getPosition={getPosition} onToggle={onToggle} onSeek={onSeek} /> : <span className="file-browser__wave-none" />}
+    </div>
+  );
+}
+
+/** The previewed file: a press on its outline plays from there */
+function Outline({ preview, getPosition, onToggle, onSeek }: Pick<PreviewStripProps, 'getPosition' | 'onToggle' | 'onSeek'> & { preview: FileBrowserPreview }) {
   const [position, setPosition] = React.useState(0);
   const getRef = React.useRef(getPosition);
   getRef.current = getPosition;
@@ -45,7 +70,7 @@ export function PreviewStrip({ preview, getPosition, onToggle, onSeek, large = f
   const nudge = (seconds: number) => onSeek(preview.id, Math.max(0, Math.min(preview.duration, position + seconds)));
 
   return (
-    <div className={`file-browser__preview${large ? ' file-browser__preview--large' : ''}`} data-file-preview={preview.status}>
+    <>
       <GhostButton size="compact" icon={playing ? 'stop' : 'play'} ariaLabel={playing ? `Stop ${preview.name}` : `Play ${preview.name}`} disabled={!ready} onClick={() => onToggle(preview.id)} />
       {preview.status === 'loading' || preview.status === 'error' ? (
         <span className="file-browser__preview-note" role="status">
@@ -85,6 +110,6 @@ export function PreviewStrip({ preview, getPosition, onToggle, onSeek, large = f
           <span className="file-browser__time">{formatTime(playing ? position : preview.duration)}</span>
         </>
       )}
-    </div>
+    </>
   );
 }

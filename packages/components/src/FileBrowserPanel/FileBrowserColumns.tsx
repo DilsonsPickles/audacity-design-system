@@ -1,6 +1,5 @@
 import React from 'react';
 import { FileList, type FileListProps } from './FileList';
-import { PreviewStrip } from './PreviewStrip';
 import type { FileBrowserColumn, FileBrowserPreview, FileBrowserRow } from './types';
 
 export const COLUMN_WIDTH = 220;
@@ -20,8 +19,6 @@ export interface FileBrowserColumnsProps extends Pick<FileListProps,
   /** The last column is being searched */
   searching: boolean;
   preview: FileBrowserPreview | null;
-  getPreviewPosition: () => number | null;
-  onPreviewSeek: (id: string, seconds: number) => void;
   /** By depth; missing = COLUMN_WIDTH */
   widths: number[];
   onWidthsChange: (widths: number[]) => void;
@@ -32,7 +29,7 @@ export interface FileBrowserColumnsProps extends Pick<FileListProps,
 /**
  * THE COLUMN VIEW (2026-12-01, "a pane for each level of folder", the
  * Finder's): the places stay put, then a column per open folder, scrolling
- * sideways, and the selected file's preview at the end. Clicking a folder
+ * sideways. Clicking a folder
  * opens the next column and closes the deeper ones. The columns are ONE tab
  * stop, whichever was last used; → and Enter open a folder and go into it,
  * ← goes back a column and closes nothing. ↑ ↓ never open a folder: opening
@@ -40,7 +37,7 @@ export interface FileBrowserColumnsProps extends Pick<FileListProps,
  */
 export function FileBrowserColumns({
   columns, onOpenFolder, onGoTo, onRetry, onRowContextMenu, onAddFolder, emptyPlacesText, searching,
-  preview, getPreviewPosition, onPreviewSeek, onPreviewToggle, selectedIds, onSelectionChange, widths, onWidthsChange, lastListRef, ...rest
+  preview, onPreviewToggle, selectedIds, onSelectionChange, widths, onWidthsChange, lastListRef, ...rest
 }: FileBrowserColumnsProps) {
   const last = columns.length - 1;
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -64,14 +61,12 @@ export function FileBrowserColumns({
     focusColumn(depth);
   });
 
-  // The deepest column, and the preview after it, are brought into view
+  // The deepest column is brought into view
   const lastId = columns[last]?.id;
-  const inLast = !!preview && !!columns[last]?.rows.some((r) => r.id === preview.id);
-  const showPreview = !!preview && (inLast || preview.status === 'playing');
   React.useEffect(() => {
     const el = scrollRef.current;
     if (el) el.scrollLeft = el.scrollWidth;
-  }, [lastId, showPreview]);
+  }, [lastId]);
 
   const [drag, setDrag] = React.useState<{ depth: number; width: number } | null>(null);
   const widthOf = (depth: number) => (drag?.depth === depth ? drag.width : widths[depth] ?? COLUMN_WIDTH);
@@ -153,12 +148,6 @@ export function FileBrowserColumns({
       {columns.slice(0, 1).map((c) => renderColumn(c, 0))}
       <div ref={scrollRef} className="file-browser__columns-scroll">
         {columns.slice(1).map((c, i) => renderColumn(c, i + 1))}
-        {showPreview && preview && (
-          <div className="file-browser__preview-pane" data-file-preview-pane>
-            <span className="file-browser__here" title={preview.name}>{preview.name}</span>
-            <PreviewStrip large preview={preview} getPosition={getPreviewPosition} onToggle={onPreviewToggle} onSeek={onPreviewSeek} />
-          </div>
-        )}
       </div>
     </div>
   );

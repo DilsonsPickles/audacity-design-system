@@ -25,13 +25,14 @@ const realId = (rowId: string): string => (rowId.startsWith(FAVOURITE_ROW) ? row
 
 type Levels = Record<string, { entries: FileEntry[]; error?: string }>;
 
-const PEAKS = 160;
+// (fine enough for the strip across the whole drawer)
+const PEAKS = 1200;
 /** The outline the preview strip draws: each slice's highest sample */
 export function previewPeaks(buffer: Pick<AudioBuffer, 'length' | 'getChannelData' | 'numberOfChannels'>, count = PEAKS): number[] {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
   const slice = buffer.length / count;
   // (a stride keeps an hour-long file's outline to about a million reads)
-  const stride = Math.max(1, Math.floor(slice / 4096));
+  const stride = Math.max(1, Math.floor(slice / 768));
   return Array.from({ length: count }, (_, i) => {
     let peak = 0;
     const end = Math.min(buffer.length, Math.floor((i + 1) * slice));

@@ -69,6 +69,7 @@ export type IconName =
   | 'track-collapse'
   | 'star'
   | 'star-filled'
+  | 'headphones'
   | 'track-fit-height'
   | 'refresh'
   | 'check'
@@ -153,9 +154,10 @@ const ICON_MAP: Record<IconName, string> = {
   'track-collapse': '\uEF37',
   // Fit tracks to height: drawn (below); the font's fit glyph is its stand-in code
   'track-fit-height': '\uF439',
-  // Drawn only (below): the font has no star
+  // Drawn only (below): the font has none of these
   star: '',
   'star-filled': '',
+  headphones: '',
   refresh: '\uF358',
   check: '\uEF31',
   /* Plain magnifier (the zoom-in/out glyphs carry +/- marks) \u2014 the
@@ -230,6 +232,8 @@ const STAR = 'M8.00 2.00L9.62 6.18L14.09 6.42L10.62 9.25L11.76 13.58L8.00 11.15L
 const DRAWN_ICONS: Partial<Record<IconName, React.ReactNode>> = {
   star: <svg {...svgProps}><path d={STAR} /></svg>,
   'star-filled': <svg {...svgProps} fill="currentColor"><path d={STAR} /></svg>,
+  /** Hear files as they are selected (the Files panel, 2026-12-01) */
+  headphones: <svg {...svgProps}><path d="M2.5 10.5V8A5.5 5.5 0 0 1 13.5 8V10.5M2.5 9.5H4.5V13.5H3.5A1 1 0 0 1 2.5 12.5ZM13.5 9.5H11.5V13.5H12.5A1 1 0 0 0 13.5 12.5Z" /></svg>,
   'track-collapse': (
     <svg {...svgProps}>
       {bar}

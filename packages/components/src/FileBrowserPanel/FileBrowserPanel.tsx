@@ -3,7 +3,6 @@ import { useTheme } from '../ThemeProvider';
 import { isLightColour } from '../utils/isLightColour';
 import { GhostButton } from '../GhostButton';
 import { SearchField } from '../SearchField';
-import { LabeledCheckbox } from '../LabeledCheckbox';
 import { FileList } from './FileList';
 import { FileBrowserColumns } from './FileBrowserColumns';
 import { PreviewStrip } from './PreviewStrip';
@@ -122,7 +121,11 @@ export function FileBrowserPanel({
       }}
     />
   );
-  const autoPlayBox = <LabeledCheckbox label="Play files as I select them" checked={autoPlay} onChange={onAutoPlayChange} />;
+  const foot = (
+    <div className="file-browser__foot">
+      <PreviewStrip preview={preview} getPosition={getPreviewPosition} onToggle={onPreviewToggle} onSeek={onPreviewSeek} autoPlay={autoPlay} onAutoPlayChange={onAutoPlayChange} />
+    </div>
+  );
 
   return (
     <div
@@ -140,6 +143,7 @@ export function FileBrowserPanel({
         '--fb-border': theme.border.default,
         '--fb-hover': theme.background.surface.hover,
         '--fb-accent': theme.accent.primary,
+        '--fb-on-accent': theme.foreground.text.inverse,
         '--fb-selected': `color-mix(in srgb, ${theme.accent.primary} 18%, transparent)`,
         '--fb-selected-focus': `color-mix(in srgb, ${theme.accent.primary} 32%, transparent)`,
       } as React.CSSProperties}
@@ -151,7 +155,6 @@ export function FileBrowserPanel({
             <span className="file-browser__here file-browser__head-name">{atPlaces ? 'Folders' : trail[trail.length - 1].name}</span>
             {!atPlaces && starButton}
             <span className="file-browser__head-space" />
-            {autoPlayBox}
             {!atPlaces && <div className="file-browser__head-search">{searchField}</div>}
           </div>
           <FileBrowserColumns
@@ -169,14 +172,13 @@ export function FileBrowserPanel({
             emptyPlacesText={emptyPlacesText}
             searching={query.trim() !== ''}
             preview={preview}
-            getPreviewPosition={getPreviewPosition}
             onPreviewToggle={onPreviewToggle}
             onPreviewPlay={onPreviewPlay}
-            onPreviewSeek={onPreviewSeek}
             widths={columnWidths}
             onWidthsChange={(w) => onColumnWidthsChange?.(w)}
             lastListRef={listRef}
           />
+          {foot}
         </>
       ) : (
         <>
@@ -224,12 +226,7 @@ export function FileBrowserPanel({
             preview={preview}
             listRef={listRef}
           />
-          {!atPlaces && (
-            <div className="file-browser__foot">
-              {preview && <PreviewStrip preview={preview} getPosition={getPreviewPosition} onToggle={onPreviewToggle} onSeek={onPreviewSeek} />}
-              {autoPlayBox}
-            </div>
-          )}
+          {!atPlaces && foot}
         </>
       )}
     </div>

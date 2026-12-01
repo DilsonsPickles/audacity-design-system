@@ -78,16 +78,18 @@ describe('the Files panel as columns', () => {
     expect(t.onGoTo).not.toHaveBeenCalled();
   });
 
-  it('the selected file’s preview is the last column, not a strip', () => {
-    const preview = { id: 'x', name: 'x.wav', status: 'ready' as const, duration: 2, peaks: [0.5, 1] };
-    const t = setup({ preview });
-    expect(t.container.querySelector('[data-file-preview-pane]')?.textContent).toContain('x.wav');
-    expect(t.container.querySelector('.file-browser__foot')).toBeNull();
+  it('the preview is one thin strip along the foot, there before a file is chosen; its headphones switch auto-play (2026-12-01)', () => {
+    const t = setup();
+    const strip = t.container.querySelector('[data-file-preview]') as HTMLElement;
+    expect(strip.dataset.filePreview).toBe('none');
+    expect(t.container.querySelector('[data-file-columns] [data-file-preview]')).toBeNull();
+    const listen = strip.querySelector('button[aria-pressed]') as HTMLElement;
+    expect([listen.getAttribute('aria-label'), listen.getAttribute('aria-pressed')]).toEqual(['Play files as I select them', 'true']);
+    fireEvent.click(listen);
+    expect(t.onAutoPlayChange).toHaveBeenCalledWith(false);
     cleanup();
-    // of another folder: shown only while it plays, so it can be stopped
-    expect(setup({ preview: { ...preview, id: 'elsewhere' } }).container.querySelector('[data-file-preview-pane]')).toBeNull();
-    cleanup();
-    expect(setup({ preview: { ...preview, id: 'elsewhere', status: 'playing' } }).container.querySelector('[data-file-preview-pane]')).not.toBeNull();
+    const shown = setup({ preview: { id: 'elsewhere', name: 'x.wav', status: 'playing', duration: 2, peaks: [0.5, 1] } });
+    expect(shown.container.querySelector('[data-file-preview="playing"] button[aria-label="Stop x.wav"]')).not.toBeNull();
   });
 
   it('a column’s edge drags its width, kept at the release; a double-click puts it back', () => {
