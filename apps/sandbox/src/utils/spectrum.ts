@@ -249,3 +249,124 @@ export function spectrumCsv(curves: { name: string; spectrum: Spectrum }[]): str
   }
   return lines.join('\n');
 }
+
+/**
+ * THE LIVE SPECTRUM (2026-12-03, the real-time spectrum analyzer): Plot
+ * spectrum's maths one window at a time — the newest `size` samples,
+ * windowed and FFT'd on every frame, scaled the same (a full-scale sine
+ * reads about 0 dB) so a live curve and a plotted one agree.
+ *
+ * A raw frame flickers, so each bin has BALLISTICS, in power: it rises to
+ * a louder reading over `LIVE_ATTACK_MS` and falls over `LIVE_RELEASE_MS`
+ * (an even fall in dB, about 29 dB a second), and `peakDb` keeps the
+ * highest each bin has read since `reset()` — the Hold peaks line.
+ * Everything is allocated once: a frame allocates nothing.
+ */
+export const LIVE_ATTACK_MS = 30;
+export const LIVE_RELEASE_MS = 150;
+
+export interface LiveSpectrum extends Spectrum {
+  size: number;
+  /** the highest each bin has read since the last reset */
+  peakDb: Float32Array;
+  /** analyse the newest `size` samples, `dtSeconds` after the frame before */
+  push(samples: Float32Array, dtSeconds: number): void;
+  /** forget the ballistics and the held peaks */
+  reset(): void;
+}
+
+export function createLiveSpectrum(sampleRate: number, size: number, fn: WindowFunctionId): LiveSpectrum {
+  const half = size / 2;
+  const win = windowCoefficients(fn, size);
+  let winSum = 0;
+  for (let i = 0; i < size; i++) winSum += win[i];
+  // a sine of amplitude A reads A × winSum / 2 at its bin
+  const scaleDb = 20 * Math.log10(2 / winSum);
+  const floorPower = 10 ** ((SPECTRUM_FLOOR_DB - scaleDb) / 10);
+  const re = new Float64Array(size);
+  const im = new Float64Array(size);
+  const power = new Float64Array(half + 1).fill(floorPower);
+  const db = new Float32Array(half + 1).fill(SPECTRUM_FLOOR_DB);
+  const peakDb = new Float32Array(half + 1).fill(SPECTRUM_FLOOR_DB);
+  return {
+    size,
+    binHz: sampleRate / size,
+    db,
+    peakDb,
+    push(samples, dtSeconds) {
+      for (let i = 0; i < size; i++) {
+        re[i] = (samples[i] ?? 0) * win[i];
+        im[i] = 0;
+      }
+      fft(re, im);
+      const dtMs = Math.max(0, dtSeconds * 1000);
+      const up = 1 - Math.exp(-dtMs / LIVE_ATTACK_MS);
+      const down = 1 - Math.exp(-dtMs / LIVE_RELEASE_MS);
+      for (let k = 0; k <= half; k++) {
+        const now = Math.max(floorPower, re[k] * re[k] + im[k] * im[k]);
+        const was = power[k];
+        const next = was + (now - was) * (now > was ? up : down);
+        power[k] = next;
+        const value = Math.max(SPECTRUM_FLOOR_DB, 10 * Math.log10(next) + scaleDb);
+        db[k] = value;
+        if (value > peakDb[k]) peakDb[k] = value;
+      }
+    },
+    reset() {
+      power.fill(floorPower);
+      db.fill(SPECTRUM_FLOOR_DB);
+      peakDb.fill(SPECTRUM_FLOOR_DB);
+    },
+  };
+}
+
+/**
+ * Which bins fall in each pixel column of a graph `widthPx` wide: column x
+ * draws the loudest of bins lo[x] … hi[x], or — where a bin is wider than
+ * a column, at the low end of a log scale — reads between bins at at[x] Hz
+ * (hi[x] is then below lo[x]). Worked out once per size, width and scale,
+ * so a frame is one pass over the bins.
+ */
+export interface SpectrumColumns {
+  lo: Int32Array;
+  hi: Int32Array;
+  at: Float32Array;
+}
+
+export function spectrumColumns(bins: number, binHz: number, widthPx: number, xToHz: (x: number) => number): SpectrumColumns {
+  const lo = new Int32Array(widthPx + 1);
+  const hi = new Int32Array(widthPx + 1);
+  const at = new Float32Array(widthPx + 1);
+  for (let x = 0; x <= widthPx; x++) {
+    const from = xToHz(x);
+    const to = xToHz(x + 1);
+    const k0 = Math.max(1, Math.floor(from / binHz));
+    const k1 = Math.min(bins - 1, Math.ceil(to / binHz));
+    at[x] = from;
+    if (k1 <= k0) {
+      lo[x] = 0;
+      hi[x] = -1;
+    } else {
+      lo[x] = k0;
+      hi[x] = k1;
+    }
+  }
+  return { lo, hi, at };
+}
+
+/** The dB a column draws: Plot spectrum's rule, the loudest bin in it */
+export function columnDb(spectrum: Spectrum, values: Float32Array, columns: SpectrumColumns, x: number): number {
+  const k0 = columns.lo[x];
+  const k1 = columns.hi[x];
+  if (k1 < k0) {
+    const pos = columns.at[x] / spectrum.binHz;
+    const k = Math.floor(pos);
+    if (k < 0) return values[0];
+    if (k >= values.length - 1) return values[values.length - 1];
+    const f = pos - k;
+    return values[k] * (1 - f) + values[k + 1] * f;
+  }
+  let best = values[k0];
+  for (let k = k0 + 1; k <= k1; k++) if (values[k] > best) best = values[k];
+  return best;
+}

@@ -203,6 +203,7 @@ function createWindow(url) {
   /** Minimum sizes for popouts whose content needs more than a panel's */
   const POPOUT_MIN_SIZES = {
     'audacity-panel-popout-Plot-spectrum': { minWidth: 560, minHeight: 480 },
+    'audacity-panel-popout-Spectrum-analyzer': { minWidth: 480, minHeight: 400 },
   };
   win.webContents.setWindowOpenHandler(({ url: target, frameName }) => {
     if (/^https?:\/\//.test(target)) {
@@ -390,6 +391,7 @@ function setApplicationMenu() {
       label: 'Analyze',
       submenu: [
         { label: 'Plot Spectrum…', click: send('analyze:plot-spectrum') },
+        { label: 'Spectrum Analyzer…', click: send('analyze:spectrum-analyzer') },
       ],
     },
     {

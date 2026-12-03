@@ -25,6 +25,7 @@ export const EFFECT_REGISTRY: Record<EffectCategory, EffectDefinition[]> = {
     { id: 'compressor', name: 'Compressor', category: 'Audacity', provider: 'Audacity', description: 'Reduces "dynamic range", or differences between loud and quiet parts.' },
     { id: 'limiter', name: 'Limiter', category: 'Audacity', provider: 'Audacity', description: 'Limits the level of audio to a specified threshold.' },
     { id: 'reverb', name: 'Reverb', category: 'Audacity', provider: 'Audacity', description: 'Adds reverberation to simulate room acoustics.' },
+    { id: 'spectrum-analyzer', name: 'Spectrum analyzer', category: 'Audacity', provider: 'Audacity', description: 'Shows the live frequency spectrum of the audio passing through it. Changes nothing you hear.' },
   ],
 };
 

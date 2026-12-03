@@ -24,6 +24,28 @@ export class LevelMeter extends Tone.Analyser {
     return rms > 0 ? 20 * Math.log10(rms) : -Infinity;
   }
 }
+
+/** What a spectrum tap listens to: the master output, or a track by index */
+export type SpectrumTapSource = 'master' | number;
+
+/** The samples a tap keeps: the largest window an analyser holds */
+export const SPECTRUM_TAP_SIZE = 32768;
+
+/** A live tap on the mix (see `AudioPlaybackManager.openSpectrumTap`) */
+export interface SpectrumTap {
+  sampleRate: number;
+  /** fills `out` with the newest `out.length` samples (mono, oldest first) */
+  read(out: Float32Array): void;
+  close(): void;
+}
+
+interface SpectrumTapEntry {
+  source: SpectrumTapSource;
+  analyser: AnalyserNode;
+  sink: GainNode;
+  /** the node it is connected to, or null while there is no chain */
+  from: Tone.ToneAudioNode | null;
+}
 import { applyEnvelopeToChannel, type EnvelopeGainPoint } from './envelopeGain';
 import { applyGainSegmentsToChannel, computeClipGainSegments } from './crossfadeGain';
 import audioBufferToWav from 'audiobuffer-to-wav';
@@ -56,6 +78,8 @@ export class AudioPlaybackManager {
   // playback UI a reliable post-mix level reading.
   private masterMeter: LevelMeter | null = null;
   private onMasterMeterUpdate?: (level: number) => void;
+  /** live spectrum taps, re-attached whenever the chain is rebuilt */
+  private spectrumTaps = new Set<SpectrumTapEntry>();
   private loopEnabled: boolean = false;
   private loopStart: number | null = null;
   private loopEnd: number | null = null;
@@ -352,6 +376,73 @@ export class AudioPlaybackManager {
   }
 
   /**
+   * A LIVE TAP FOR THE SPECTRUM ANALYZER (2026-12-03): the samples passing
+   * a point in the mix RIGHT NOW — the master output, or one track after
+   * its fader and effects — for a host that draws them as they play. The
+   * tap is a native AnalyserNode holding the last `SPECTRUM_TAP_SIZE`
+   * samples; `read(out)` copies the newest `out.length` of them.
+   *
+   * It OUTLIVES A RELOAD: loadClips disposes and rebuilds every gain and
+   * meter, so the manager keeps its taps and connects each to the new
+   * chain when one is built — the handle the host holds stays good.
+   * A tap ends in a silent gain to the destination, so the graph always
+   * pulls it (a dead-end branch is what once starved the track meters).
+   */
+  openSpectrumTap(source: SpectrumTapSource): SpectrumTap {
+    const raw = Tone.getContext().rawContext as unknown as AudioContext; // justified: Tone's context wrapper — the tap is a native node
+    const analyser = raw.createAnalyser();
+    analyser.fftSize = SPECTRUM_TAP_SIZE;
+    analyser.smoothingTimeConstant = 0;
+    const sink = raw.createGain();
+    sink.gain.value = 0;
+    analyser.connect(sink);
+    sink.connect(raw.destination);
+    const buffer = new Float32Array(SPECTRUM_TAP_SIZE);
+    const entry: SpectrumTapEntry = { source, analyser, sink, from: null };
+    this.spectrumTaps.add(entry);
+    this.attachSpectrumTap(entry);
+    return {
+      sampleRate: raw.sampleRate,
+      read: (out: Float32Array) => {
+        analyser.getFloatTimeDomainData(buffer);
+        const n = Math.min(out.length, buffer.length);
+        out.set(buffer.subarray(buffer.length - n), out.length - n);
+        if (n < out.length) out.fill(0, 0, out.length - n);
+      },
+      close: () => {
+        this.detachSpectrumTap(entry);
+        analyser.disconnect();
+        sink.disconnect();
+        this.spectrumTaps.delete(entry);
+      },
+    };
+  }
+
+  /** the node a tap listens to now: the master meter, or a track's own */
+  private spectrumTapNode(source: SpectrumTapSource): Tone.ToneAudioNode | null {
+    return source === 'master' ? this.masterMeter : this.meters.get(source) ?? null;
+  }
+
+  private detachSpectrumTap(entry: SpectrumTapEntry): void {
+    if (!entry.from) return;
+    try {
+      Tone.disconnect(entry.from, entry.analyser);
+    } catch {
+      // the node was disposed with its chain: nothing left to disconnect
+    }
+    entry.from = null;
+  }
+
+  private attachSpectrumTap(entry: SpectrumTapEntry): void {
+    const node = this.spectrumTapNode(entry.source);
+    if (node === entry.from) return;
+    this.detachSpectrumTap(entry);
+    if (!node) return;
+    Tone.connect(node, entry.analyser);
+    entry.from = node;
+  }
+
+  /**
    * Load and schedule all clips for playback
    * Handles clips with deleted regions by creating multiple player instances per clip
    *
@@ -451,6 +542,13 @@ export class AudioPlaybackManager {
         this.trackGains.set(trackIndex, gain);
         this.meters.set(trackIndex, meter);
       }
+    });
+
+    // The chain is new: every live spectrum tap listens to it now (the
+    // nodes they were on went with the old one)
+    this.spectrumTaps.forEach((tap) => {
+      tap.from = null;
+      this.attachSpectrumTap(tap);
     });
 
     // Create players for all clips that have audio buffers

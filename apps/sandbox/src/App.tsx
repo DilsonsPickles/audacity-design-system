@@ -28,6 +28,7 @@ import { useTimerRecord } from './hooks/useTimerRecord';
 import { downloadBlob, safeFileName } from './utils/downloadBlob';
 import { CommandPaletteHost } from './components/CommandPaletteHost';
 import { PlotSpectrumWindow, type PlotSpectrumSource } from './components/PlotSpectrumWindow';
+import { SpectrumAnalyzerWindow, MASTER_SOURCE_ID, isSpectrumAnalyzerEffect, type SpectrumAnalyzerSource } from './components/SpectrumAnalyzerWindow';
 import { resolveTimeSelectionScope } from './utils/timeSelectionScope';
 import { KeyboardMap, SHORTCUT_ROWS, isLayoutItem, TITLE_BAR_ID, TITLE_BAR_ONLY, titleBarItems, removeTool, PROJECT_TAB_TOOL_ID, insertTool, insertSeparator, insertSpacer, addToolToNewBar } from '@audacity-ui/components';
 import { ToolBank, BANK_SEPARATOR_ID, BANK_SPACER_ID, isBankLayoutItem } from './components/ToolBank';
@@ -703,7 +704,7 @@ function CanvasDemoContent() {
   // Context menu state (from context) — only destructure what App.tsx uses directly
   const {
     effectsPanel, setEffectsPanel,
-    effectDialog,
+    effectDialog, setEffectDialog,
     timeSelectionContextMenu, setTimeSelectionContextMenu,
     canvasContextMenu, setCanvasContextMenu,
     contextMenuClosedTimeRef,
@@ -721,6 +722,20 @@ function CanvasDemoContent() {
       audioEngine.getReverbEffect(effectId);
     }
   }, [effectDialog, audioEngine]);
+
+  // THE SPECTRUM ANALYZER (2026-12-03): a non-modal window on what is
+  // playing — the master output, or one track. It is also an effect, so
+  // OPENING ITS SLOT opens this window on that slot's track (the master's
+  // slots on the master) in place of the effect dialog.
+  const [spectrumAnalyzer, setSpectrumAnalyzer] = React.useState<{ open: boolean; sourceId: string }>({ open: false, sourceId: MASTER_SOURCE_ID });
+  React.useEffect(() => {
+    if (!effectDialog || !isSpectrumAnalyzerEffect({ id: effectDialog.effectId, name: effectDialog.effectName })) return;
+    const track = effectDialog.trackIndex !== undefined ? state.tracks[effectDialog.trackIndex] : undefined;
+    setSpectrumAnalyzer({ open: true, sourceId: track ? String(track.id) : MASTER_SOURCE_ID });
+    setEffectDialog(null);
+    // the dialog's opening is the event; the tracks are read as it lands
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [effectDialog]);
 
   // Update effect chains whenever effects change
   React.useEffect(() => {
@@ -1445,6 +1460,11 @@ function CanvasDemoContent() {
     if (rows.length === 0) return null;
     return { startTime: ts.startTime, endTime: ts.endTime, tracks: rows.map((i) => ({ id: state.tracks[i].id, name: state.tracks[i].name, color: state.tracks[i].color })) };
   }, [state.timeSelection, state.selectedTrackIndices, state.tracks]);
+  // The analyzer's sources: the master output, then every audio track
+  const spectrumAnalyzerSources = React.useMemo<SpectrumAnalyzerSource[]>(() => [
+    { id: MASTER_SOURCE_ID, name: 'Master output' },
+    ...state.tracks.filter(isAudioTrack).map((t) => ({ id: String(t.id), name: t.name, color: t.color })),
+  ], [state.tracks]);
   const [copyClock, setCopyClock] = React.useState(0);
   React.useEffect(() => {
     if (copyingSince === null) return;
@@ -1616,6 +1636,7 @@ function CanvasDemoContent() {
     onSaveProjectAs: currentProjectId ? () => { void handleSaveProjectAs(); } : undefined,
     onExportAudio: () => { setInitialExportType('full-project'); setIsExportModalOpen(true); },
     onOpenPlotSpectrum: () => setIsPlotSpectrumOpen(true),
+    onOpenSpectrumAnalyzer: () => setSpectrumAnalyzer((a) => ({ ...a, open: true })),
     onResetWorkspace: activeMenuItem === 'home' ? undefined : resetWorkspace,
     resetWorkspaceLabel,
     onSaveWorkspace: activeMenuItem === 'home' || !madeWorkspace ? undefined : saveWorkspace,
@@ -2505,6 +2526,20 @@ function CanvasDemoContent() {
           const rows = source.tracks.map((t) => state.tracks.findIndex((x) => x.id === t.id)).filter((i) => i >= 0);
           dispatch({ type: 'SET_TIME_SELECTION', payload: { startTime: source.startTime, endTime: source.endTime, tracks: rows } });
         }}
+      />
+      <SpectrumAnalyzerWindow
+        isOpen={spectrumAnalyzer.open}
+        onClose={() => setSpectrumAnalyzer((a) => ({ ...a, open: false }))}
+        os={preferences.operatingSystem}
+        sources={spectrumAnalyzerSources}
+        sourceId={spectrumAnalyzer.sourceId}
+        onSourceChange={(sourceId) => setSpectrumAnalyzer((a) => ({ ...a, sourceId }))}
+        openTap={(sourceId) => {
+          // a track is tapped by its ROW: the engine's chain is by index
+          const row = sourceId === MASTER_SOURCE_ID ? -1 : state.tracks.findIndex((t) => String(t.id) === sourceId);
+          return audioManagerRef.current.openSpectrumTap(row >= 0 ? row : 'master') ?? null;
+        }}
+        isPlaying={isPlaying}
       />
       <KeyboardMap isOpen={isKeyboardMapOpen} onClose={() => setIsKeyboardMapOpen(false)} rows={SHORTCUT_ROWS} timeSelected={!!state.timeSelection} clipsSelected={countSelectedClips(state.tracks) > 0} os={preferences.operatingSystem} />
       {/* The command palette (⌘P, 2026-10-13): the menus' items and the

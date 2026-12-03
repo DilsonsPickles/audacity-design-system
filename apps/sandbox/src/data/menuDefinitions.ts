@@ -16,6 +16,8 @@ export interface MenuDefinitionDeps {
   onExportAudio?: () => void;
   /** Analyze › Plot spectrum… (2026-11-16, the Figma flow in 44 - Analyzers) */
   onOpenPlotSpectrum?: () => void;
+  /** Analyze › Spectrum analyzer… — the live one (2026-12-03) */
+  onOpenSpectrumAnalyzer?: () => void;
   onResetWorkspace?: () => void;
   /** View › Save changes to workspace / the reset's label (2026-11-19) */
   onSaveWorkspace?: () => void;
@@ -312,7 +314,12 @@ export function createMenuDefinitions(deps: MenuDefinitionDeps): Record<string, 
     Tracks: tracksMenuItems,
     Effect: effectMenuItems,
     Generate: generateMenuItems,
-    ...(deps.onOpenPlotSpectrum ? { Analyze: [{ label: 'Plot spectrum...', onClick: deps.onOpenPlotSpectrum }] } : {}),
+    ...(deps.onOpenPlotSpectrum || deps.onOpenSpectrumAnalyzer ? {
+      Analyze: [
+        ...(deps.onOpenPlotSpectrum ? [{ label: 'Plot spectrum...', onClick: deps.onOpenPlotSpectrum }] : []),
+        ...(deps.onOpenSpectrumAnalyzer ? [{ label: 'Spectrum analyzer...', onClick: deps.onOpenSpectrumAnalyzer }] : []),
+      ],
+    } : {}),
     Tools: toolsMenuItems,
     // DEBUG IS A HELP ITEM (2026-11-11, "can we hide 'Export' tab and put
     // debug somewhere else?"): the Debug tab went with the Figma-style

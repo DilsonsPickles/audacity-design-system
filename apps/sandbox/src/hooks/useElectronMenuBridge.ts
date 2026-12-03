@@ -50,6 +50,7 @@ export function useElectronMenuBridge(options: UseElectronMenuBridgeOptions): vo
     'effect:manage-plugins': () => menuByLabel.get('Manage Plugins...')?.(),
     'generate:tone': () => menuByLabel.get('Tone...')?.(),
     'analyze:plot-spectrum': () => menuByLabel.get('Plot spectrum...')?.(),
+    'analyze:spectrum-analyzer': () => menuByLabel.get('Spectrum analyzer...')?.(),
     'tools:manage-macros': () => menuByLabel.get('Manage macros...')?.(),
     'help:debug-panel': () => menuByLabel.get('Debug panel...')?.(),
   };

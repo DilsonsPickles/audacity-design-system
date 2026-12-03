@@ -1,0 +1,26 @@
+/* The spectrum analyzer (2026-12-03) — Plot spectrum's graph, live. It
+   wears Plot spectrum's classes; these are the few rules of its own. */
+
+/* two settings, not three */
+.spectrum-analyzer__settings { grid-template-columns: repeat(2, 1fr); }
+
+/* the held peaks: the curve's colour, thinner and fainter, above the fill */
+.plot-spectrum__curve.spectrum-analyzer__peak {
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.plot-spectrum__legend i.spectrum-analyzer__peak-key {
+  background: currentColor;
+  opacity: 0.55;
+}
+
+/* Live · Silent · Stopped, at the source bar's end */
+.spectrum-analyzer__state {
+  color: var(--ps-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* the curve moves every frame: no fade on it */
+.spectrum-analyzer .plot-spectrum__curve,
+.spectrum-analyzer .plot-spectrum__fill { transition: none; }

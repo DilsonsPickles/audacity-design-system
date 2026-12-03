@@ -1,0 +1,150 @@
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { render, cleanup, act } from '@testing-library/react';
+import { PreferencesProvider, ThemeProvider } from '@audacity-ui/components';
+import {
+  SpectrumAnalyzerWindow, MASTER_SOURCE_ID, isSpectrumAnalyzerEffect,
+  type SpectrumAnalyzerSource, type SpectrumAnalyzerTap,
+} from '../SpectrumAnalyzerWindow';
+
+// The spectrum analyzer (2026-12-03): Plot spectrum's graph, live
+
+// Frames are stepped by hand: the window draws once per animation frame
+let frames: FrameRequestCallback[] = [];
+let clock = 0;
+function step(count = 1, ms = 1000 / 60) {
+  for (let i = 0; i < count; i++) {
+    const due = frames;
+    frames = [];
+    clock += ms;
+    act(() => { due.forEach((f) => f(clock)); });
+  }
+}
+beforeEach(() => {
+  frames = [];
+  clock = 0;
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((f) => { frames.push(f); return frames.length; });
+  vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => { frames = []; });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const RATE = 48000;
+/** a tap that plays a sine of `hz` (0 = silence) */
+function fakeTap(hz: number) {
+  return {
+    sampleRate: RATE,
+    read: (out: Float32Array) => {
+      for (let i = 0; i < out.length; i++) out[i] = hz ? Math.sin((2 * Math.PI * hz * i) / RATE) : 0;
+    },
+    close: vi.fn<() => void>(),
+  } satisfies SpectrumAnalyzerTap;
+}
+
+const SOURCES: SpectrumAnalyzerSource[] = [
+  { id: MASTER_SOURCE_ID, name: 'Master output' },
+  { id: '7', name: 'Drums', color: 'violet' },
+];
+
+function renderWindow(over: Partial<React.ComponentProps<typeof SpectrumAnalyzerWindow>> = {}) {
+  const taps: Record<string, ReturnType<typeof fakeTap>> = {};
+  const openTap = vi.fn((id: string) => {
+    taps[id] = fakeTap(id === MASTER_SOURCE_ID ? 1000 : 0);
+    return taps[id];
+  });
+  const props = {
+    isOpen: true, onClose: vi.fn(), sources: SOURCES, sourceId: MASTER_SOURCE_ID, onSourceChange: vi.fn(),
+    openTap, isPlaying: false, osWindow: false, ...over,
+  };
+  const ui = (p: typeof props) => (
+    <PreferencesProvider><ThemeProvider><SpectrumAnalyzerWindow {...p} /></ThemeProvider></PreferencesProvider>
+  );
+  const utils = render(ui(props));
+  return { ...utils, props, taps, openTap, rerenderWith: (next: Partial<typeof props>) => utils.rerender(ui({ ...props, ...next })) };
+}
+
+/** the curve's highest point: [x, y] in the graph's own pixels */
+function curveTop(): [number, number] {
+  const d = document.querySelector('[data-analyzer-curve]')?.getAttribute('d') ?? '';
+  const points = d.split('L').map((p) => p.replace('M', '').split(',').map(Number) as [number, number]);
+  return points.reduce((best, p) => (p[1] < best[1] ? p : best), points[0]);
+}
+
+describe('SpectrumAnalyzerWindow', () => {
+  it('listens to its source and draws what it hears: a 1 kHz sine peaks at 1 kHz, near the top', () => {
+    const { openTap } = renderWindow({ isPlaying: true });
+    expect(openTap).toHaveBeenCalledWith(MASTER_SOURCE_ID);
+    step(30);
+    const [x, y] = curveTop();
+    // the default graph is 560 wide, log from 10 Hz to the Nyquist frequency
+    const hz = 10 * 10 ** ((x / 560) * Math.log10(RATE / 2 / 10));
+    expect(Math.abs(hz - 1000)).toBeLessThan(40);
+    // full scale is the top of the graph: a full-scale sine draws within a few pixels of it
+    expect(y).toBeLessThan(8);
+    expect(document.querySelector('[data-analyzer-state]')?.textContent).toBe('Live');
+    expect(document.querySelector('[data-analyzer-fill]')?.getAttribute('d')).toMatch(/Z$/);
+  });
+
+  it('a stopped, silent analyzer says how to start; a playing, silent one reads Silent', () => {
+    const { rerenderWith } = renderWindow({ sourceId: '7' });
+    step(3);
+    expect(document.querySelector('[data-analyzer-state]')?.textContent).toBe('Stopped');
+    expect(document.querySelector('[data-analyzer-graph]')?.textContent).toContain('Press Play to see the spectrum');
+    rerenderWith({ sourceId: '7', isPlaying: true });
+    step(3);
+    expect(document.querySelector('[data-analyzer-state]')?.textContent).toBe('Silent');
+    expect(document.querySelector('[data-analyzer-graph]')?.textContent).not.toContain('Press Play');
+  });
+
+  it('a new source closes the old tap, opens its own and starts from nothing', () => {
+    const { rerenderWith, taps, openTap } = renderWindow({ isPlaying: true });
+    step(30);
+    expect(curveTop()[1]).toBeLessThan(8);
+    rerenderWith({ sourceId: '7', isPlaying: true });
+    expect(taps[MASTER_SOURCE_ID].close).toHaveBeenCalledTimes(1);
+    expect(openTap).toHaveBeenLastCalledWith('7');
+    step(2);
+    // the silent track's curve is on the floor at once — the sine's is not left to fall
+    expect(curveTop()[1]).toBe(320);
+    // the legend names the source
+    expect(document.querySelector('.plot-spectrum__legend')?.textContent).toContain('Drums');
+  });
+
+  it('closing the window closes its tap', () => {
+    const { rerenderWith, taps } = renderWindow();
+    step(2);
+    rerenderWith({ isOpen: false });
+    expect(taps[MASTER_SOURCE_ID].close).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-spectrum-analyzer]')).toBeNull();
+  });
+
+  it('Hold peaks keeps the highest the curve has been, through silence', () => {
+    let hz = 1000;
+    const tap: SpectrumAnalyzerTap = {
+      sampleRate: RATE,
+      read: (out) => { for (let i = 0; i < out.length; i++) out[i] = hz ? Math.sin((2 * Math.PI * hz * i) / RATE) : 0; },
+      close: () => {},
+    };
+    renderWindow({ isPlaying: true, openTap: vi.fn(() => tap) });
+    const hold = document.querySelector('[data-spectrum-analyzer] [role="checkbox"][aria-label="Hold peaks"], [data-spectrum-analyzer] input[aria-label="Hold peaks"]') as HTMLElement
+      ?? Array.from(document.querySelectorAll('[data-spectrum-analyzer] *')).find((el) => el.children.length === 0 && el.textContent === 'Hold peaks') as HTMLElement;
+    act(() => { hold.click(); });
+    expect(document.querySelector('[data-analyzer-peak]')).not.toBeNull();
+    step(30);
+    hz = 0;
+    step(240);
+    // the live curve has fallen away; the held line is still at the top
+    expect(curveTop()[1]).toBeGreaterThan(200);
+    const held = document.querySelector('[data-analyzer-peak]')?.getAttribute('d') ?? '';
+    const top = held.split('L').map((p) => Number(p.replace('M', '').split(',')[1])).reduce((a, b) => Math.min(a, b), Infinity);
+    expect(top).toBeLessThan(8);
+  });
+
+  it('knows its own effect, by the registry id or by name', () => {
+    expect(isSpectrumAnalyzerEffect({ id: 'spectrum-analyzer', name: 'x' })).toBe(true);
+    expect(isSpectrumAnalyzerEffect({ id: 't0-1', name: 'Spectrum analyzer' })).toBe(true);
+    expect(isSpectrumAnalyzerEffect({ id: 'reverb', name: 'Reverb' })).toBe(false);
+    expect(isSpectrumAnalyzerEffect(null)).toBe(false);
+  });
+});

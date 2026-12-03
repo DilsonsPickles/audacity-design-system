@@ -51,6 +51,7 @@ import { useFadeDialogHotkey } from '../hooks/useFadeDialogHotkey';
 import { usePlayheadClipHotkeys } from '../hooks/usePlayheadClipHotkeys';
 import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS } from './editor/dockPanels';
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
+import { isSpectrumAnalyzerEffect } from './SpectrumAnalyzerWindow';
 import {
   findTrackControlPanelByIndex,
   findFirstButtonInTrackControlPanel,
@@ -2054,6 +2055,9 @@ export function EditorLayout(props: EditorLayoutProps) {
       onClose={() => setEffectPicker((s) => ({ ...s, open: false }))}
       onPickEffect={(effect) => {
         const newEffect = { id: effect.id, name: effect.name, enabled: true };
+        const effectIndex = effectPicker.trackIndex === undefined
+          ? state.masterEffects.length
+          : (state.tracks[effectPicker.trackIndex]?.effects?.length ?? 0);
         if (effectPicker.trackIndex === undefined) {
           dispatch({ type: 'ADD_MASTER_EFFECT', payload: newEffect });
         } else {
@@ -2061,6 +2065,11 @@ export function EditorLayout(props: EditorLayoutProps) {
             type: 'ADD_TRACK_EFFECT',
             payload: { trackIndex: effectPicker.trackIndex, effect: newEffect },
           });
+        }
+        // The analyzer is all window: adding it opens it, on this slot's
+        // track (App takes the effect dialog's opening for it)
+        if (isSpectrumAnalyzerEffect(newEffect)) {
+          setEffectDialog({ isOpen: true, effectId: newEffect.id, effectName: newEffect.name, trackIndex: effectPicker.trackIndex, effectIndex });
         }
       }}
       onOpenMarketplace={() => {

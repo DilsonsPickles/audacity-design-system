@@ -1,6 +1,7 @@
 import React from 'react';
 import { WelcomeDialog, EffectDialog, EffectHeader, EffectDialogContextMenu, AmplifyEffect, ReverbEffect, Dialog, DialogFooter, SignInActionBar, LabeledInput, Button, LabeledCheckbox, ContextMenuItem, SaveProjectModal, PreferencesModal, PluginBrowserDialog, MacroBuilderDialog, ExportModal, ExportSettings, LabelEditor, PluginManagerDialog, Plugin, VSTEffectOptionsDialog, AlertDialog, toast, useTheme, type PreferencesState, type StoredProject } from '@audacity-ui/components';
 import { EFFECT_REGISTRY } from '@audacity-ui/core';
+import { isSpectrumAnalyzerEffect } from './SpectrumAnalyzerWindow';
 import type { AccessibilityProfile } from '@audacity-ui/core';
 import { useTracks } from '../contexts/useTracks';
 import type { Label } from '../contexts/TracksContext';
@@ -239,7 +240,7 @@ export function AppDialogs(props: AppDialogsProps) {
       />
 
       {/* Effect Dialog */}
-      {effectDialog && (() => {
+      {effectDialog && !isSpectrumAnalyzerEffect({ id: effectDialog.effectId, name: effectDialog.effectName }) && (() => {
         const effect = effectDialog.trackIndex !== undefined
           ? tracks[effectDialog.trackIndex]?.effects?.[effectDialog.effectIndex]
           : masterEffects[effectDialog.effectIndex];
@@ -318,7 +319,7 @@ export function AppDialogs(props: AppDialogsProps) {
       })()}
 
       {/* Effect Dialog Context Menu */}
-      {effectDialog && (() => {
+      {effectDialog && !isSpectrumAnalyzerEffect({ id: effectDialog.effectId, name: effectDialog.effectName }) && (() => {
         const allEffects = Object.values(EFFECT_REGISTRY).flat();
         const effectDef = allEffects.find(e => e.name === effectDialog.effectName);
         const isThirdParty = effectDef?.provider !== 'Audacity';

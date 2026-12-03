@@ -62,6 +62,8 @@ export interface UseMenuDefinitionsOptions {
   onExportAudio?: () => void;
   /** Analyze › Plot spectrum… (2026-11-16) */
   onOpenPlotSpectrum?: () => void;
+  /** Analyze › Spectrum analyzer… (2026-12-03) */
+  onOpenSpectrumAnalyzer?: () => void;
   onResetWorkspace?: () => void;
   /** View › Save changes to workspace and the reset's label (2026-11-19) */
   onSaveWorkspace?: () => void;
@@ -123,6 +125,7 @@ export function useMenuDefinitions(options: UseMenuDefinitionsOptions): Record<s
     onSaveProjectAs,
     onExportAudio,
     onOpenPlotSpectrum,
+    onOpenSpectrumAnalyzer,
     onResetWorkspace,
     onSaveWorkspace,
     workspaceModified,
@@ -201,6 +204,7 @@ export function useMenuDefinitions(options: UseMenuDefinitionsOptions): Record<s
     onSaveProjectAs,
     onExportAudio,
     onOpenPlotSpectrum,
+    onOpenSpectrumAnalyzer,
     onResetWorkspace,
     onSaveWorkspace,
     workspaceModified,

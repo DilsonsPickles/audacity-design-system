@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick } from '../spectrum';
+import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB } from '../spectrum';
 
 // Plot spectrum's maths (2026-11-16)
 const sine = (hz: number, amp: number, rate: number, n: number) =>
@@ -79,5 +79,84 @@ describe('spectrum', () => {
     expect(linWide.grid.length).toBeGreaterThan(linNarrow.grid.length);
     expect(formatHzTick(1500)).toBe('1.5k');
     expect(formatHzTick(500)).toBe('500');
+  });
+});
+
+// The live spectrum (2026-12-03): one window a frame, with ballistics
+describe('the live spectrum', () => {
+  const rate = 48000;
+  const size = 4096;
+  const loudest = (db: Float32Array) => {
+    let peak = 1;
+    for (let k = 1; k < db.length; k++) if (db[k] > db[peak]) peak = k;
+    return peak;
+  };
+
+  it('a full-scale sine settles at its frequency, at about 0 dB — as a plotted one reads', () => {
+    const live = createLiveSpectrum(rate, size, 'hann');
+    const frame = sine(1500, 1, rate, size);
+    for (let i = 0; i < 30; i++) live.push(frame, 1 / 60);
+    const peak = loudest(live.db);
+    expect(Math.abs(peak * live.binHz - 1500)).toBeLessThan(live.binHz);
+    expect(live.db[peak]).toBeGreaterThan(-2);
+    expect(live.db[peak]).toBeLessThan(0.5);
+    const plotted = computeSpectrum(frame, rate, size, 'hann');
+    expect(Math.abs(live.db[peak] - plotted.db[peak])).toBeLessThan(0.5);
+  });
+
+  it('rises quickly and falls slowly: one frame of sound is most of the way up, one of silence barely down', () => {
+    const live = createLiveSpectrum(rate, size, 'hann');
+    const frame = sine(1500, 1, rate, size);
+    live.push(frame, 1 / 60);
+    const peak = loudest(live.db);
+    expect(live.db[peak]).toBeGreaterThan(-6);
+    for (let i = 0; i < 30; i++) live.push(frame, 1 / 60);
+    const top = live.db[peak];
+    live.push(new Float32Array(size), 1 / 60);
+    expect(top - live.db[peak]).toBeGreaterThan(0.2);
+    expect(top - live.db[peak]).toBeLessThan(2);
+    // …and after a second of silence it is well down, evenly
+    for (let i = 0; i < 60; i++) live.push(new Float32Array(size), 1 / 60);
+    expect(top - live.db[peak]).toBeGreaterThan(20);
+    expect(top - live.db[peak]).toBeLessThan(40);
+  });
+
+  it('holds the peaks through the fall, until reset', () => {
+    const live = createLiveSpectrum(rate, size, 'hann');
+    const frame = sine(1500, 1, rate, size);
+    for (let i = 0; i < 30; i++) live.push(frame, 1 / 60);
+    const peak = loudest(live.db);
+    const held = live.peakDb[peak];
+    for (let i = 0; i < 120; i++) live.push(new Float32Array(size), 1 / 60);
+    expect(live.db[peak]).toBeLessThan(held - 20);
+    expect(live.peakDb[peak]).toBe(held);
+    live.reset();
+    expect(live.peakDb[peak]).toBe(SPECTRUM_FLOOR_DB);
+    expect(live.db[peak]).toBe(SPECTRUM_FLOOR_DB);
+  });
+
+  it('silence reads the floor, never NaN or -Infinity', () => {
+    const live = createLiveSpectrum(rate, 1024, 'hann');
+    live.push(new Float32Array(1024), 0);
+    live.push(new Float32Array(1024), 1 / 60);
+    for (const v of live.db) expect(v).toBe(SPECTRUM_FLOOR_DB);
+  });
+
+  it('a column draws the loudest bin in it, and reads between bins where a bin is wider than a column', () => {
+    const live = createLiveSpectrum(rate, size, 'hann');
+    for (let i = 0; i < 30; i++) live.push(sine(1500, 1, rate, size), 1 / 60);
+    const width = 600;
+    const fMin = 10; const fMax = rate / 2;
+    const xToHz = (x: number) => fMin * 10 ** ((x / width) * Math.log10(fMax / fMin));
+    const columns = spectrumColumns(live.db.length, live.binHz, width, xToHz);
+    // the column holding 1500 Hz draws the sine's peak
+    const x = Math.floor((Math.log10(1500 / fMin) / Math.log10(fMax / fMin)) * width);
+    expect(columnDb(live, live.db, columns, x)).toBeGreaterThan(-2);
+    // the first column (10 Hz) is narrower than a bin: read between bins 0 and 1
+    expect(columns.hi[0]).toBeLessThan(columns.lo[0]);
+    const pos = xToHz(0) / live.binHz;
+    expect(columnDb(live, live.db, columns, 0)).toBeCloseTo(live.db[0] * (1 - pos) + live.db[1] * pos, 3);
+    // every column has a finite reading
+    for (let c = 0; c <= width; c++) expect(Number.isFinite(columnDb(live, live.db, columns, c))).toBe(true);
   });
 });
