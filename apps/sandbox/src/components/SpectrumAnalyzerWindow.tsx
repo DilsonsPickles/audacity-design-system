@@ -20,9 +20,9 @@ import './SpectrumAnalyzerWindow.css';
  * in a track's or the master's effect slots, opening it opens this window
  * on that source. It changes nothing you hear.
  *
- * The curve is drawn imperatively (the path's `d`, once a frame, on the
- * window it is shown in) — React renders the frame around it, not the
- * frames of it.
+ * The curve is drawn imperatively (the path's `d`, once a frame) — React
+ * renders the frame around it, not the frames of it. The frames come from
+ * the MAIN window's clock, never from the analyzer's own window alone.
  */
 
 /** What the analyzer can listen to */
@@ -77,6 +77,10 @@ const DEFAULT_RANGE_INDEX = 2;
 const DEFAULT_GRAPH_W = 560;
 const DEFAULT_GRAPH_H = 320;
 const LOG_MIN_HZ = 10;
+/** two ticks closer than this are one frame (the three clocks overlap) */
+const MIN_FRAME_GAP_MS = 4;
+/** the timer's pace when no animation frame comes: about 30 a second */
+const TIMER_FRAME_MS = 33;
 /** the top of the graph: full scale, held still (a live axis must not jump) */
 const DB_TOP = 0;
 
@@ -196,11 +200,18 @@ export function SpectrumAnalyzerWindow({
 
   React.useEffect(() => {
     if (!isOpen || !graphEl) return;
-    // the frames of the window it is SHOWN in: an OS window keeps drawing
-    // while the main one is behind it
+    // THREE CLOCKS, WHICHEVER TICKS (2026-12-03, "it's not picking up
+    // audio": in the desktop app the analyzer's own OS window reports
+    // itself hidden and gets NO animation frames, so a loop on its frames
+    // alone never drew): the MAIN window's frames, the frames of the
+    // window it is shown in when that is another one, and a timer for when
+    // neither comes (the main window covered, a hidden pane). All three
+    // are read on the main window's clock, and a tick that lands within
+    // a few milliseconds of the last draw is dropped.
     const view = graphEl.ownerDocument.defaultView ?? window;
     const samples = new Float32Array(live.size);
-    let raf = 0;
+    let mainRaf = 0;
+    let viewRaf = 0;
     let last = 0;
     const yOf = (db: number) => Math.min(graphH, Math.max(0, ((DB_TOP - db) / range) * graphH));
     const pathOf = (values: Float32Array) => {
@@ -211,8 +222,9 @@ export function SpectrumAnalyzerWindow({
       return d;
     };
     const frame = (now: number) => {
-      raf = view.requestAnimationFrame(frame);
-      const dt = last === 0 ? 0 : Math.min(0.25, (now - last) / 1000);
+      const since = now - last;
+      if (last !== 0 && since >= 0 && since < MIN_FRAME_GAP_MS) return;
+      const dt = last === 0 ? 0 : Math.min(0.25, Math.max(0, since) / 1000);
       last = now;
       if (tap) tap.read(samples);
       else samples.fill(0);
@@ -249,8 +261,26 @@ export function SpectrumAnalyzerWindow({
         dot.style.top = `${(yOf(v) / graphH) * 100}%`;
       }
     };
-    raf = view.requestAnimationFrame(frame);
-    return () => view.cancelAnimationFrame(raf);
+    const onMainFrame = (now: number) => {
+      mainRaf = window.requestAnimationFrame(onMainFrame);
+      frame(now);
+    };
+    mainRaf = window.requestAnimationFrame(onMainFrame);
+    // another window's frame times are on its own clock: read the main one
+    const onViewFrame = () => {
+      viewRaf = view.requestAnimationFrame(onViewFrame);
+      frame(performance.now());
+    };
+    if (view !== window) viewRaf = view.requestAnimationFrame(onViewFrame);
+    const timer = window.setInterval(() => {
+      const now = performance.now();
+      if (now - last >= TIMER_FRAME_MS || now < last) frame(now);
+    }, TIMER_FRAME_MS);
+    return () => {
+      window.cancelAnimationFrame(mainRaf);
+      if (view !== window) view.cancelAnimationFrame(viewRaf);
+      window.clearInterval(timer);
+    };
   }, [isOpen, graphEl, tap, live, columns, graphW, graphH, range]);
 
   const cursorReading = hover
@@ -370,7 +400,7 @@ export function SpectrumAnalyzerWindow({
 
   if (osWindow && !popupBlocked) {
     return (
-      <PopoutPanel title="Spectrum analyzer" width={672} height={560} frame="dialog" os={os} onClose={onClose} onBlocked={() => setPopupBlocked(true)}>
+      <PopoutPanel title="Spectrum analyzer" width={672} height={640} frame="dialog" os={os} onClose={onClose} onBlocked={() => setPopupBlocked(true)}>
         {sourceBar}
         <div className="dialog__body plot-spectrum-body">{body}</div>
         {footer}

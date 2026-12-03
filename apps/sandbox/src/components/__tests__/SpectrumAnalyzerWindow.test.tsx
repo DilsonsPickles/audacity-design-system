@@ -141,6 +141,17 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(top).toBeLessThan(8);
   });
 
+  it('draws with no animation frames at all: a window the system calls hidden gets none, and must not go blank', async () => {
+    // (the desktop app's analyzer window reported itself hidden and got
+    // zero frames, so a loop on its frames alone never drew — 2026-12-03)
+    renderWindow({ isPlaying: true });
+    expect(document.querySelector('[data-analyzer-curve]')?.getAttribute('d')).toBeNull();
+    // no frame is ever stepped: only time passes
+    await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
+    expect(document.querySelector('[data-analyzer-curve]')?.getAttribute('d')).toMatch(/^M0,/);
+    expect(document.querySelector('[data-analyzer-state]')?.textContent).toBe('Live');
+  });
+
   it('knows its own effect, by the registry id or by name', () => {
     expect(isSpectrumAnalyzerEffect({ id: 'spectrum-analyzer', name: 'x' })).toBe(true);
     expect(isSpectrumAnalyzerEffect({ id: 't0-1', name: 'Spectrum analyzer' })).toBe(true);
