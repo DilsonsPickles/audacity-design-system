@@ -155,4 +155,33 @@ describe('PlotSpectrumWindow', () => {
     fireEvent.doubleClick(graph);
     expect(dbAxis()).toEqual(own);
   });
+
+  it('a drag moves a zoomed graph, and the magnifiers zoom both axes', () => {
+    renderWindow(A);
+    const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+    const dbAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__db-axis span')).map((s) => s.textContent);
+    const hzAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent);
+    const ownHz = hzAxis();
+    const ownDb = dbAxis();
+    const zoomIn = document.querySelector('[aria-label="Zoom in"]') as HTMLButtonElement;
+    fireEvent.click(zoomIn);
+    const hz = hzAxis();
+    const db = dbAxis();
+    expect(hz).not.toEqual(ownHz);
+    expect(db).not.toEqual(ownDb);
+    expect(graph.hasAttribute('data-pannable')).toBe(true);
+    // up and to the left: higher frequencies and lower levels come into view
+    fireEvent.mouseDown(graph, { button: 0, clientX: 300, clientY: 200 });
+    fireEvent.mouseMove(document, { clientX: 200, clientY: 120 });
+    expect(hzAxis()).not.toEqual(hz);
+    expect(dbAxis()).not.toEqual(db);
+    // back where the press was: where it began
+    fireEvent.mouseMove(document, { clientX: 300, clientY: 200 });
+    fireEvent.mouseUp(document);
+    expect(hzAxis()).toEqual(hz);
+    expect(dbAxis()).toEqual(db);
+    fireEvent.click(document.querySelector('[aria-label="Zoom out"]') as HTMLButtonElement);
+    expect(hzAxis()).toEqual(ownHz);
+    expect(dbAxis()).toEqual(ownDb);
+  });
 });

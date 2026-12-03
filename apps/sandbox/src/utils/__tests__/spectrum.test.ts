@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB,
   zoomFrequencyView, panFrequencyView, frequencyToAxis, axisToFrequency, MAX_FREQUENCY_ZOOM,
-  zoomDbView, rangeDbView, dbAxisTicks, DB_MIN_RANGE, DB_MAX_RANGE } from '../spectrum';
+  zoomDbView, rangeDbView, panDbView, dbAxisTicks, DB_MIN_RANGE, DB_MAX_RANGE, frequencyViewShare } from '../spectrum';
 
 // Plot spectrum's maths (2026-11-16)
 const sine = (hz: number, amp: number, rate: number, n: number) =>
@@ -288,5 +288,30 @@ describe('zooming the dB axis', () => {
     const close = dbAxisTicks(-40.5, 12, 320, false);
     expect(close.every((d) => Number.isInteger(d) && d <= -40.5 && d >= -52.5)).toBe(true);
     expect(close.length).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe('dragging a spectrum graph', () => {
+  const start = { top: null, range: 96 };
+
+  it('moves the dB axis by a share of what shows, between the graph\'s own top and its floor', () => {
+    // a quarter of the graph toward the lower levels
+    expect(panDbView(start, 0, -0.25)).toEqual({ top: -24, range: 96 });
+    // never above the graph's own top
+    expect(panDbView(start, 0, 0.25)).toEqual(start);
+    // never below the floor: 144 dB under that top
+    expect(panDbView(start, 0, -2)).toEqual({ top: -48, range: 96 });
+    // back up at the top is the graph's own again
+    expect(panDbView({ top: -24, range: 96 }, 0, 0.25)).toEqual({ top: null, range: 96 });
+    // all 144 dB showing: nowhere to go
+    expect(panDbView({ top: null, range: 144 }, 0, -0.5)).toEqual({ top: null, range: 144 });
+  });
+
+  it('says how much of the frequency axis shows', () => {
+    const full = { min: 0, max: 24000 };
+    expect(frequencyViewShare(full, full, true)).toBe(1);
+    expect(frequencyViewShare({ min: 6000, max: 12000 }, full, true)).toBeCloseTo(0.25, 9);
+    const log = { min: 10, max: 10000 };
+    expect(frequencyViewShare({ min: 100, max: 1000 }, log, false)).toBeCloseTo(1 / 3, 9);
   });
 });

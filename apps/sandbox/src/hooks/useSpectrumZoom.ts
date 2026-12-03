@@ -1,5 +1,5 @@
 import React from 'react';
-import { zoomFrequencyView, panFrequencyView, type FrequencyView } from '../utils/spectrum';
+import { zoomFrequencyView, panFrequencyView, frequencyViewShare, MAX_FREQUENCY_ZOOM, type FrequencyView } from '../utils/spectrum';
 
 export interface SpectrumZoomOptions {
   /** the graph: where the wheel is taken */
@@ -16,7 +16,25 @@ export interface SpectrumZoomOptions {
   onDbZoom: (anchor: number, factor: number) => void;
   /** a double-click: both axes back to how the graph opened (the frequency axis is this hook's own) */
   onDbReset: () => void;
+  /** a drag begins: the host notes its dB view, which `onDbPan` moves from */
+  onDbPanStart: () => void;
+  /** the drag's whole travel so far, as a share of the graph's height (positive = the pointer moved down) */
+  onDbPan: (by: number) => void;
 }
+
+export interface SpectrumZoom {
+  fMin: number;
+  fMax: number;
+  /** the frequency axis shows less than all of itself */
+  zoomed: boolean;
+  /** the frequency axis is as close as it goes */
+  closest: boolean;
+  /** zoom the frequency axis about the graph's middle (the magnifier buttons): under 1 = in */
+  zoomFrequency: (factor: number) => void;
+}
+
+/** A press that travels less than this is a click, not a drag */
+const DRAG_THRESHOLD_PX = 3;
 
 /**
  * SCROLL OR PINCH OVER A SPECTRUM GRAPH ZOOMS IT (2026-12-03, "add
@@ -32,6 +50,10 @@ export interface SpectrumZoomOptions {
  *   beside the graph does the same with no key (the ruler is the axis);
  * - a SIDEWAYS scroll moves along a zoomed frequency axis (the content
  *   follows the fingers; Shift turns a mouse wheel sideways);
+ * - a DRAG moves the graph with the pointer, both axes at once (2026-12-03,
+ *   "it makes sense for me to be able to pan" → a plain drag, no modifier;
+ *   the middle button too, the canvas's grab-to-pan). It is measured from
+ *   the PRESS, so going past an end and back returns to where it began;
  * - a double-click puts both axes back.
  *
  * The wheel never reaches the page: a pinch would zoom the whole window
@@ -45,8 +67,8 @@ export interface SpectrumZoomOptions {
  * between the two graphs): this hook only reports the gesture.
  */
 export function useSpectrumZoom({
-  graphEl, dbAxisEl, full, linear, widthPx, heightPx, onDbZoom, onDbReset,
-}: SpectrumZoomOptions): { fMin: number; fMax: number; zoomed: boolean } {
+  graphEl, dbAxisEl, full, linear, widthPx, heightPx, onDbZoom, onDbReset, onDbPanStart, onDbPan,
+}: SpectrumZoomOptions): SpectrumZoom {
   const [stored, setStored] = React.useState<FrequencyView | null>(null);
   const fullMin = full.min;
   const fullMax = full.max;
@@ -58,20 +80,21 @@ export function useSpectrumZoom({
     return { min, max };
   }, [stored, fullMin, fullMax]);
 
-  const live = React.useRef({ view, fullMin, fullMax, linear, widthPx, heightPx, onDbZoom, onDbReset });
-  live.current = { view, fullMin, fullMax, linear, widthPx, heightPx, onDbZoom, onDbReset };
+  const live = React.useRef({ view, fullMin, fullMax, linear, widthPx, heightPx, onDbZoom, onDbReset, onDbPanStart, onDbPan });
+  live.current = { view, fullMin, fullMax, linear, widthPx, heightPx, onDbZoom, onDbReset, onDbPanStart, onDbPan };
+
+  const change = React.useCallback((edit: (view: FrequencyView, full: FrequencyView, linear: boolean) => FrequencyView) => {
+    const now = live.current;
+    const whole: FrequencyView = { min: now.fullMin, max: now.fullMax };
+    const next = edit(now.view ?? whole, whole, now.linear);
+    const kept = next === whole ? null : next;
+    // a burst of events before the next render chains from here
+    live.current = { ...now, view: kept };
+    setStored(kept);
+  }, []);
 
   React.useEffect(() => {
     if (!graphEl) return;
-    const change = (edit: (view: FrequencyView, full: FrequencyView, linear: boolean) => FrequencyView) => {
-      const now = live.current;
-      const whole: FrequencyView = { min: now.fullMin, max: now.fullMax };
-      const next = edit(now.view ?? whole, whole, now.linear);
-      const kept = next === whole ? null : next;
-      // a burst of wheel events before the next render chains from here
-      live.current = { ...now, view: kept };
-      setStored(kept);
-    };
     // a pinch's deltas are a tenth of a scroll's: its own, quicker pace
     const factorOf = (delta: number, pinch: boolean) => (pinch
       ? 0.99 ** -Math.max(-50, Math.min(50, delta))
@@ -117,15 +140,64 @@ export function useSpectrumZoom({
       setStored(null);
       live.current.onDbReset();
     };
+    // a drag: self-cleaning listeners on the graph's own document (it may be a popout's)
+    let endDrag: (() => void) | null = null;
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button !== 0 && e.button !== 1) return;
+      // no text selection under the drag, no autoscroll from the middle button
+      e.preventDefault();
+      endDrag?.();
+      const doc = graphEl.ownerDocument;
+      const win = doc.defaultView;
+      const rect = graphEl.getBoundingClientRect();
+      const width = rect.width || live.current.widthPx || 1;
+      const height = rect.height || live.current.heightPx || 1;
+      const from = live.current.view;
+      const x0 = e.clientX;
+      const y0 = e.clientY;
+      let moving = false;
+      live.current.onDbPanStart();
+      doc.body.setAttribute('data-spectrum-panning', '');
+      const onMove = (ev: MouseEvent) => {
+        const dx = ev.clientX - x0;
+        const dy = ev.clientY - y0;
+        if (!moving && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+        moving = true;
+        // the content follows the pointer: to the right shows lower frequencies, down shows higher levels
+        change((_now, whole, lin) => panFrequencyView(from ?? whole, whole, lin, -dx / width));
+        live.current.onDbPan(dy / height);
+      };
+      const end = () => {
+        doc.removeEventListener('mousemove', onMove);
+        doc.removeEventListener('mouseup', end);
+        win?.removeEventListener('blur', end);
+        doc.body.removeAttribute('data-spectrum-panning');
+        endDrag = null;
+      };
+      endDrag = end;
+      doc.addEventListener('mousemove', onMove);
+      doc.addEventListener('mouseup', end);
+      win?.addEventListener('blur', end);
+    };
     graphEl.addEventListener('wheel', onWheel, { passive: false });
     graphEl.addEventListener('dblclick', onDoubleClick);
+    graphEl.addEventListener('mousedown', onMouseDown);
     dbAxisEl?.addEventListener('wheel', onScaleWheel, { passive: false });
     return () => {
+      endDrag?.();
       graphEl.removeEventListener('wheel', onWheel);
       graphEl.removeEventListener('dblclick', onDoubleClick);
+      graphEl.removeEventListener('mousedown', onMouseDown);
       dbAxisEl?.removeEventListener('wheel', onScaleWheel);
     };
-  }, [graphEl, dbAxisEl]);
+  }, [graphEl, dbAxisEl, change]);
 
-  return { fMin: view?.min ?? fullMin, fMax: view?.max ?? fullMax, zoomed: view !== null };
+  const zoomFrequency = React.useCallback((factor: number) => {
+    change((v, whole, lin) => zoomFrequencyView(v, whole, lin, 0.5, factor));
+  }, [change]);
+
+  const closest = view !== null
+    && frequencyViewShare(view, { min: fullMin, max: fullMax }, linear) <= (1 / MAX_FREQUENCY_ZOOM) * (1 + 1e-6);
+
+  return { fMin: view?.min ?? fullMin, fMax: view?.max ?? fullMax, zoomed: view !== null, closest, zoomFrequency };
 }

@@ -273,6 +273,11 @@ export function zoomFrequencyView(view: FrequencyView, full: FrequencyView, line
   return viewFromAxis(at - anchor * next, next, full, linear);
 }
 
+/** How much of the whole axis `view` shows, in the axis's own scale: 1 = all of it */
+export function frequencyViewShare(view: FrequencyView, full: FrequencyView, linear: boolean): number {
+  return viewOnAxis(view, full, linear).share;
+}
+
 /** Move along a zoomed axis by `by` of what shows (positive = higher), stopping at the ends */
 export function panFrequencyView(view: FrequencyView, full: FrequencyView, linear: boolean, by: number): FrequencyView {
   const { start, share } = viewOnAxis(view, full, linear);
@@ -310,6 +315,17 @@ export function zoomDbView(view: DbView, ownTop: number, anchor: number, factor:
   if (range === view.range) return view;
   const at = top - anchor * view.range;
   return heldDbView(at + anchor * range, range, ownTop);
+}
+
+/**
+ * Move the dB axis by `by` of what shows (positive = toward the higher
+ * levels), held between the graph's own top and its floor. A drag passes
+ * the view at the PRESS and the pointer's whole travel, so going past an
+ * end and back returns to where it began.
+ */
+export function panDbView(view: DbView, ownTop: number, by: number): DbView {
+  if (view.range >= DB_MAX_RANGE) return view;
+  return heldDbView((view.top ?? ownTop) + by * view.range, view.range, ownTop);
 }
 
 /** The magnifier buttons' step: another range, the top kept where it is */

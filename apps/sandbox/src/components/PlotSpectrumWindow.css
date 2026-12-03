@@ -65,6 +65,12 @@
   cursor: crosshair;
 }
 
+/* A DRAG MOVES THE GRAPH (2026-12-03, useSpectrumZoom): the hand once it
+   is not as it opened, the closed hand everywhere while it is dragged */
+.plot-spectrum__graph[data-pannable] { cursor: grab; }
+body[data-spectrum-panning],
+body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; }
+
 .plot-spectrum__graph svg { border-radius: 2px; }
 
 /* OUT OF THE LAYOUT: the svg's viewBox is the measured size, and an

@@ -257,6 +257,97 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(axis()).toContain('10kHz');
   });
 
+  // ── a drag moves the graph, and the magnifiers zoom both axes (2026-12-03) ──
+  it('a drag moves a zoomed graph with the pointer, along both axes', () => {
+    renderWindow({ isPlaying: true });
+    step(30);
+    const [x0] = curveTop();
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, clientX: x0 });
+    step(5);
+    // where the 1 kHz mark sits, as a percentage of the 560px graph
+    const mark = () => parseFloat((Array.from(document.querySelectorAll('[data-spectrum-analyzer] .plot-spectrum__hz-axis span'))
+      .find((s) => s.textContent === '1kHz') as HTMLElement).style.left);
+    const before = mark();
+    expect(dbAxis()).toContain('0dB');
+    // 40px to the right and 80px up: a quarter of the 320px graph, 24 of its 96 dB
+    fireEvent.mouseDown(graph(), { button: 0, clientX: 300, clientY: 200 });
+    expect(document.body.hasAttribute('data-spectrum-panning')).toBe(true);
+    fireEvent.mouseMove(document, { clientX: 340, clientY: 120 });
+    step(5);
+    expect(mark() - before).toBeCloseTo((40 / 560) * 100, 6);
+    expect(dbAxis()).not.toContain('0dB');
+    expect(dbAxis()).toContain('-24dB');
+    expect(dbAxis()).toContain('-120dB');
+    fireEvent.mouseUp(document, { clientX: 340, clientY: 120 });
+    expect(document.body.hasAttribute('data-spectrum-panning')).toBe(false);
+    // let go: the pointer moves nothing more
+    const hz = axis();
+    fireEvent.mouseMove(document, { clientX: 100, clientY: 300 });
+    expect(axis()).toEqual(hz);
+    expect(dbAxis()).toContain('-120dB');
+  });
+
+  it('a drag past the end of an axis and back to where it began leaves the graph where it was', () => {
+    renderWindow({ isPlaying: true });
+    step(30);
+    const [x0] = curveTop();
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, clientX: x0 });
+    const hz = axis();
+    const db = dbAxis();
+    fireEvent.mouseDown(graph(), { button: 0, clientX: 300, clientY: 200 });
+    fireEvent.mouseMove(document, { clientX: 9000, clientY: -9000 });
+    expect(axis()).not.toEqual(hz);
+    fireEvent.mouseMove(document, { clientX: 300, clientY: 200 });
+    fireEvent.mouseUp(document, { clientX: 300, clientY: 200 });
+    expect(axis()).toEqual(hz);
+    expect(dbAxis()).toEqual(db);
+  });
+
+  it('the middle button drags too; a graph showing everything has nowhere to go sideways and wears no hand', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    const hz = axis();
+    expect(graph().hasAttribute('data-pannable')).toBe(false);
+    const press = createEvent.mouseDown(graph(), { button: 1, clientX: 300, clientY: 200 });
+    fireEvent(graph(), press);
+    expect(press.defaultPrevented).toBe(true);
+    fireEvent.mouseMove(document, { clientX: 200, clientY: 200 });
+    fireEvent.mouseUp(document, { button: 1 });
+    expect(axis()).toEqual(hz);
+    // the right button is the menu's, never a drag
+    fireEvent.mouseDown(graph(), { button: 2, clientX: 300, clientY: 200 });
+    expect(document.body.hasAttribute('data-spectrum-panning')).toBe(false);
+    // zoomed, the graph says it can be moved
+    fireEvent.wheel(graph(), { deltaY: -300, clientX: 200, clientY: 160 });
+    expect(graph().hasAttribute('data-pannable')).toBe(true);
+    fireEvent.doubleClick(graph());
+    expect(graph().hasAttribute('data-pannable')).toBe(false);
+  });
+
+  it('the magnifiers zoom both axes: the levels a step, the frequencies about the middle', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    const zoomIn = document.querySelector('[data-spectrum-analyzer] [aria-label="Zoom in"]') as HTMLButtonElement;
+    const zoomOut = document.querySelector('[data-spectrum-analyzer] [aria-label="Zoom out"]') as HTMLButtonElement;
+    const hz = axis();
+    fireEvent.click(zoomIn);
+    expect(dbAxis()).toContain('-72dB');
+    expect(dbAxis()).not.toContain('-96dB');
+    expect(axis()).not.toContain('10kHz');
+    expect(axis()).not.toContain('10Hz');
+    fireEvent.click(zoomOut);
+    expect(dbAxis()).toContain('-96dB');
+    expect(axis()).toEqual(hz);
+    // the levels stop at 24 dB after three presses; the frequencies go on to their closest, then the button dims
+    for (let i = 0; i < 3; i++) fireEvent.click(zoomIn);
+    expect(zoomIn.disabled).toBe(false);
+    const closer = axis();
+    fireEvent.click(zoomIn);
+    expect(axis()).not.toEqual(closer);
+    fireEvent.click(zoomIn);
+    expect(zoomIn.disabled).toBe(true);
+  });
+
   it('knows its own effect, by the registry id or by name', () => {
     expect(isSpectrumAnalyzerEffect({ id: 'spectrum-analyzer', name: 'x' })).toBe(true);
     expect(isSpectrumAnalyzerEffect({ id: 't0-1', name: 'Spectrum analyzer' })).toBe(true);

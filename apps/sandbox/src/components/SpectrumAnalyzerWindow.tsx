@@ -2,7 +2,7 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, useTheme } from '@audacity-ui/components';
 import {
   createLiveSpectrum, spectrumColumns, columnDb, frequencyTicks, formatHzTick, noteName, formatHz,
-  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, dbAxisTicks, type DbView,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, type WindowFunctionId,
 } from '../utils/spectrum';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
@@ -162,7 +162,8 @@ export function SpectrumAnalyzerWindow({
   // ── axes: Plot spectrum's, with the top held at full scale ──
   // the stretch of each axis that shows: all of it, until a scroll or a
   // pinch over the graph zooms in (useSpectrumZoom)
-  const { fMin, fMax } = useSpectrumZoom({
+  const dbPanFrom = React.useRef(dbView);
+  const { fMin, fMax, zoomed, closest, zoomFrequency } = useSpectrumZoom({
     graphEl,
     dbAxisEl,
     full: { min: linear ? 0 : LOG_MIN_HZ, max: sampleRate / 2 },
@@ -171,6 +172,8 @@ export function SpectrumAnalyzerWindow({
     heightPx: graphH,
     onDbZoom: (anchor, factor) => setDbView((v) => zoomDbView(v, DB_TOP, anchor, factor)),
     onDbReset: () => setDbView({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] }),
+    onDbPanStart: () => { dbPanFrom.current = dbView; },
+    onDbPan: (by) => setDbView(panDbView(dbPanFrom.current, DB_TOP, by)),
   });
   const hzToX = (hz: number) => frequencyToAxis(hz, { min: fMin, max: fMax }, linear) * graphW;
   const xToHz = React.useCallback(
@@ -183,9 +186,22 @@ export function SpectrumAnalyzerWindow({
   const dbTop = dbView.top ?? DB_TOP;
   const dbToY = (db: number) => ((dbTop - db) / range) * graphH;
   const dbTicks = dbAxisTicks(dbTop, range, graphH, dbView.top === null);
-  // the magnifiers step through Plot spectrum's ranges from wherever the wheel left it
+  // THE MAGNIFIERS ZOOM BOTH AXES (2026-12-03, "the zoom in/out buttons can we
+  // make them both axes?"): the levels a step through the ranges, from wherever
+  // the wheel left them, and the frequencies by half about the graph's middle;
+  // each axis stops at its own limit and the button dims when both have
   const closerRange = DB_RANGES.find((r) => r < range - 1e-6);
   const widerRange = [...DB_RANGES].reverse().find((r) => r > range + 1e-6);
+  const zoomIn = () => {
+    if (closerRange !== undefined) setDbView((v) => rangeDbView(v, DB_TOP, closerRange));
+    zoomFrequency(0.5);
+  };
+  const zoomOut = () => {
+    if (widerRange !== undefined) setDbView((v) => rangeDbView(v, DB_TOP, widerRange));
+    zoomFrequency(2);
+  };
+  // a graph that is not as it opened can be dragged about: it wears the hand
+  const pannable = zoomed || dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX];
   const { grid: hzGrid, labels: hzTicks } = frequencyTicks(fMin, fMax, linear, graphW);
   const columns = React.useMemo(
     () => spectrumColumns(live.db.length, live.binHz, graphW, xToHz),
@@ -339,8 +355,8 @@ export function SpectrumAnalyzerWindow({
         <LabeledCheckbox label="Grid lines" checked={grid} onChange={setGrid} />
         <LabeledCheckbox label="Hold peaks" checked={hold} onChange={setHold} />
         <span className="plot-spectrum__spacer" />
-        <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={() => closerRange !== undefined && setDbView((v) => rangeDbView(v, DB_TOP, closerRange))} disabled={closerRange === undefined} />
-        <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={() => widerRange !== undefined && setDbView((v) => rangeDbView(v, DB_TOP, widerRange))} disabled={widerRange === undefined} />
+        <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={zoomIn} disabled={closerRange === undefined && closest} />
+        <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={zoomOut} disabled={widerRange === undefined && !zoomed} />
       </div>
 
       <div className="plot-spectrum__graph-wrap">
@@ -353,6 +369,7 @@ export function SpectrumAnalyzerWindow({
           className="plot-spectrum__graph"
           ref={setGraphEl}
           data-analyzer-graph
+          data-pannable={pannable ? '' : undefined}
           onMouseMove={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             setHover({

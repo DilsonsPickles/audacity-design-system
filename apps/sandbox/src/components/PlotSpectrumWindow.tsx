@@ -2,7 +2,7 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast } from '@audacity-ui/components';
 import {
   computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration, spectrumCsv,
-  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, dbAxisTicks, type DbView,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
 import { downloadBlob } from '../utils/downloadBlob';
@@ -224,7 +224,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const nyquist = plots.length > 0 ? Math.max(...plots.map((p) => p.sampleRate / 2)) : 22050;
   // the stretch of each axis that shows: all of it, until a scroll or a
   // pinch over the graph zooms in (useSpectrumZoom)
-  const { fMin, fMax } = useSpectrumZoom({
+  const dbPanFrom = React.useRef(dbView);
+  const { fMin, fMax, zoomed, closest, zoomFrequency } = useSpectrumZoom({
     graphEl,
     dbAxisEl,
     full: { min: linear ? 0 : LOG_MIN_HZ, max: nyquist },
@@ -233,6 +234,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     heightPx: graphH,
     onDbZoom: (anchor, factor) => setDbView((v) => zoomDbView(v, ownTopRef.current, anchor, factor)),
     onDbReset: () => setDbView({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] }),
+    onDbPanStart: () => { dbPanFrom.current = dbView; },
+    onDbPan: (by) => setDbView(panDbView(dbPanFrom.current, ownTopRef.current, by)),
   });
   const hzToX = (hz: number) => frequencyToAxis(hz, { min: fMin, max: fMax }, linear) * graphW;
   const xToHz = (x: number) => axisToFrequency(x / graphW, { min: fMin, max: fMax }, linear);
@@ -247,9 +250,22 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const dbToY = (db: number) => ((dbTop - db) / range) * graphH;
   // dB lines about 22px apart or more: denser as the graph gets taller
   const dbTicks = dbAxisTicks(dbTop, range, graphH, dbView.top === null);
-  // the magnifiers step through the ranges from wherever the wheel left it
+  // THE MAGNIFIERS ZOOM BOTH AXES (2026-12-03, "the zoom in/out buttons can we
+  // make them both axes?"): the levels a step through the ranges, from wherever
+  // the wheel left them, and the frequencies by half about the graph's middle;
+  // each axis stops at its own limit and the button dims when both have
   const closerRange = DB_RANGES.find((r) => r < range - 1e-6);
   const widerRange = [...DB_RANGES].reverse().find((r) => r > range + 1e-6);
+  const zoomIn = () => {
+    if (closerRange !== undefined) setDbView((v) => rangeDbView(v, ownTop, closerRange));
+    zoomFrequency(0.5);
+  };
+  const zoomOut = () => {
+    if (widerRange !== undefined) setDbView((v) => rangeDbView(v, ownTopRef.current, widerRange));
+    zoomFrequency(2);
+  };
+  // a graph that is not as it opened can be dragged about: it wears the hand
+  const pannable = zoomed || dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX];
   const { grid: hzGrid, labels: hzTicks } = frequencyTicks(fMin, fMax, linear, graphW);
 
   // one point per pixel column: the loudest bin that falls in it — the
@@ -363,8 +379,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} />
           <LabeledCheckbox label="Grid lines" checked={grid} onChange={setGrid} />
           <span className="plot-spectrum__spacer" />
-          <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={() => closerRange !== undefined && setDbView((v) => rangeDbView(v, ownTop, closerRange))} disabled={closerRange === undefined} />
-          <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={() => widerRange !== undefined && setDbView((v) => rangeDbView(v, ownTop, widerRange))} disabled={widerRange === undefined} />
+          <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={zoomIn} disabled={closerRange === undefined && closest} />
+          <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={zoomOut} disabled={widerRange === undefined && !zoomed} />
         </div>
 
         <div className="plot-spectrum__graph-wrap">
@@ -377,6 +393,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             className="plot-spectrum__graph"
             ref={setGraphEl}
             data-plot-spectrum-graph
+            data-pannable={pannable ? '' : undefined}
             onMouseMove={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               setHover({
