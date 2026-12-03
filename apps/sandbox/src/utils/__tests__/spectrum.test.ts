@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB,
   zoomFrequencyView, panFrequencyView, frequencyToAxis, axisToFrequency, MAX_FREQUENCY_ZOOM,
-  zoomDbView, rangeDbView, panDbView, dbAxisTicks, DB_MIN_RANGE, DB_MAX_RANGE, frequencyViewShare } from '../spectrum';
+  zoomDbView, rangeDbView, panDbView, dbAxisTicks, DB_MIN_RANGE, DB_MAX_RANGE, frequencyViewShare, climbToSummit } from '../spectrum';
 
 // Plot spectrum's maths (2026-11-16)
 const sine = (hz: number, amp: number, rate: number, n: number) =>
@@ -313,5 +313,38 @@ describe('dragging a spectrum graph', () => {
     expect(frequencyViewShare({ min: 6000, max: 12000 }, full, true)).toBeCloseTo(0.25, 9);
     const log = { min: 10, max: 10000 };
     expect(frequencyViewShare({ min: 100, max: 1000 }, log, false)).toBeCloseTo(1 / 3, 9);
+  });
+});
+
+describe('the dot climbs to the nearest summit of the drawn line', () => {
+  const lineOf = (values: number[]) => (x: number) => values[x];
+
+  it('walks uphill from the pointer to the top', () => {
+    const line = [0, 1, 2, 5, 3, 2, 4, 6, 1];
+    expect(climbToSummit(lineOf(line), 1, 8)).toEqual({ x: 3, value: 5 });
+    expect(climbToSummit(lineOf(line), 4, 8)).toEqual({ x: 3, value: 5 });
+    expect(climbToSummit(lineOf(line), 6, 8)).toEqual({ x: 7, value: 6 });
+  });
+
+  it('crosses flat steps: a zoomed-in curve is a staircase, and a step is not a summit', () => {
+    //            0  1  2  3  4  5  6  7  8  9 10 11
+    const line = [1, 1, 1, 3, 3, 3, 7, 7, 7, 4, 4, 4];
+    // from the middle of a lower step, on either side, to the middle of the flat top
+    expect(climbToSummit(lineOf(line), 1, 11)).toEqual({ x: 7, value: 7 });
+    expect(climbToSummit(lineOf(line), 4, 11)).toEqual({ x: 7, value: 7 });
+    expect(climbToSummit(lineOf(line), 10, 11)).toEqual({ x: 7, value: 7 });
+    // anywhere on the flat top is its middle
+    expect(climbToSummit(lineOf(line), 6, 11)).toEqual({ x: 7, value: 7 });
+  });
+
+  it('from a flat valley floor it goes to the nearer side', () => {
+    //            0  1  2  3  4  5  6  7  8
+    const line = [9, 9, 2, 2, 2, 2, 2, 8, 8];
+    expect(climbToSummit(lineOf(line), 3, 8)).toEqual({ x: 0.5, value: 9 });
+    expect(climbToSummit(lineOf(line), 5, 8)).toEqual({ x: 7.5, value: 8 });
+  });
+
+  it('a flat line has no summit to go to: the dot stays under the pointer', () => {
+    expect(climbToSummit(() => -60, 3, 10)).toEqual({ x: 3, value: -60 });
   });
 });

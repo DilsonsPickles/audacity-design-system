@@ -270,4 +270,28 @@ describe('PlotSpectrumWindow', () => {
     fireEvent.click(eye(1));
     expect(legend()).toEqual(['Plot 1', 'Plot 2']);
   });
+
+  it('zoomed in, where the curve is a staircase, the dot still snaps to the nearest peak', () => {
+    renderWindow(A);
+    const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+    graph.getBoundingClientRect = () => ({ left: 0, top: 0, right: 560, bottom: 320, width: 560, height: 320, x: 0, y: 0, toJSON: () => ({}) });
+    const points = () => (document.querySelector('[data-plot-curve="1"]')?.getAttribute('d') ?? '')
+      .split('L').map((p) => p.replace('M', '').split(',').map(Number) as [number, number]);
+    const tone = () => points().reduce((best, p) => (p[1] < best[1] ? p : best))[0];
+    // as close as the axis goes, on the 1 kHz tone: each bin is tens of pixels wide
+    for (let i = 0; i < 40; i++) fireEvent.wheel(graph, { deltaY: -100, clientX: tone() });
+    const line = points();
+    const top = Math.min(...line.map((p) => p[1]));
+    const flat = line.filter((p) => p[1] === top).map((p) => p[0]);
+    const from = flat[0];
+    const to = flat[flat.length - 1];
+    expect(to - from).toBeGreaterThan(20);
+    const middle = ((from + to) / 2 / 560) * 100;
+    const dotLeft = () => parseFloat((document.querySelector('[data-plot-line-dot]') as HTMLElement).style.left);
+    // from the lower steps either side of the tone, and from on it, the dot sits on the middle of its flat top
+    for (const x of [from - 20, to + 20, from + 5]) {
+      fireEvent.mouseMove(graph, { clientX: x, clientY: 200 });
+      expect(dotLeft()).toBeCloseTo(middle, 3);
+    }
+  });
 });

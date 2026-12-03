@@ -224,6 +224,46 @@ export function frequencyTicks(fMin: number, fMax: number, linear: boolean, widt
   return { grid, labels: placed.sort((a, b) => a - b) };
 }
 
+// ── the dot on the nearest peak ──
+
+/**
+ * THE DOT SNAPS TO THE NEAREST PEAK (2026-11-17, Audacity 3's; 2026-12-03,
+ * "the dot that sits on the curve should snap to the nearest peak like in
+ * AU3. Can we bring that back?"): from the pointer's column, walk uphill
+ * along the drawn line (`valueAt(x)`, x from 0 to `width`) to the summit.
+ *
+ * FLAT STEPS ARE CROSSED. Zoomed in, a bin is many columns wide and the
+ * line is a staircase; the first cut compared a column with its two
+ * neighbours only, found them equal and stopped where it stood, so the
+ * dot rode along under the pointer. A stretch of equal columns is one
+ * step: it is left for whichever side is higher (from a flat valley floor,
+ * the side nearer the pointer), and a step with nothing higher beside it
+ * is the summit — the dot sits on its MIDDLE, which is the bin's own
+ * frequency. A line flat from end to end has no summit: the dot stays
+ * under the pointer.
+ */
+export function climbToSummit(valueAt: (x: number) => number, x0: number, width: number): { x: number; value: number } {
+  const start = Math.max(0, Math.min(width, Math.round(x0)));
+  let px = start;
+  let value = valueAt(px);
+  for (let guard = 0; guard <= width; guard++) {
+    let from = px;
+    while (from > 0 && valueAt(from - 1) === value) from--;
+    let to = px;
+    while (to < width && valueAt(to + 1) === value) to++;
+    const left = from > 0 ? valueAt(from - 1) : -Infinity;
+    const right = to < width ? valueAt(to + 1) : -Infinity;
+    if (left <= value && right <= value) {
+      return { x: from === 0 && to === width ? start : (from + to) / 2, value };
+    }
+    const goLeft = left > value && right > value
+      ? (px - from === to - px ? left >= right : px - from < to - px)
+      : left > value;
+    if (goLeft) { px = from - 1; value = left; } else { px = to + 1; value = right; }
+  }
+  return { x: px, value };
+}
+
 // ── zooming the frequency axis (2026-12-03) ──
 
 /** The stretch of the frequency axis a graph shows, in Hz */

@@ -2,7 +2,7 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, useTheme } from '@audacity-ui/components';
 import {
   createLiveSpectrum, spectrumColumns, columnDb, frequencyTicks, formatHzTick, noteName, formatHz,
-  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, dbAxisTicks, type DbView,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, type WindowFunctionId,
 } from '../utils/spectrum';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
@@ -280,15 +280,7 @@ export function SpectrumAnalyzerWindow({
       const at = hoverRef.current;
       const dot = dotRef.current;
       if (dot && at) {
-        let px = Math.max(0, Math.min(graphW, Math.round(at.x)));
-        let v = columnDb(live, live.db, columns, px);
-        for (let i = 0; i < graphW; i++) {
-          const left = px > 0 ? columnDb(live, live.db, columns, px - 1) : -Infinity;
-          const right = px < graphW ? columnDb(live, live.db, columns, px + 1) : -Infinity;
-          if (left > v && left >= right) { px -= 1; v = left; }
-          else if (right > v) { px += 1; v = right; }
-          else break;
-        }
+        const { x: px, value: v } = climbToSummit((x) => columnDb(live, live.db, columns, x), at.x, graphW);
         dot.style.left = `${(px / graphW) * 100}%`;
         dot.style.top = `${(yOf(v) / graphH) * 100}%`;
       }

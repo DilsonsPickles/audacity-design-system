@@ -2,7 +2,7 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast } from '@audacity-ui/components';
 import {
   computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration, spectrumCsv,
-  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, dbAxisTicks, type DbView,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
 import { downloadBlob } from '../utils/downloadBlob';
@@ -344,18 +344,12 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // should snap to the nearest peak. It's how you designed it before" —
   // Audacity 3's peak search): from the pointer's column the dot
   // hill-climbs the drawn line to the local maximum, so it sits on the
-  // summit nearest the cursor rather than wherever the line happens to be
+  // summit nearest the cursor rather than wherever the line happens to be.
+  // Flat steps are crossed (`climbToSummit`): zoomed in the line is a
+  // staircase, and the dot rode under the pointer instead of snapping
   const nearestPeakAt = (spectrum: Spectrum, x0: number): { x: number; db: number } => {
-    let px = Math.max(0, Math.min(graphW, Math.round(x0)));
-    let v = columnPeak(spectrum, px).db;
-    for (let i = 0; i < graphW; i++) {
-      const left = px > 0 ? columnPeak(spectrum, px - 1).db : -Infinity;
-      const right = px < graphW ? columnPeak(spectrum, px + 1).db : -Infinity;
-      if (left > v && left >= right) { px -= 1; v = left; }
-      else if (right > v) { px += 1; v = right; }
-      else break;
-    }
-    return { x: px, db: v };
+    const summit = climbToSummit((x) => columnPeak(spectrum, x).db, x0, graphW);
+    return { x: summit.x, db: summit.value };
   };
   const peakNear = hover && readoutSpectrum
     ? nearestPeakAt(readoutSpectrum, Math.floor(hover.x))
