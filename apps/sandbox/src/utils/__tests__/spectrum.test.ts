@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB } from '../spectrum';
+import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB,
+  zoomFrequencyView, panFrequencyView, frequencyToAxis, axisToFrequency, MAX_FREQUENCY_ZOOM } from '../spectrum';
 
 // Plot spectrum's maths (2026-11-16)
 const sine = (hz: number, amp: number, rate: number, n: number) =>
@@ -158,5 +159,80 @@ describe('the live spectrum', () => {
     expect(columnDb(live, live.db, columns, 0)).toBeCloseTo(live.db[0] * (1 - pos) + live.db[1] * pos, 3);
     // every column has a finite reading
     for (let c = 0; c <= width; c++) expect(Number.isFinite(columnDb(live, live.db, columns, c))).toBe(true);
+  });
+});
+
+// Zooming the frequency axis (2026-12-03): scroll or pinch over the graph
+describe('zooming the frequency axis', () => {
+  const fullOf = (linear: boolean) => ({ min: linear ? 0 : 10, max: 24000 });
+  const share = (v: { min: number; max: number }, linear: boolean) =>
+    frequencyToAxis(v.max, fullOf(linear), linear) - frequencyToAxis(v.min, fullOf(linear), linear);
+
+  it('keeps the frequency under the pointer where it is, on a log or a linear axis', () => {
+    for (const linear of [false, true]) {
+      const full = fullOf(linear);
+      const anchor = 0.6;
+      const hz = axisToFrequency(anchor, full, linear);
+      const v = zoomFrequencyView(full, full, linear, anchor, 0.5);
+      expect(frequencyToAxis(hz, v, linear)).toBeCloseTo(anchor, 6);
+      // half of the axis shows
+      expect(share(v, linear)).toBeCloseTo(0.5, 6);
+      // and zooming back out by as much, on the same spot, is the whole axis again
+      const back = zoomFrequencyView(v, full, linear, anchor, 2);
+      expect(back.min).toBeCloseTo(full.min, 6);
+      expect(back.max).toBeCloseTo(full.max, 3);
+    }
+  });
+
+  it('never shows more than the whole axis, nor less than a 32nd of it', () => {
+    for (const linear of [false, true]) {
+      const full = fullOf(linear);
+      // out from everything is still everything — the same view, untouched
+      expect(zoomFrequencyView(full, full, linear, 0.3, 4)).toBe(full);
+      let v = full;
+      for (let i = 0; i < 40; i++) v = zoomFrequencyView(v, full, linear, 0.5, 0.5);
+      expect(share(v, linear)).toBeCloseTo(1 / MAX_FREQUENCY_ZOOM, 6);
+    }
+  });
+
+  it('stays inside the axis when zooming out beside an end', () => {
+    const full = fullOf(false);
+    const low = zoomFrequencyView(full, full, false, 0, 0.25);
+    expect(low.min).toBeCloseTo(10, 6);
+    // out again with the pointer at the far side: the low end cannot go below 10 Hz
+    const out = zoomFrequencyView(low, full, false, 1, 2);
+    expect(out.min).toBeCloseTo(10, 6);
+    expect(share(out, false)).toBeCloseTo(0.5, 6);
+  });
+
+  it('pans by a share of what shows, and stops at the ends', () => {
+    const full = fullOf(true);
+    const v = zoomFrequencyView(full, full, true, 0.5, 0.25); // 9–15 kHz
+    expect(v.min).toBeCloseTo(9000, 3);
+    const right = panFrequencyView(v, full, true, 0.5);
+    expect(right.min).toBeCloseTo(12000, 3);
+    expect(right.max).toBeCloseTo(18000, 3);
+    const end = panFrequencyView(v, full, true, 10);
+    expect(end.max).toBeCloseTo(24000, 3);
+    expect(end.min).toBeCloseTo(18000, 3);
+    // the whole axis has nowhere to go
+    expect(panFrequencyView(full, full, true, 0.5)).toBe(full);
+  });
+
+  it('a zoomed axis still has its grid: lines inside what shows, enough of them to read', () => {
+    const log = frequencyTicks(880, 1130, false, 560);
+    expect(log.grid.length).toBeGreaterThanOrEqual(4);
+    expect(log.grid.every((h) => h > 880 && h < 1130)).toBe(true);
+    expect(log.labels.length).toBeGreaterThanOrEqual(2);
+    // its longer labels ("1.02kHz") never touch: each pair has both halves' room and a gap
+    const xs = log.labels.map((h) => frequencyToAxis(h, { min: 880, max: 1130 }, false) * 560);
+    for (let i = 1; i < xs.length; i++) {
+      const room = ((formatHzTick(log.labels[i]).length + 2) * 6 + (formatHzTick(log.labels[i - 1]).length + 2) * 6) / 2 + 8;
+      expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(room - 1e-6);
+    }
+    const lin = frequencyTicks(12000, 12750, true, 560);
+    expect(lin.grid.length).toBeGreaterThanOrEqual(4);
+    expect(lin.grid.every((h) => h > 12000 && h < 12750)).toBe(true);
+    expect(lin.labels.length).toBeGreaterThanOrEqual(2);
   });
 });

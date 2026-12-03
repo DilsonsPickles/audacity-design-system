@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { render, cleanup, act } from '@testing-library/react';
+import { render, cleanup, act, fireEvent, createEvent } from '@testing-library/react';
 import { PreferencesProvider, ThemeProvider } from '@audacity-ui/components';
 import {
   SpectrumAnalyzerWindow, MASTER_SOURCE_ID, isSpectrumAnalyzerEffect,
@@ -150,6 +150,55 @@ describe('SpectrumAnalyzerWindow', () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 250)); });
     expect(document.querySelector('[data-analyzer-curve]')?.getAttribute('d')).toMatch(/^M0,/);
     expect(document.querySelector('[data-analyzer-state]')?.textContent).toBe('Live');
+  });
+
+  // ── scroll or pinch over the graph zooms the frequency axis (2026-12-03) ──
+  const graph = () => document.querySelector('[data-analyzer-graph]') as HTMLElement;
+  const axis = () => Array.from(document.querySelectorAll('[data-spectrum-analyzer] .plot-spectrum__hz-axis span')).map((s) => s.textContent);
+
+  it('scrolling over the graph zooms the frequency axis in on the pointer: the peak under it stays put', () => {
+    renderWindow({ isPlaying: true });
+    step(30);
+    const [x0] = curveTop();
+    expect(axis()).toContain('10kHz');
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, clientX: x0 });
+    step(30);
+    // the 1 kHz peak is still under the pointer, and the far decades are off the axis
+    expect(Math.abs(curveTop()[0] - x0)).toBeLessThanOrEqual(2);
+    expect(axis()).not.toContain('10kHz');
+    expect(axis()).not.toContain('100Hz');
+    expect(axis().length).toBeGreaterThanOrEqual(2);
+    // scrolling the other way comes back out to everything
+    for (let i = 0; i < 12; i++) fireEvent.wheel(graph(), { deltaY: 100, clientX: x0 });
+    expect(axis()).toContain('10kHz');
+    expect(axis()).toContain('100Hz');
+  });
+
+  it('a pinch zooms too, and never reaches the page', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    const pinch = createEvent.wheel(graph(), { deltaY: -40, ctrlKey: true, clientX: 300 });
+    for (let i = 0; i < 4; i++) fireEvent(graph(), createEvent.wheel(graph(), { deltaY: -40, ctrlKey: true, clientX: 300 }));
+    fireEvent(graph(), pinch);
+    expect(pinch.defaultPrevented).toBe(true);
+    expect(axis()).not.toContain('100Hz');
+  });
+
+  it('a sideways scroll moves along a zoomed axis, and a double-click shows all of it again', () => {
+    renderWindow({ isPlaying: true });
+    step(30);
+    const [x0] = curveTop();
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, clientX: x0 });
+    step(5);
+    const before = curveTop()[0];
+    // content follows the fingers: scrolling toward the right shows higher frequencies, so the peak moves left
+    fireEvent.wheel(graph(), { deltaX: 60, deltaY: 0, clientX: x0 });
+    step(5);
+    expect(curveTop()[0]).toBeLessThan(before - 40);
+    fireEvent.doubleClick(graph());
+    step(5);
+    expect(axis()).toContain('10kHz');
+    expect(Math.abs(curveTop()[0] - x0)).toBeLessThanOrEqual(1);
   });
 
   it('knows its own effect, by the registry id or by name', () => {

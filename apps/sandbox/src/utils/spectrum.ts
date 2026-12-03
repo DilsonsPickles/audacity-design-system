@@ -168,16 +168,28 @@ export function refinePeak(spectrum: Spectrum, k: number): { hz: number; db: num
  * MIN_LABEL_GAP_PX apart, decades first, then 5s, 2s, the rest.
  */
 const MIN_LABEL_GAP_PX = 44;
+/** 1 · 2 · 5 steps, for an axis zoomed in past what a decade's multiples can mark */
+const NICE_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
 export function frequencyTicks(fMin: number, fMax: number, linear: boolean, widthPx: number): { grid: number[]; labels: number[] } {
-  const xOf = (hz: number) => (linear
-    ? (hz / fMax) * widthPx
-    : (Math.log10(hz / fMin) / Math.log10(fMax / fMin)) * widthPx);
+  const view = { min: fMin, max: fMax };
+  const xOf = (hz: number) => frequencyToAxis(hz, view, linear) * widthPx;
+  const every = (step: number) => {
+    const lines: number[] = [];
+    for (let h = Math.ceil(fMin / step) * step; h < fMax; h += step) if (h > fMin) lines.push(h);
+    return lines;
+  };
+  const byStep = (step: number) => (h: number) => {
+    const n = Math.round(h / step);
+    return n % 10 === 0 ? 0 : n % 5 === 0 ? 1 : n % 2 === 0 ? 2 : 3;
+  };
+  // a zoomed axis has longer labels ("1.02kHz"): they take the room they need
+  const labelWidth = (h: number) => (formatHzTick(h).length + 2) * 6;
   let grid: number[] = [];
   let priority: (hz: number) => number;
   if (linear) {
-    const steps = [100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
-    const step = steps.find((st) => (st / fMax) * widthPx >= 40) ?? 10000;
-    for (let h = step; h < fMax; h += step) grid.push(h);
+    const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
+    const step = steps.find((st) => (st / (fMax - fMin)) * widthPx >= 40) ?? 10000;
+    grid = every(step);
     priority = (h) => (h % (step * 4) === 0 ? 0 : h % (step * 2) === 0 ? 1 : 2);
   } else {
     const perDecade = widthPx / Math.log10(fMax / fMin);
@@ -190,15 +202,82 @@ export function frequencyTicks(fMin: number, fMax: number, linear: boolean, widt
     }
     const lead = (h: number) => Math.round(h / 10 ** Math.floor(Math.log10(h) + 1e-9));
     priority = (h) => [1, 5, 2, 3, 4, 6, 7, 8, 9].indexOf(lead(h));
+    // ZOOMED IN (2026-12-03), a decade's multiples run out — 880 to 1130 Hz
+    // holds two of them — so the axis is marked in even steps instead, the
+    // finest that keeps the lines 40px apart where the log axis packs them
+    // tightest (its top); whichever marks more lines is used
+    const least = fMax * (10 ** (40 / perDecade) - 1);
+    const step = NICE_STEPS.find((st) => st >= least) ?? NICE_STEPS[NICE_STEPS.length - 1];
+    const even = every(step);
+    if (even.length > grid.length) {
+      grid = even;
+      priority = byStep(step);
+    }
   }
   grid = grid.filter((h) => xOf(h) > 0 && xOf(h) < widthPx);
   const placed: number[] = [];
   for (const h of [...grid].sort((a, b) => priority(a) - priority(b) || a - b)) {
     const x = xOf(h);
     if (x < 14 || x > widthPx - 14) continue;
-    if (placed.every((p) => Math.abs(xOf(p) - x) >= MIN_LABEL_GAP_PX)) placed.push(h);
+    if (placed.every((p) => Math.abs(xOf(p) - x) >= Math.max(MIN_LABEL_GAP_PX, (labelWidth(p) + labelWidth(h)) / 2 + 8))) placed.push(h);
   }
   return { grid, labels: placed.sort((a, b) => a - b) };
+}
+
+// ── zooming the frequency axis (2026-12-03) ──
+
+/** The stretch of the frequency axis a graph shows, in Hz */
+export interface FrequencyView { min: number; max: number }
+
+/** The closest zoom: a 32nd of the whole axis, in the axis's own scale */
+export const MAX_FREQUENCY_ZOOM = 32;
+
+/** Where `hz` sits along an axis showing `view`: 0 its start, 1 its end */
+export function frequencyToAxis(hz: number, view: FrequencyView, linear: boolean): number {
+  return linear
+    ? (hz - view.min) / (view.max - view.min)
+    : Math.log10(Math.max(hz, view.min) / view.min) / Math.log10(view.max / view.min);
+}
+
+/** The frequency at `t` (0–1) along an axis showing `view` */
+export function axisToFrequency(t: number, view: FrequencyView, linear: boolean): number {
+  return linear
+    ? view.min + t * (view.max - view.min)
+    : view.min * 10 ** (t * Math.log10(view.max / view.min));
+}
+
+/** `view` as a start and a share of the WHOLE axis, both 0–1 */
+function viewOnAxis(view: FrequencyView, full: FrequencyView, linear: boolean): { start: number; share: number } {
+  const start = Math.min(1, Math.max(0, frequencyToAxis(Math.max(view.min, full.min), full, linear)));
+  const end = Math.min(1, Math.max(start, frequencyToAxis(Math.min(view.max, full.max), full, linear)));
+  return { start, share: end - start };
+}
+
+function viewFromAxis(start: number, share: number, full: FrequencyView, linear: boolean): FrequencyView {
+  if (share >= 1 - 1e-9) return full;
+  const from = Math.min(1 - share, Math.max(0, start));
+  return { min: axisToFrequency(from, full, linear), max: axisToFrequency(from + share, full, linear) };
+}
+
+/**
+ * Zoom the axis about `anchor` (0–1 across the graph — the pointer): what
+ * shows becomes `factor` times as much (under 1 = in), and the frequency
+ * under the anchor stays under it. Never more than the whole axis (which
+ * comes back as `full` itself), never less than a MAX_FREQUENCY_ZOOM-th.
+ */
+export function zoomFrequencyView(view: FrequencyView, full: FrequencyView, linear: boolean, anchor: number, factor: number): FrequencyView {
+  const { start, share } = viewOnAxis(view, full, linear);
+  const next = Math.min(1, Math.max(1 / MAX_FREQUENCY_ZOOM, share * factor));
+  if (next === share) return share >= 1 - 1e-9 ? full : view;
+  const at = start + anchor * share;
+  return viewFromAxis(at - anchor * next, next, full, linear);
+}
+
+/** Move along a zoomed axis by `by` of what shows (positive = higher), stopping at the ends */
+export function panFrequencyView(view: FrequencyView, full: FrequencyView, linear: boolean, by: number): FrequencyView {
+  const { start, share } = viewOnAxis(view, full, linear);
+  if (share >= 1 - 1e-9) return full;
+  return viewFromAxis(start + by * share, share, full, linear);
 }
 
 /** "500", "1k", "1.5k", "20k" — the axis's compact labels */

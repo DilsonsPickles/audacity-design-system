@@ -2,8 +2,10 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, useTheme } from '@audacity-ui/components';
 import {
   createLiveSpectrum, spectrumColumns, columnDb, frequencyTicks, formatHzTick, noteName, formatHz,
+  frequencyToAxis, axisToFrequency,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, type WindowFunctionId,
 } from '../utils/spectrum';
+import { useFrequencyZoom } from '../hooks/useFrequencyZoom';
 import { PopoutPanel } from './editor/PopoutPanel';
 import { DB_RANGES, PLOT_COLOURS } from './PlotSpectrumWindow';
 import './PlotSpectrumWindow.css';
@@ -156,14 +158,14 @@ export function SpectrumAnalyzerWindow({
   }, [tap, live]);
 
   // ── axes: Plot spectrum's, with the top held at full scale ──
-  const fMin = linear ? 0 : LOG_MIN_HZ;
-  const fMax = sampleRate / 2;
-  const hzToX = (hz: number) => (linear
-    ? (hz / fMax) * graphW
-    : (Math.log10(Math.max(hz, fMin) / fMin) / Math.log10(fMax / fMin)) * graphW);
-  const xToHz = React.useCallback((x: number) => (linear
-    ? (x / graphW) * fMax
-    : fMin * 10 ** ((x / graphW) * Math.log10(fMax / fMin))), [linear, graphW, fMax, fMin]);
+  // the stretch of the axis that shows: all of it, until a scroll or a
+  // pinch over the graph zooms in (useFrequencyZoom)
+  const { fMin, fMax } = useFrequencyZoom(graphEl, { min: linear ? 0 : LOG_MIN_HZ, max: sampleRate / 2 }, linear, graphW);
+  const hzToX = (hz: number) => frequencyToAxis(hz, { min: fMin, max: fMax }, linear) * graphW;
+  const xToHz = React.useCallback(
+    (x: number) => axisToFrequency(x / graphW, { min: fMin, max: fMax }, linear),
+    [linear, graphW, fMax, fMin],
+  );
   const range = DB_RANGES[rangeIndex];
   const dbBottom = DB_TOP - range;
   const dbToY = (db: number) => ((DB_TOP - db) / range) * graphH;

@@ -122,4 +122,18 @@ describe('PlotSpectrumWindow', () => {
     expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('No audio in the selection');
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
   });
+
+  it('scrolling or pinching over the graph zooms the frequency axis; a double-click shows all of it again', () => {
+    renderWindow(A);
+    const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+    const axis = () => Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent);
+    expect(axis()).toContain('10kHz');
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph, { deltaY: -100, clientX: 280 });
+    expect(axis()).not.toContain('10kHz');
+    expect(axis().length).toBeGreaterThanOrEqual(2);
+    fireEvent.doubleClick(graph);
+    expect(axis()).toContain('10kHz');
+    for (let i = 0; i < 5; i++) fireEvent.wheel(graph, { deltaY: -40, ctrlKey: true, clientX: 280 });
+    expect(axis()).not.toContain('10kHz');
+  });
 });

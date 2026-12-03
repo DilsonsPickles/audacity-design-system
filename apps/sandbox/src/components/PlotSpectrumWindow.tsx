@@ -2,9 +2,11 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast } from '@audacity-ui/components';
 import {
   computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration, spectrumCsv,
+  frequencyToAxis, axisToFrequency,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
 import { downloadBlob } from '../utils/downloadBlob';
+import { useFrequencyZoom } from '../hooks/useFrequencyZoom';
 import { PopoutPanel } from './editor/PopoutPanel';
 import './PlotSpectrumWindow.css';
 
@@ -216,14 +218,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   // ── axes ──
   const nyquist = plots.length > 0 ? Math.max(...plots.map((p) => p.sampleRate / 2)) : 22050;
-  const fMin = linear ? 0 : LOG_MIN_HZ;
-  const fMax = nyquist;
-  const hzToX = (hz: number) => (linear
-    ? (hz / fMax) * graphW
-    : (Math.log10(Math.max(hz, fMin) / fMin) / Math.log10(fMax / fMin)) * graphW);
-  const xToHz = (x: number) => (linear
-    ? (x / graphW) * fMax
-    : fMin * 10 ** ((x / graphW) * Math.log10(fMax / fMin)));
+  // the stretch of the axis that shows: all of it, until a scroll or a
+  // pinch over the graph zooms in (useFrequencyZoom)
+  const { fMin, fMax } = useFrequencyZoom(graphEl, { min: linear ? 0 : LOG_MIN_HZ, max: nyquist }, linear, graphW);
+  const hzToX = (hz: number) => frequencyToAxis(hz, { min: fMin, max: fMax }, linear) * graphW;
+  const xToHz = (x: number) => axisToFrequency(x / graphW, { min: fMin, max: fMax }, linear);
   const range = DB_RANGES[rangeIndex];
   // the top follows the loudest curve, rounded up to 6 dB
   const peak = Math.max(-150, ...[...spectra.values()].map((s) => Math.max(...s.db.subarray(1))));
