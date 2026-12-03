@@ -20,6 +20,7 @@
 
 const { app, BrowserWindow, shell, Menu, ipcMain, systemPreferences, nativeTheme, dialog } = require('electron');
 const { createFileBridge } = require('./fileBridge.cjs');
+const { menuTargetWindow } = require('./menuTarget.cjs');
 const path = require('node:path');
 const net = require('node:net');
 
@@ -285,8 +286,10 @@ function setApplicationMenu() {
   // We don't try to sync checkmark state — Electron menus are static
   // unless rebuilt, and the renderer is the source of truth anyway.
   const isMac = process.platform === 'darwin';
+  // A command goes to the MAIN window of whichever window is in front: a
+  // popout has no menu bridge (menuTarget.cjs)
   const send = (command) => (_item, focusedWindow) => {
-    const target = focusedWindow ?? BrowserWindow.getAllWindows()[0];
+    const target = menuTargetWindow(focusedWindow, BrowserWindow.getAllWindows());
     target?.webContents.send('menu:command', command);
   };
   const template = [
