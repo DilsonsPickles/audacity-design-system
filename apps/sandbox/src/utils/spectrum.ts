@@ -287,6 +287,15 @@ export function axisToFrequency(t: number, view: FrequencyView, linear: boolean)
 }
 
 /** `view` as a start and a share of the WHOLE axis, both 0–1 */
+export function frequencyViewSpan(view: FrequencyView, full: FrequencyView, linear: boolean): { start: number; share: number } {
+  return viewOnAxis(view, full, linear);
+}
+
+/** The stretch that starts at `start` and shows `share` of the whole axis (both 0–1), held inside it — the scrollbar's move */
+export function frequencyViewAt(start: number, share: number, full: FrequencyView, linear: boolean): FrequencyView {
+  return viewFromAxis(start, share, full, linear);
+}
+
 function viewOnAxis(view: FrequencyView, full: FrequencyView, linear: boolean): { start: number; share: number } {
   const start = Math.min(1, Math.max(0, frequencyToAxis(Math.max(view.min, full.min), full, linear)));
   const end = Math.min(1, Math.max(start, frequencyToAxis(Math.min(view.max, full.max), full, linear)));
@@ -366,6 +375,16 @@ export function zoomDbView(view: DbView, ownTop: number, anchor: number, factor:
 export function panDbView(view: DbView, ownTop: number, by: number): DbView {
   if (view.range >= DB_MAX_RANGE) return view;
   return heldDbView((view.top ?? ownTop) + by * view.range, view.range, ownTop);
+}
+
+/** `view` as a start and a share of the whole level axis — the DB_MAX_RANGE under the graph's own top — both 0–1 */
+export function dbViewSpan(view: DbView, ownTop: number): { start: number; share: number } {
+  return { start: (ownTop - (view.top ?? ownTop)) / DB_MAX_RANGE, share: view.range / DB_MAX_RANGE };
+}
+
+/** The same range, starting `start` (0–1) down the whole level axis — the scrollbar's move */
+export function scrollDbView(view: DbView, ownTop: number, start: number): DbView {
+  return heldDbView(ownTop - start * DB_MAX_RANGE, view.range, ownTop);
 }
 
 /** The magnifier buttons' step: another range, the top kept where it is */

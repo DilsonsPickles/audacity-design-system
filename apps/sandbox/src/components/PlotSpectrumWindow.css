@@ -71,6 +71,33 @@
 body[data-spectrum-panning],
 body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; }
 
+/* THE SCROLLBARS OF A ZOOMED GRAPH (2026-12-03, SpectrumScrollbar): over
+   the graph's foot (frequencies) and right edge (levels), stopping short of
+   the corner they share. The app's scrollbar shape — an 8px pill — in a
+   light tone, the graph being dark in both themes */
+.spectrum-scrollbar {
+  position: absolute;
+  z-index: 3;
+  cursor: default;
+}
+.spectrum-scrollbar--frequency { left: 4px; right: 14px; bottom: 1px; height: 12px; }
+.spectrum-scrollbar--level { top: 4px; bottom: 14px; right: 1px; width: 12px; }
+.spectrum-scrollbar__thumb {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.34);
+  background-clip: padding-box;
+  transition: background-color 0.15s ease;
+}
+.spectrum-scrollbar--frequency .spectrum-scrollbar__thumb { top: 0; height: 100%; }
+.spectrum-scrollbar--level .spectrum-scrollbar__thumb { left: 0; width: 100%; }
+.spectrum-scrollbar__thumb:hover { background-color: rgba(255, 255, 255, 0.52); }
+.spectrum-scrollbar__thumb[data-dragging] { background-color: rgba(255, 255, 255, 0.68); }
+/* the legend stands clear of the level bar */
+.plot-spectrum__graph:has(.spectrum-scrollbar--level) .plot-spectrum__legend { right: 20px; }
+
 .plot-spectrum__graph svg { border-radius: 2px; }
 
 /* OUT OF THE LAYOUT: the svg's viewBox is the measured size, and an

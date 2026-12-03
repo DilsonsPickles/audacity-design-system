@@ -294,4 +294,29 @@ describe('PlotSpectrumWindow', () => {
       expect(dotLeft()).toBeCloseTo(middle, 3);
     }
   });
+
+  it('zoomed in, scrollbars lie over the graph and move it', () => {
+    renderWindow(A);
+    const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+    const bar = (axis: string) => document.querySelector(`[data-spectrum-scrollbar="${axis}"]`) as HTMLElement | null;
+    const hzAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent);
+    const dbAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__db-axis span')).map((s) => s.textContent);
+    expect(bar('frequency')).toBeNull();
+    expect(bar('level')).toBeNull();
+    fireEvent.click(document.querySelector('[aria-label="Zoom in"]') as HTMLButtonElement);
+    const hz = hzAxis();
+    const db = dbAxis();
+    fireEvent.mouseDown(bar('frequency')?.querySelector('.spectrum-scrollbar__thumb') as HTMLElement, { button: 0, clientX: 200, clientY: 310 });
+    fireEvent.mouseMove(document, { clientX: 260, clientY: 310 });
+    fireEvent.mouseUp(document);
+    expect(hzAxis()).not.toEqual(hz);
+    expect(dbAxis()).toEqual(db);
+    fireEvent.mouseDown(bar('level')?.querySelector('.spectrum-scrollbar__thumb') as HTMLElement, { button: 0, clientX: 550, clientY: 40 });
+    fireEvent.mouseMove(document, { clientX: 550, clientY: 90 });
+    fireEvent.mouseUp(document);
+    expect(dbAxis()).not.toEqual(db);
+    fireEvent.doubleClick(graph);
+    expect(bar('frequency')).toBeNull();
+    expect(bar('level')).toBeNull();
+  });
 });

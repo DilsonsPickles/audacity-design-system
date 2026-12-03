@@ -2,10 +2,11 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, useTheme } from '@audacity-ui/components';
 import {
   createLiveSpectrum, spectrumColumns, columnDb, frequencyTicks, formatHzTick, noteName, formatHz,
-  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, dbAxisTicks, type DbView,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, type WindowFunctionId,
 } from '../utils/spectrum';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
+import { SpectrumScrollbar } from './SpectrumScrollbar';
 import { PopoutPanel } from './editor/PopoutPanel';
 import { DB_RANGES, PLOT_COLOURS } from './PlotSpectrumWindow';
 import './PlotSpectrumWindow.css';
@@ -163,7 +164,7 @@ export function SpectrumAnalyzerWindow({
   // the stretch of each axis that shows: all of it, until a scroll or a
   // pinch over the graph zooms in (useSpectrumZoom)
   const dbPanFrom = React.useRef(dbView);
-  const { fMin, fMax, zoomed, closest, zoomFrequency } = useSpectrumZoom({
+  const { fMin, fMax, zoomed, closest, zoomFrequency, span, scrollFrequency } = useSpectrumZoom({
     graphEl,
     dbAxisEl,
     full: { min: linear ? 0 : LOG_MIN_HZ, max: sampleRate / 2 },
@@ -202,6 +203,8 @@ export function SpectrumAnalyzerWindow({
   };
   // a graph that is not as it opened can be dragged about: it wears the hand
   const pannable = zoomed || dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX];
+  // the levels wear a scrollbar once they are closer than the graph opens, or moved, with room left to scroll
+  const levelsZoomed = range < DB_MAX_RANGE && (dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX]);
   const { grid: hzGrid, labels: hzTicks } = frequencyTicks(fMin, fMax, linear, graphW);
   const columns = React.useMemo(
     () => spectrumColumns(live.db.length, live.binHz, graphW, xToHz),
@@ -384,6 +387,19 @@ export function SpectrumAnalyzerWindow({
               </>
             )}
           </svg>
+          {/* zoomed in, a scrollbar for each axis that is lies over the graph's edge */}
+          {zoomed && (
+            <SpectrumScrollbar axis="frequency" label="Frequency" start={span.start} share={span.share} onScroll={scrollFrequency} lengthPx={graphW - 18} />
+          )}
+          {levelsZoomed && (
+            <SpectrumScrollbar
+              axis="level"
+              label="Level"
+              {...dbViewSpan(dbView, DB_TOP)}
+              onScroll={(to) => setDbView((v) => scrollDbView(v, DB_TOP, to))}
+              lengthPx={graphH - 18}
+            />
+          )}
           {!hasSignal && !isPlaying && (
             <p className="plot-spectrum__empty">Press Play to see the spectrum</p>
           )}

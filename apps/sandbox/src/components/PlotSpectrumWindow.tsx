@@ -2,11 +2,12 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast } from '@audacity-ui/components';
 import {
   computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration, spectrumCsv,
-  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, dbAxisTicks, type DbView,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
 import { downloadBlob } from '../utils/downloadBlob';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
+import { SpectrumScrollbar } from './SpectrumScrollbar';
 import { PopoutPanel } from './editor/PopoutPanel';
 import './PlotSpectrumWindow.css';
 
@@ -263,7 +264,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // the stretch of each axis that shows: all of it, until a scroll or a
   // pinch over the graph zooms in (useSpectrumZoom)
   const dbPanFrom = React.useRef(dbView);
-  const { fMin, fMax, zoomed, closest, zoomFrequency } = useSpectrumZoom({
+  const { fMin, fMax, zoomed, closest, zoomFrequency, span, scrollFrequency } = useSpectrumZoom({
     graphEl,
     dbAxisEl,
     full: { min: linear ? 0 : LOG_MIN_HZ, max: nyquist },
@@ -304,6 +305,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   };
   // a graph that is not as it opened can be dragged about: it wears the hand
   const pannable = zoomed || dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX];
+  // the levels wear a scrollbar once they are closer than the graph opens, or moved, with room left to scroll
+  const levelsZoomed = range < DB_MAX_RANGE && (dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX]);
   const { grid: hzGrid, labels: hzTicks } = frequencyTicks(fMin, fMax, linear, graphW);
 
   // one point per pixel column: the loudest bin that falls in it — the
@@ -478,6 +481,19 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 </>
               )}
             </svg>
+            {/* zoomed in, a scrollbar for each axis that is lies over the graph's edge */}
+            {zoomed && (
+              <SpectrumScrollbar axis="frequency" label="Frequency" start={span.start} share={span.share} onScroll={scrollFrequency} lengthPx={graphW - 18} />
+            )}
+            {levelsZoomed && (
+              <SpectrumScrollbar
+                axis="level"
+                label="Level"
+                {...dbViewSpan(dbView, ownTop)}
+                onScroll={(to) => setDbView((v) => scrollDbView(v, ownTopRef.current, to))}
+                lengthPx={graphH - 18}
+              />
+            )}
             {plots.length === 0 && (
               <p className="plot-spectrum__empty">Make a selection, then press Plot selection</p>
             )}

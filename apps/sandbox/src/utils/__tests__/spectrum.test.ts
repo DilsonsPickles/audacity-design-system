@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB,
   zoomFrequencyView, panFrequencyView, frequencyToAxis, axisToFrequency, MAX_FREQUENCY_ZOOM,
-  zoomDbView, rangeDbView, panDbView, dbAxisTicks, DB_MIN_RANGE, DB_MAX_RANGE, frequencyViewShare, climbToSummit } from '../spectrum';
+  zoomDbView, rangeDbView, panDbView, dbAxisTicks, DB_MIN_RANGE, DB_MAX_RANGE, frequencyViewShare, climbToSummit,
+  frequencyViewSpan, frequencyViewAt, dbViewSpan, scrollDbView } from '../spectrum';
 
 // Plot spectrum's maths (2026-11-16)
 const sine = (hz: number, amp: number, rate: number, n: number) =>
@@ -346,5 +347,31 @@ describe('the dot climbs to the nearest summit of the drawn line', () => {
 
   it('a flat line has no summit to go to: the dot stays under the pointer', () => {
     expect(climbToSummit(() => -60, 3, 10)).toEqual({ x: 3, value: -60 });
+  });
+});
+
+describe('the scrollbars of a zoomed graph', () => {
+  const full = { min: 0, max: 24000 };
+
+  it('the frequency bar: where what shows starts and how much of the axis it is, and back', () => {
+    expect(frequencyViewSpan({ min: 6000, max: 12000 }, full, true)).toEqual({ start: 0.25, share: 0.25 });
+    expect(frequencyViewAt(0.5, 0.25, full, true)).toEqual({ min: 12000, max: 18000 });
+    // never past either end
+    expect(frequencyViewAt(0.9, 0.25, full, true)).toEqual({ min: 18000, max: 24000 });
+    expect(frequencyViewAt(-1, 0.25, full, true)).toEqual({ min: 0, max: 6000 });
+    // on a log axis the bar is in decades
+    const log = { min: 10, max: 10000 };
+    const span = frequencyViewSpan({ min: 100, max: 1000 }, log, false);
+    expect(span.start).toBeCloseTo(1 / 3, 9);
+    expect(span.share).toBeCloseTo(1 / 3, 9);
+  });
+
+  it('the level bar: the 144 dB under the graph\'s own top', () => {
+    expect(dbViewSpan({ top: null, range: 48 }, 0)).toEqual({ start: 0, share: 48 / 144 });
+    expect(dbViewSpan({ top: -24, range: 48 }, 0)).toEqual({ start: 24 / 144, share: 48 / 144 });
+    expect(scrollDbView({ top: null, range: 48 }, 0, 0.5)).toEqual({ top: -72, range: 48 });
+    // never below the floor, and back at the top is the graph's own again
+    expect(scrollDbView({ top: null, range: 48 }, 0, 1)).toEqual({ top: -96, range: 48 });
+    expect(scrollDbView({ top: -72, range: 48 }, 0, 0)).toEqual({ top: null, range: 48 });
   });
 });

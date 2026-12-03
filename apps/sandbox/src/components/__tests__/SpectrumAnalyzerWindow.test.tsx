@@ -348,6 +348,79 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(zoomIn.disabled).toBe(true);
   });
 
+  // ── zoomed in, scrollbars lie over the graph (2026-12-03) ──
+  const bar = (axis: 'frequency' | 'level') => document.querySelector(`[data-spectrum-analyzer] [data-spectrum-scrollbar="${axis}"]`) as HTMLElement | null;
+  const thumb = (axis: 'frequency' | 'level') => bar(axis)?.querySelector('.spectrum-scrollbar__thumb') as HTMLElement;
+  const at = (axis: 'frequency' | 'level') => Number(bar(axis)?.getAttribute('aria-valuenow'));
+
+  it('a graph as it opens has no scrollbars; zoomed in it has one for each axis that is', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    expect(bar('frequency')).toBeNull();
+    expect(bar('level')).toBeNull();
+    // the frequencies alone
+    fireEvent.wheel(graph(), { deltaY: -300, clientX: 280, clientY: 160 });
+    expect(bar('frequency')?.getAttribute('role')).toBe('scrollbar');
+    expect(bar('level')).toBeNull();
+    // and the levels
+    fireEvent.wheel(graph(), { deltaY: -300, altKey: true, clientX: 280, clientY: 160 });
+    expect(bar('level')?.getAttribute('aria-orientation')).toBe('vertical');
+    // back as it opened: gone
+    fireEvent.doubleClick(graph());
+    expect(bar('frequency')).toBeNull();
+    expect(bar('level')).toBeNull();
+  });
+
+  it('dragging a scrollbar\'s thumb moves that axis alone, and never drags or resets the graph', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    fireEvent.click(document.querySelector('[data-spectrum-analyzer] [aria-label="Zoom in"]') as HTMLButtonElement);
+    // half the axis shows, from its middle
+    expect(at('frequency')).toBe(50);
+    expect(at('level')).toBe(0);
+    const db = dbAxis();
+    const press = createEvent.mouseDown(thumb('frequency'), { button: 0, clientX: 200, clientY: 310 });
+    fireEvent(thumb('frequency'), press);
+    expect(press.defaultPrevented).toBe(true);
+    expect(document.body.hasAttribute('data-spectrum-panning')).toBe(false);
+    // to the right, and wildly down: the frequencies move, the levels do not
+    fireEvent.mouseMove(document, { clientX: 5000, clientY: 900 });
+    expect(at('frequency')).toBe(100);
+    expect(axis()).toContain('20kHz');
+    expect(dbAxis()).toEqual(db);
+    // back where the press was: where it began
+    fireEvent.mouseMove(document, { clientX: 200, clientY: 310 });
+    expect(at('frequency')).toBe(50);
+    fireEvent.mouseUp(document);
+    fireEvent.mouseMove(document, { clientX: 0, clientY: 0 });
+    expect(at('frequency')).toBe(50);
+    // the level bar, downward: lower levels
+    fireEvent.mouseDown(thumb('level'), { button: 0, clientX: 550, clientY: 40 });
+    fireEvent.mouseMove(document, { clientX: 550, clientY: 5000 });
+    fireEvent.mouseUp(document);
+    expect(at('level')).toBe(100);
+    expect(dbAxis()).toContain('-144dB');
+    // a double-click on a bar is not the graph's reset
+    fireEvent.doubleClick(thumb('level'));
+    expect(dbAxis()).toContain('-144dB');
+  });
+
+  it('a press on a scrollbar\'s track brings the thumb there', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    fireEvent.click(document.querySelector('[data-spectrum-analyzer] [aria-label="Zoom in"]') as HTMLButtonElement);
+    fireEvent.click(document.querySelector('[data-spectrum-analyzer] [aria-label="Zoom in"]') as HTMLButtonElement);
+    const before = at('frequency');
+    // the far left end of the track
+    fireEvent.mouseDown(bar('frequency') as HTMLElement, { button: 0, clientX: 0, clientY: 310 });
+    fireEvent.mouseUp(document);
+    expect(at('frequency')).toBe(0);
+    expect(before).toBeGreaterThan(0);
+    // the low end of the axis: nothing above the first hundred hertz
+    expect(axis().length).toBeGreaterThan(0);
+    expect(axis().every((l) => /^\d\dHz$/.test(l ?? ''))).toBe(true);
+  });
+
   it('knows its own effect, by the registry id or by name', () => {
     expect(isSpectrumAnalyzerEffect({ id: 'spectrum-analyzer', name: 'x' })).toBe(true);
     expect(isSpectrumAnalyzerEffect({ id: 't0-1', name: 'Spectrum analyzer' })).toBe(true);

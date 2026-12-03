@@ -1,5 +1,5 @@
 import React from 'react';
-import { zoomFrequencyView, panFrequencyView, frequencyViewShare, MAX_FREQUENCY_ZOOM, type FrequencyView } from '../utils/spectrum';
+import { zoomFrequencyView, panFrequencyView, frequencyViewSpan, frequencyViewAt, MAX_FREQUENCY_ZOOM, type FrequencyView } from '../utils/spectrum';
 
 export interface SpectrumZoomOptions {
   /** the graph: where the wheel is taken */
@@ -31,7 +31,14 @@ export interface SpectrumZoom {
   closest: boolean;
   /** zoom the frequency axis about the graph's middle (the magnifier buttons): under 1 = in */
   zoomFrequency: (factor: number) => void;
+  /** what shows of the frequency axis: where it starts and how much of it, both 0–1 (the scrollbar) */
+  span: { start: number; share: number };
+  /** move what shows to start at `start` (0–1) of the axis, the same amount showing (the scrollbar) */
+  scrollFrequency: (start: number) => void;
 }
+
+/** A press on one of the graph's scrollbars is the bar's, not the graph's */
+const onScrollbar = (target: EventTarget | null) => target instanceof Element && target.closest('[data-spectrum-scrollbar]') !== null;
 
 /** A press that travels less than this is a click, not a drag */
 const DRAG_THRESHOLD_PX = 3;
@@ -54,7 +61,10 @@ const DRAG_THRESHOLD_PX = 3;
  *   "it makes sense for me to be able to pan" → a plain drag, no modifier;
  *   the middle button too, the canvas's grab-to-pan). It is measured from
  *   the PRESS, so going past an end and back returns to where it began;
- * - a double-click puts both axes back.
+ * - a double-click puts both axes back;
+ * - `span` / `scrollFrequency` serve the frequency SCROLLBAR the hosts lay
+ *   over a zoomed graph (SpectrumScrollbar); a press or double-click on a
+ *   bar is the bar's, never the graph's drag or reset.
  *
  * The wheel never reaches the page: a pinch would zoom the whole window
  * and a scroll would move the dialog under the pointer. The listeners are
@@ -135,7 +145,8 @@ export function useSpectrumZoom({
       const { dx, dy } = deltasOf(e, live.current.widthPx || 1);
       zoomDb(e, dy || dx);
     };
-    const onDoubleClick = () => {
+    const onDoubleClick = (e: MouseEvent) => {
+      if (onScrollbar(e.target)) return;
       live.current = { ...live.current, view: null };
       setStored(null);
       live.current.onDbReset();
@@ -144,6 +155,7 @@ export function useSpectrumZoom({
     let endDrag: (() => void) | null = null;
     const onMouseDown = (e: MouseEvent) => {
       if (e.button !== 0 && e.button !== 1) return;
+      if (onScrollbar(e.target)) return;
       // no text selection under the drag, no autoscroll from the middle button
       e.preventDefault();
       endDrag?.();
@@ -196,8 +208,17 @@ export function useSpectrumZoom({
     change((v, whole, lin) => zoomFrequencyView(v, whole, lin, 0.5, factor));
   }, [change]);
 
-  const closest = view !== null
-    && frequencyViewShare(view, { min: fullMin, max: fullMax }, linear) <= (1 / MAX_FREQUENCY_ZOOM) * (1 + 1e-6);
+  const scrollFrequency = React.useCallback((start: number) => {
+    change((v, whole, lin) => frequencyViewAt(start, frequencyViewSpan(v, whole, lin).share, whole, lin));
+  }, [change]);
 
-  return { fMin: view?.min ?? fullMin, fMax: view?.max ?? fullMax, zoomed: view !== null, closest, zoomFrequency };
+  const span = React.useMemo(
+    () => (view ? frequencyViewSpan(view, { min: fullMin, max: fullMax }, linear) : { start: 0, share: 1 }),
+    [view, fullMin, fullMax, linear],
+  );
+  const closest = view !== null && span.share <= (1 / MAX_FREQUENCY_ZOOM) * (1 + 1e-6);
+
+  return {
+    fMin: view?.min ?? fullMin, fMax: view?.max ?? fullMax, zoomed: view !== null, closest, zoomFrequency, span, scrollFrequency,
+  };
 }
