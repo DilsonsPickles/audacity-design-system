@@ -67,29 +67,68 @@ describe('PlotSpectrumWindow', () => {
     expect(document.querySelectorAll('[data-plot-curve]')).toHaveLength(2);
   });
 
-  it('a click on a row FOCUSES its curve — the others dim — and never touches the project', () => {
+  // ONE CURVE IS ALWAYS SELECTED (2026-12-03): the one the readout reads
+  const selectedRows = () => Array.from(document.querySelectorAll('[data-plot-row][data-focused]')).map((r) => r.getAttribute('data-plot-row'));
+  const selectedCurves = () => Array.from(document.querySelectorAll('[data-plot-curve][data-focused]')).map((r) => r.getAttribute('data-plot-curve'));
+
+  it('one curve is always selected: the newest at first, then the row clicked; nothing dims and the project is not touched', () => {
     const { plotButton, rerenderWith, props } = renderWindow(A);
+    // a lone curve is the selected one
+    expect(selectedRows()).toEqual(['1']);
+    rerenderWith(B);
+    fireEvent.click(plotButton());
+    // a new plot takes the selection
+    expect(selectedRows()).toEqual(['2']);
+    expect(selectedCurves()).toEqual(['2']);
+    fireEvent.click(document.querySelector('[data-plot-row="1"]') as HTMLElement);
+    expect(selectedRows()).toEqual(['1']);
+    expect(selectedCurves()).toEqual(['1']);
+    expect(document.querySelector('[data-plot-row="1"]')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('[data-plot-row="2"]')?.getAttribute('aria-selected')).toBe('false');
+    // the selected curve is drawn last, on top
+    const order = Array.from(document.querySelectorAll('[data-plot-curve]')).map((c) => c.getAttribute('data-plot-curve'));
+    expect(order[order.length - 1]).toBe('1');
+    // the others keep their full strength: the window is for comparing
+    expect(document.querySelectorAll('[data-dimmed]')).toHaveLength(0);
+    expect(props.onSelectRange).not.toHaveBeenCalled();
+    // a second click does not let go, nor do Enter and Space
+    fireEvent.click(document.querySelector('[data-plot-row="1"]') as HTMLElement);
+    expect(selectedRows()).toEqual(['1']);
+    fireEvent.keyDown(document.querySelector('[data-plot-row="1"]') as HTMLElement, { key: 'Enter' });
+    expect(selectedRows()).toEqual(['1']);
+    fireEvent.keyDown(document.querySelector('[data-plot-row="2"]') as HTMLElement, { key: ' ' });
+    expect(selectedRows()).toEqual(['2']);
+  });
+
+  it('removing the selected curve hands the selection to the next row, else the one before', () => {
+    const { plotButton, rerenderWith } = renderWindow(A);
+    rerenderWith(B);
+    fireEvent.click(plotButton());
+    rerenderWith(A);
+    fireEvent.click(plotButton());
+    expect(selectedRows()).toEqual(['3']);
+    fireEvent.click(document.querySelector('[data-plot-row="2"]') as HTMLElement);
+    fireEvent.click(document.querySelector('[data-plot-remove="2"]') as HTMLElement);
+    expect(selectedRows()).toEqual(['3']);
+    fireEvent.click(document.querySelector('[data-plot-remove="3"]') as HTMLElement);
+    expect(selectedRows()).toEqual(['1']);
+    // removing a row that is not the selected one leaves the selection alone
     rerenderWith(B);
     fireEvent.click(plotButton());
     fireEvent.click(document.querySelector('[data-plot-row="1"]') as HTMLElement);
-    expect(document.querySelector('[data-plot-row="1"]')?.hasAttribute('data-focused')).toBe(true);
-    expect(document.querySelector('[data-plot-curve="2"]')?.hasAttribute('data-dimmed')).toBe(true);
-    expect(document.querySelector('[data-plot-curve="1"]')?.hasAttribute('data-dimmed')).toBe(false);
-    expect(props.onSelectRange).not.toHaveBeenCalled();
-    // a dimmed curve's fill dims with it
-    expect(document.querySelector('[data-plot-fill="2"]')?.hasAttribute('data-dimmed')).toBe(true);
-    // a second click lets go
-    fireEvent.click(document.querySelector('[data-plot-row="1"]') as HTMLElement);
-    expect(document.querySelector('[data-plot-curve="2"]')?.hasAttribute('data-dimmed')).toBe(false);
+    fireEvent.click(document.querySelector('[data-plot-remove="4"]') as HTMLElement);
+    expect(selectedRows()).toEqual(['1']);
   });
 
-  it('Select puts the project selection back to the plotted range, without focusing', () => {
-    const { props } = renderWindow(A);
+  it('Select puts the project selection back to the plotted range, and leaves the selected curve alone', () => {
+    const { plotButton, rerenderWith, props } = renderWindow(A);
     // a single curve is filled
     expect(document.querySelector('[data-plot-fill="1"]')).not.toBeNull();
+    rerenderWith(B);
+    fireEvent.click(plotButton());
     fireEvent.click(document.querySelector('[data-plot-select="1"]') as HTMLElement);
     expect(props.onSelectRange).toHaveBeenCalledWith(A);
-    expect(document.querySelector('[data-plot-row="1"]')?.hasAttribute('data-focused')).toBe(false);
+    expect(selectedRows()).toEqual(['2']);
   });
 
   it('Remove, and Delete on a row, take the curve away', () => {
@@ -198,9 +237,9 @@ describe('PlotSpectrumWindow', () => {
     const db = dbAxis();
     expect(eye(1).getAttribute('aria-label')).toBe('Hide Plot 1');
     expect(fill(2)?.hasAttribute('data-several')).toBe(true);
-    // focus plot 1, then hide it: the press on the eye is not a press on the row
+    // select plot 1, then hide it: the press on the eye is not a press on the row
     fireEvent.click(row(1));
-    expect(curve(2)?.hasAttribute('data-dimmed')).toBe(true);
+    expect(selectedRows()).toEqual(['1']);
     fireEvent.click(eye(1));
     expect(curve(1)).toBeNull();
     expect(fill(1)).toBeNull();
@@ -208,17 +247,27 @@ describe('PlotSpectrumWindow', () => {
     expect(row(1).hasAttribute('data-hidden')).toBe(true);
     expect(eye(1).getAttribute('aria-label')).toBe('Show Plot 1');
     expect(legend()).toEqual(['Plot 2']);
-    // hiding the focused curve lets go of it, and the one curve left is drawn as a lone curve is
-    expect(curve(2)?.hasAttribute('data-dimmed')).toBe(false);
+    // hiding the selected curve hands the selection to the next row, and the one curve left is drawn as a lone curve is
+    expect(selectedRows()).toEqual(['2']);
     expect(fill(2)?.hasAttribute('data-several')).toBe(false);
     // the axes hold still, so curves can be compared by flicking one off and on
     expect(dbAxis()).toEqual(db);
-    // a hidden curve cannot be brought to the front
+    // a hidden curve cannot be selected
     fireEvent.click(row(1));
-    expect(curve(2)?.hasAttribute('data-dimmed')).toBe(false);
+    expect(selectedRows()).toEqual(['2']);
+    // shown again, it does not take the selection back
     fireEvent.click(eye(1));
     expect(curve(1)).not.toBeNull();
     expect(row(1).hasAttribute('data-hidden')).toBe(false);
+    expect(selectedRows()).toEqual(['2']);
+    // the last row hidden: the selection goes to the row before; everything hidden: none
+    fireEvent.click(eye(2));
+    expect(selectedRows()).toEqual(['1']);
+    fireEvent.click(eye(1));
+    expect(selectedRows()).toEqual([]);
+    fireEvent.click(eye(2));
+    expect(selectedRows()).toEqual(['2']);
+    fireEvent.click(eye(1));
     expect(legend()).toEqual(['Plot 1', 'Plot 2']);
   });
 });

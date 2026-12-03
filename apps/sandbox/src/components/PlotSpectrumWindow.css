@@ -98,11 +98,10 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   transition: opacity 0.12s;
 }
 
-.plot-spectrum__curve[data-focused] { stroke-width: 2; }
+/* the SELECTED curve, among several: a lone curve has nothing to stand out from */
+.plot-spectrum__curve[data-focused][data-several] { stroke-width: 2; }
 .plot-spectrum__fill { opacity: 0.28; stroke: none; transition: opacity 0.12s; }
 .plot-spectrum__fill[data-several] { opacity: 0.16; }
-.plot-spectrum__fill[data-dimmed] { opacity: 0.05; }
-.plot-spectrum__curve[data-dimmed] { opacity: 0.3; }
 
 .plot-spectrum__crosshair {
   stroke: rgba(255, 255, 255, 0.45);
@@ -136,7 +135,6 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
 }
 
 .plot-spectrum__legend li { display: flex; align-items: center; gap: 6px; transition: opacity 0.12s; }
-.plot-spectrum__legend li[data-dimmed] { opacity: 0.4; }
 .plot-spectrum__legend i { width: 12px; height: 2px; border-radius: 1px; }
 
 .plot-spectrum__readout {

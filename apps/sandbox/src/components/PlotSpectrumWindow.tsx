@@ -18,7 +18,8 @@ import './PlotSpectrumWindow.css';
  * Frequency Analysis replaced its one curve on every Replot). Every curve
  * is a row in the table; ONE set of Algorithm / Function / Size applies to
  * all of them, re-plotted when it changes, so a comparison stays fair.
- * A click on a row FOCUSES its curve (drawn on top, the others dimmed) and
+ * ONE curve is always SELECTED — the readout reads it, it is drawn on top —
+ * and a click on a row selects it (2026-12-03; the others are not dimmed) and
  * changes nothing in the project; the row's SELECT action puts the
  * project's selection back to the range it was plotted from.
  */
@@ -96,6 +97,23 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const { theme } = useTheme();
   const [plots, setPlots] = React.useState<Plot[]>([]);
   const [focusedId, setFocusedId] = React.useState<number | null>(null);
+  // the curves on the graph: every plot whose eye is open
+  const shown = plots.filter((p) => !p.hidden);
+  // ONE CURVE IS ALWAYS SELECTED (2026-12-03, "I also think that one item
+  // must always be selected"): the one the readout reads, its row lit, its
+  // line on top and a little thicker. The readout always followed a curve —
+  // the newest, silently, when none was picked — and now the table says
+  // which. THE OTHERS ARE NOT DIMMED (they were, while a curve was focused):
+  // with one always selected they would always be faint, and the window is
+  // for comparing; the row's eye is what isolates a curve. Only a table
+  // with nothing on the graph has no selected curve.
+  const selected = shown.find((p) => p.id === focusedId) ?? shown[shown.length - 1];
+  const selectedId = selected?.id ?? null;
+  /** who takes the selection when `id` leaves the graph: the next row on it, else the one before */
+  const heirOf = (id: number): number | null => {
+    const i = shown.findIndex((p) => p.id === id);
+    return (shown[i + 1] ?? shown[i - 1])?.id ?? null;
+  };
   const [linear, setLinear] = React.useState(false);
   // Grid lines are ON by default (2026-11-17, "grid lines should be on
   // by default") — the checkbox turns them off
@@ -180,26 +198,29 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       ?? PLOT_COLOURS.find((c) => !used.has(c))
       ?? PLOT_COLOURS[(id - 1) % PLOT_COLOURS.length];
     setPlots((ps) => [...ps, { id, name: `Plot ${id}`, colour, source: selection, samples, sampleRate: region.sampleRate }]);
+    // a new plot takes the selection
+    setFocusedId(id);
   };
 
   const removePlot = (id: number) => {
+    if (selectedId === id) setFocusedId(heirOf(id));
     setPlots((ps) => ps.filter((p) => p.id !== id));
-    if (focusedId === id) setFocusedId(null);
   };
 
   // THE ROW'S EYE (2026-12-03, "show/hide would be really nice on the curve
   // table entries"): a hidden curve is off the graph and its legend, and
   // stays in the table, the axes and the CSV — the axes hold still, so two
-  // curves are compared by flicking one off and on. Hiding the focused
-  // curve lets go of it; a hidden curve cannot be brought to the front.
+  // curves are compared by flicking one off and on. Hiding the selected
+  // curve hands the selection to the next row; a hidden curve cannot be
+  // selected, and shown again it does not take the selection back.
   const togglePlotHidden = (id: number) => {
     const hiding = !plots.find((p) => p.id === id)?.hidden;
     setPlots((ps) => ps.map((p) => (p.id === id ? { ...p, hidden: hiding } : p)));
-    if (hiding && focusedId === id) setFocusedId(null);
+    if (hiding && selectedId === id) setFocusedId(heirOf(id));
   };
   const focusPlot = (p: Plot) => {
     if (p.hidden) return;
-    setFocusedId((f) => (f === p.id ? null : p.id));
+    setFocusedId(p.id);
   };
 
   const setPlotColour = (id: number, colour: string) => {
@@ -308,10 +329,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     return d;
   };
 
-  // the curves on the graph: every plot whose eye is open
-  const shown = plots.filter((p) => !p.hidden);
-  // the readout follows the focused curve, else the newest on the graph
-  const readoutPlot = shown.find((p) => p.id === focusedId) ?? shown[shown.length - 1];
+  // the readout reads the selected curve
+  const readoutPlot = selected;
   // ONE READING (2026-11-17, "remove the peak label, we just need to show
   // the cursor value" — the 2026-11-16 readout had Cursor AND Peak): the
   // CURSOR is the POINTER'S place on the graph — the frequency under it
@@ -342,7 +361,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     ? nearestPeakAt(readoutSpectrum, Math.floor(hover.x))
     : null;
 
-  const drawOrder = [...shown].sort((a, b) => (a.id === focusedId ? 1 : 0) - (b.id === focusedId ? 1 : 0));
+  const drawOrder = [...shown].sort((a, b) => (a.id === selectedId ? 1 : 0) - (b.id === selectedId ? 1 : 0));
 
   const style = {
     '--ps-text': theme.foreground.text.primary,
@@ -429,8 +448,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 // EVERY CURVE IS FILLED (2026-11-16, "I really like the
                 // transparent body under the curve... can we keep it when we
                 // have multiple curves?"): all the fills first, every line on
-                // top, so no fill hides a line; fainter when several overlap,
-                // and a dimmed curve's fill dims with it
+                // top, so no fill hides a line; fainter when several overlap.
+                // The SELECTED curve is drawn last and, among several, thicker
                 const lines = drawOrder.map((p) => ({ p, d: pathFor(spectra.get(p.id)!) }));
                 return (
                   <>
@@ -442,7 +461,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                         className="plot-spectrum__fill"
                         data-plot-fill={p.id}
                         data-several={shown.length > 1 ? '' : undefined}
-                        data-dimmed={focusedId !== null && focusedId !== p.id ? '' : undefined}
                       />
                     ))}
                     {lines.map(({ p, d }) => (
@@ -452,8 +470,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                         stroke={p.colour}
                         className="plot-spectrum__curve"
                         data-plot-curve={p.id}
-                        data-dimmed={focusedId !== null && focusedId !== p.id ? '' : undefined}
-                        data-focused={focusedId === p.id ? '' : undefined}
+                        data-focused={selectedId === p.id ? '' : undefined}
+                        data-several={shown.length > 1 ? '' : undefined}
                       />
                     ))}
                   </>
@@ -472,7 +490,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             {shown.length > 0 && (
               <ul className="plot-spectrum__legend" aria-label="Curves">
                 {shown.map((p) => (
-                  <li key={p.id} data-dimmed={focusedId !== null && focusedId !== p.id ? '' : undefined}>
+                  <li key={p.id}>
                     <i style={{ background: p.colour }} />{p.name}
                   </li>
                 ))}
@@ -541,13 +559,13 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 key={p.id}
                 role="row"
                 tabIndex={0}
-                aria-selected={focusedId === p.id}
+                aria-selected={selectedId === p.id}
                 className="plot-spectrum__row"
                 data-plot-row={p.id}
-                data-focused={focusedId === p.id ? '' : undefined}
+                data-focused={selectedId === p.id ? '' : undefined}
                 data-hidden={p.hidden ? '' : undefined}
-                // CLICK-TO-FOCUS: the curve comes to the front, the others
-                // dim; the project is not touched. A second click lets go.
+                // A CLICK SELECTS: the curve comes to the front and the readout
+                // reads it; the project is not touched. It stays selected.
                 onClick={() => focusPlot(p)}
                 onKeyDown={(e) => {
                   if (e.target !== e.currentTarget) return;
