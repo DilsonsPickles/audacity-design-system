@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB,
-  zoomFrequencyView, panFrequencyView, frequencyToAxis, axisToFrequency, MAX_FREQUENCY_ZOOM } from '../spectrum';
+  zoomFrequencyView, panFrequencyView, frequencyToAxis, axisToFrequency, MAX_FREQUENCY_ZOOM,
+  zoomDbView, rangeDbView, dbAxisTicks, DB_MIN_RANGE, DB_MAX_RANGE } from '../spectrum';
 
 // Plot spectrum's maths (2026-11-16)
 const sine = (hz: number, amp: number, rate: number, n: number) =>
@@ -234,5 +235,58 @@ describe('zooming the frequency axis', () => {
     expect(lin.grid.length).toBeGreaterThanOrEqual(4);
     expect(lin.grid.every((h) => h > 12000 && h < 12750)).toBe(true);
     expect(lin.labels.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// Zooming the level axis (2026-12-03): Option + scroll, or a scroll over the dB scale
+describe('zooming the dB axis', () => {
+  const start = { top: null, range: 96 };
+
+  it('keeps the level under the pointer where it is', () => {
+    // the graph's own top is 0 dB: the middle of a 96 dB graph is -48 dB
+    const v = zoomDbView(start, 0, 0.5, 0.5);
+    expect(v.range).toBeCloseTo(48, 6);
+    expect(v.top).toBeCloseTo(-24, 6);
+    // three quarters down is -72 dB, before and after
+    const w = zoomDbView(start, 0, 0.75, 0.5);
+    expect((w.top as number) - 0.75 * w.range).toBeCloseTo(-72, 6);
+  });
+
+  it('never rises above the graph\'s own top, and a view back at the top is the graph\'s own again', () => {
+    const top = zoomDbView(start, 0, 0, 0.5);
+    expect(top).toEqual({ top: null, range: 48 });
+    const down = zoomDbView(start, 6, 0.5, 0.5); // a graph whose own top is +6 dB
+    const out = zoomDbView(down, 6, 1, 4);
+    expect(out.top).toBeNull();
+  });
+
+  it('shows no less than 12 dB and no more than 144, and never below the floor', () => {
+    let v = start;
+    for (let i = 0; i < 30; i++) v = zoomDbView(v, 0, 0.9, 0.5);
+    expect(v.range).toBe(DB_MIN_RANGE);
+    for (let i = 0; i < 30; i++) v = zoomDbView(v, 0, 0, 2);
+    expect(v).toEqual({ top: null, range: DB_MAX_RANGE });
+    // zoomed in low down, then out with the pointer at the top: the bottom stops at the floor
+    const low = zoomDbView(start, 0, 1, 0.25); // -72 … -96
+    const wide = zoomDbView(low, 0, 0, 4); // wants -72 … -168
+    expect((wide.top as number) - wide.range).toBeGreaterThanOrEqual(-DB_MAX_RANGE - 1e-6);
+  });
+
+  it('the magnifier steps keep a zoomed view\'s top, held above the floor', () => {
+    const low = zoomDbView(start, 0, 1, 0.25); // top -72, 24 dB
+    expect(rangeDbView(low, 0, 48)).toEqual({ top: -72, range: 48 });
+    expect(rangeDbView(low, 0, 144)).toEqual({ top: null, range: 144 });
+    expect(rangeDbView(start, 0, 72)).toEqual({ top: null, range: 72 });
+  });
+
+  it('the graph\'s own axis is marked from its top; a zoomed one on round levels', () => {
+    expect(dbAxisTicks(0, 96, 320, true)).toEqual([0, -12, -24, -36, -48, -60, -72, -84, -96]);
+    expect(dbAxisTicks(6, 96, 320, true)[0]).toBe(6);
+    const zoomed = dbAxisTicks(-21.7, 52.6, 320, false);
+    expect(zoomed).toEqual([-24, -30, -36, -42, -48, -54, -60, -66, -72]);
+    // closer than 24 dB the marks go finer than 3 dB
+    const close = dbAxisTicks(-40.5, 12, 320, false);
+    expect(close.every((d) => Number.isInteger(d) && d <= -40.5 && d >= -52.5)).toBe(true);
+    expect(close.length).toBeGreaterThanOrEqual(6);
   });
 });

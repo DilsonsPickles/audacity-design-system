@@ -136,4 +136,23 @@ describe('PlotSpectrumWindow', () => {
     for (let i = 0; i < 5; i++) fireEvent.wheel(graph, { deltaY: -40, ctrlKey: true, clientX: 280 });
     expect(axis()).not.toContain('10kHz');
   });
+
+  it('Option + scroll over the graph, or a scroll over the dB scale, zooms the dB axis', () => {
+    renderWindow(A);
+    const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+    const scale = document.querySelector('.plot-spectrum__db-axis') as HTMLElement;
+    const dbAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__db-axis span')).map((s) => s.textContent);
+    const hzAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent);
+    const own = dbAxis();
+    const hz = hzAxis();
+    fireEvent.wheel(graph, { deltaY: -300, altKey: true, clientX: 280, clientY: 160 });
+    const zoomed = dbAxis();
+    expect(zoomed).not.toEqual(own);
+    expect(zoomed).not.toContain(own[0]);
+    expect(hzAxis()).toEqual(hz);
+    fireEvent.wheel(scale, { deltaY: -300, clientY: 160 });
+    expect(dbAxis()).not.toEqual(zoomed);
+    fireEvent.doubleClick(graph);
+    expect(dbAxis()).toEqual(own);
+  });
 });

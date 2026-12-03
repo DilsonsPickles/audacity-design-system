@@ -280,6 +280,58 @@ export function panFrequencyView(view: FrequencyView, full: FrequencyView, linea
   return viewFromAxis(start + by * share, share, full, linear);
 }
 
+// ── zooming the level axis (2026-12-03) ──
+
+/**
+ * The stretch of the dB axis a graph shows: `range` dB down from `top`.
+ * A null top is the graph's OWN (full scale on the live analyzer, the
+ * loudest curve in Plot spectrum) — it goes on following it.
+ */
+export interface DbView { top: number | null; range: number }
+
+/** The closest and the widest a dB axis goes (the widest is the magnifiers' 144) */
+export const DB_MIN_RANGE = 12;
+export const DB_MAX_RANGE = 144;
+
+/** A view held under the graph's own top and above its floor, DB_MAX_RANGE below that top */
+function heldDbView(top: number, range: number, ownTop: number): DbView {
+  const held = Math.max(ownTop - DB_MAX_RANGE + range, Math.min(ownTop, top));
+  return { top: held >= ownTop - 1e-6 ? null : held, range };
+}
+
+/**
+ * Zoom the dB axis about `anchor` (0 the graph's top edge, 1 its bottom —
+ * the pointer): what shows becomes `factor` times as much (under 1 = in)
+ * and the level under the anchor stays under it.
+ */
+export function zoomDbView(view: DbView, ownTop: number, anchor: number, factor: number): DbView {
+  const top = view.top ?? ownTop;
+  const range = Math.min(DB_MAX_RANGE, Math.max(DB_MIN_RANGE, view.range * factor));
+  if (range === view.range) return view;
+  const at = top - anchor * view.range;
+  return heldDbView(at + anchor * range, range, ownTop);
+}
+
+/** The magnifier buttons' step: another range, the top kept where it is */
+export function rangeDbView(view: DbView, ownTop: number, range: number): DbView {
+  return heldDbView(view.top ?? ownTop, range, ownTop);
+}
+
+/**
+ * The dB lines of a graph `heightPx` tall, about 22px apart or more. The
+ * graph's OWN axis is marked down from its top (as it always was); a
+ * zoomed one, whose top is wherever the pointer left it, on round levels —
+ * and finer than 3 dB once it shows less than 24.
+ */
+export function dbAxisTicks(top: number, range: number, heightPx: number, own: boolean): number[] {
+  const steps = range < 24 ? [1, 2, 3, 6, 12, 24] : [3, 6, 12, 24];
+  const step = steps.find((st) => (st / range) * heightPx >= 22) ?? 24;
+  const ticks: number[] = [];
+  const first = own ? top : Math.floor(top / step) * step;
+  for (let d = first; d >= top - range - 1e-9; d -= step) ticks.push(d);
+  return ticks;
+}
+
 /** "500", "1k", "1.5k", "20k" — the axis's compact labels */
 export function formatHzTick(hz: number): string {
   return hz >= 1000 ? `${+(hz / 1000).toFixed(2)}k` : `${hz}`;

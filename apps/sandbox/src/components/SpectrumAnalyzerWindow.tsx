@@ -2,10 +2,10 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, useTheme } from '@audacity-ui/components';
 import {
   createLiveSpectrum, spectrumColumns, columnDb, frequencyTicks, formatHzTick, noteName, formatHz,
-  frequencyToAxis, axisToFrequency,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, type WindowFunctionId,
 } from '../utils/spectrum';
-import { useFrequencyZoom } from '../hooks/useFrequencyZoom';
+import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
 import { PopoutPanel } from './editor/PopoutPanel';
 import { DB_RANGES, PLOT_COLOURS } from './PlotSpectrumWindow';
 import './PlotSpectrumWindow.css';
@@ -94,7 +94,9 @@ export function SpectrumAnalyzerWindow({
   const [linear, setLinear] = React.useState(false);
   const [grid, setGrid] = React.useState(true);
   const [hold, setHold] = React.useState(false);
-  const [rangeIndex, setRangeIndex] = React.useState(DEFAULT_RANGE_INDEX);
+  // what the dB axis shows: 96 dB down from full scale, until it is zoomed
+  const [dbView, setDbView] = React.useState<DbView>({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] });
+  const [dbAxisEl, setDbAxisEl] = React.useState<HTMLDivElement | null>(null);
   const [windowFn, setWindowFn] = React.useState<WindowFunctionId>('hann');
   const [size, setSize] = React.useState(DEFAULT_LIVE_SIZE);
   const [hover, setHover] = React.useState<{ x: number; y: number } | null>(null);
@@ -158,20 +160,32 @@ export function SpectrumAnalyzerWindow({
   }, [tap, live]);
 
   // ── axes: Plot spectrum's, with the top held at full scale ──
-  // the stretch of the axis that shows: all of it, until a scroll or a
-  // pinch over the graph zooms in (useFrequencyZoom)
-  const { fMin, fMax } = useFrequencyZoom(graphEl, { min: linear ? 0 : LOG_MIN_HZ, max: sampleRate / 2 }, linear, graphW);
+  // the stretch of each axis that shows: all of it, until a scroll or a
+  // pinch over the graph zooms in (useSpectrumZoom)
+  const { fMin, fMax } = useSpectrumZoom({
+    graphEl,
+    dbAxisEl,
+    full: { min: linear ? 0 : LOG_MIN_HZ, max: sampleRate / 2 },
+    linear,
+    widthPx: graphW,
+    heightPx: graphH,
+    onDbZoom: (anchor, factor) => setDbView((v) => zoomDbView(v, DB_TOP, anchor, factor)),
+    onDbReset: () => setDbView({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] }),
+  });
   const hzToX = (hz: number) => frequencyToAxis(hz, { min: fMin, max: fMax }, linear) * graphW;
   const xToHz = React.useCallback(
     (x: number) => axisToFrequency(x / graphW, { min: fMin, max: fMax }, linear),
     [linear, graphW, fMax, fMin],
   );
-  const range = DB_RANGES[rangeIndex];
-  const dbBottom = DB_TOP - range;
-  const dbToY = (db: number) => ((DB_TOP - db) / range) * graphH;
-  const dbStep = [3, 6, 12, 24].find((st) => (st / range) * graphH >= 22) ?? 24;
-  const dbTicks: number[] = [];
-  for (let d = DB_TOP; d >= dbBottom; d -= dbStep) dbTicks.push(d);
+  // the top is full scale, held still, unless the dB axis was zoomed
+  // somewhere lower (Option + scroll, or a scroll over the dB scale)
+  const range = dbView.range;
+  const dbTop = dbView.top ?? DB_TOP;
+  const dbToY = (db: number) => ((dbTop - db) / range) * graphH;
+  const dbTicks = dbAxisTicks(dbTop, range, graphH, dbView.top === null);
+  // the magnifiers step through Plot spectrum's ranges from wherever the wheel left it
+  const closerRange = DB_RANGES.find((r) => r < range - 1e-6);
+  const widerRange = [...DB_RANGES].reverse().find((r) => r > range + 1e-6);
   const { grid: hzGrid, labels: hzTicks } = frequencyTicks(fMin, fMax, linear, graphW);
   const columns = React.useMemo(
     () => spectrumColumns(live.db.length, live.binHz, graphW, xToHz),
@@ -215,7 +229,7 @@ export function SpectrumAnalyzerWindow({
     let mainRaf = 0;
     let viewRaf = 0;
     let last = 0;
-    const yOf = (db: number) => Math.min(graphH, Math.max(0, ((DB_TOP - db) / range) * graphH));
+    const yOf = (db: number) => Math.min(graphH, Math.max(0, ((dbTop - db) / range) * graphH));
     const pathOf = (values: Float32Array) => {
       let d = '';
       for (let x = 0; x <= graphW; x++) {
@@ -283,10 +297,10 @@ export function SpectrumAnalyzerWindow({
       if (view !== window) view.cancelAnimationFrame(viewRaf);
       window.clearInterval(timer);
     };
-  }, [isOpen, graphEl, tap, live, columns, graphW, graphH, range]);
+  }, [isOpen, graphEl, tap, live, columns, graphW, graphH, range, dbTop]);
 
   const cursorReading = hover
-    ? { hz: xToHz(hover.x), db: DB_TOP - (hover.y / graphH) * range }
+    ? { hz: xToHz(hover.x), db: dbTop - (hover.y / graphH) * range }
     : null;
 
   const style = {
@@ -325,12 +339,12 @@ export function SpectrumAnalyzerWindow({
         <LabeledCheckbox label="Grid lines" checked={grid} onChange={setGrid} />
         <LabeledCheckbox label="Hold peaks" checked={hold} onChange={setHold} />
         <span className="plot-spectrum__spacer" />
-        <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={() => setRangeIndex((i) => Math.min(DB_RANGES.length - 1, i + 1))} disabled={rangeIndex === DB_RANGES.length - 1} />
-        <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={() => setRangeIndex((i) => Math.max(0, i - 1))} disabled={rangeIndex === 0} />
+        <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={() => closerRange !== undefined && setDbView((v) => rangeDbView(v, DB_TOP, closerRange))} disabled={closerRange === undefined} />
+        <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={() => widerRange !== undefined && setDbView((v) => rangeDbView(v, DB_TOP, widerRange))} disabled={widerRange === undefined} />
       </div>
 
       <div className="plot-spectrum__graph-wrap">
-        <div className="plot-spectrum__db-axis" aria-hidden>
+        <div className="plot-spectrum__db-axis" ref={setDbAxisEl} aria-hidden>
           {dbTicks.map((d) => (
             <span key={d} style={{ top: dbToY(d) }}>{d}<small>dB</small></span>
           ))}

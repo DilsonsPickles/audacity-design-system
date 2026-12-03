@@ -2,11 +2,11 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast } from '@audacity-ui/components';
 import {
   computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration, spectrumCsv,
-  frequencyToAxis, axisToFrequency,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
 import { downloadBlob } from '../utils/downloadBlob';
-import { useFrequencyZoom } from '../hooks/useFrequencyZoom';
+import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
 import { PopoutPanel } from './editor/PopoutPanel';
 import './PlotSpectrumWindow.css';
 
@@ -98,7 +98,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // Grid lines are ON by default (2026-11-17, "grid lines should be on
   // by default") — the checkbox turns them off
   const [grid, setGrid] = React.useState(true);
-  const [rangeIndex, setRangeIndex] = React.useState(DEFAULT_RANGE_INDEX);
+  // what the dB axis shows: 96 dB down from the loudest curve, until it is zoomed
+  const [dbView, setDbView] = React.useState<DbView>({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] });
+  const [dbAxisEl, setDbAxisEl] = React.useState<HTMLDivElement | null>(null);
+  // the graph's own top, for the wheel's handler (worked out below, each render)
+  const ownTopRef = React.useRef(0);
   const [windowFn, setWindowFn] = React.useState<WindowFunctionId>('hann');
   const [size, setSize] = React.useState(2048);
   const [hover, setHover] = React.useState<{ x: number; y: number } | null>(null);
@@ -218,21 +222,34 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   // ── axes ──
   const nyquist = plots.length > 0 ? Math.max(...plots.map((p) => p.sampleRate / 2)) : 22050;
-  // the stretch of the axis that shows: all of it, until a scroll or a
-  // pinch over the graph zooms in (useFrequencyZoom)
-  const { fMin, fMax } = useFrequencyZoom(graphEl, { min: linear ? 0 : LOG_MIN_HZ, max: nyquist }, linear, graphW);
+  // the stretch of each axis that shows: all of it, until a scroll or a
+  // pinch over the graph zooms in (useSpectrumZoom)
+  const { fMin, fMax } = useSpectrumZoom({
+    graphEl,
+    dbAxisEl,
+    full: { min: linear ? 0 : LOG_MIN_HZ, max: nyquist },
+    linear,
+    widthPx: graphW,
+    heightPx: graphH,
+    onDbZoom: (anchor, factor) => setDbView((v) => zoomDbView(v, ownTopRef.current, anchor, factor)),
+    onDbReset: () => setDbView({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] }),
+  });
   const hzToX = (hz: number) => frequencyToAxis(hz, { min: fMin, max: fMax }, linear) * graphW;
   const xToHz = (x: number) => axisToFrequency(x / graphW, { min: fMin, max: fMax }, linear);
-  const range = DB_RANGES[rangeIndex];
-  // the top follows the loudest curve, rounded up to 6 dB
+  const range = dbView.range;
+  // the top follows the loudest curve, rounded up to 6 dB — unless the dB
+  // axis was zoomed somewhere lower (Option + scroll, or a scroll over the
+  // dB scale), which holds it until the view is back at the top
   const peak = Math.max(-150, ...[...spectra.values()].map((s) => Math.max(...s.db.subarray(1))));
-  const dbTop = plots.length > 0 ? Math.min(12, Math.ceil(peak / 6) * 6) : 0;
-  const dbBottom = dbTop - range;
+  const ownTop = plots.length > 0 ? Math.min(12, Math.ceil(peak / 6) * 6) : 0;
+  ownTopRef.current = ownTop;
+  const dbTop = dbView.top === null ? ownTop : Math.min(ownTop, dbView.top);
   const dbToY = (db: number) => ((dbTop - db) / range) * graphH;
   // dB lines about 22px apart or more: denser as the graph gets taller
-  const dbStep = [3, 6, 12, 24].find((st) => (st / range) * graphH >= 22) ?? 24;
-  const dbTicks: number[] = [];
-  for (let d = dbTop; d >= dbBottom; d -= dbStep) dbTicks.push(d);
+  const dbTicks = dbAxisTicks(dbTop, range, graphH, dbView.top === null);
+  // the magnifiers step through the ranges from wherever the wheel left it
+  const closerRange = DB_RANGES.find((r) => r < range - 1e-6);
+  const widerRange = [...DB_RANGES].reverse().find((r) => r > range + 1e-6);
   const { grid: hzGrid, labels: hzTicks } = frequencyTicks(fMin, fMax, linear, graphW);
 
   // one point per pixel column: the loudest bin that falls in it — the
@@ -346,12 +363,12 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} />
           <LabeledCheckbox label="Grid lines" checked={grid} onChange={setGrid} />
           <span className="plot-spectrum__spacer" />
-          <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={() => setRangeIndex((i) => Math.min(DB_RANGES.length - 1, i + 1))} disabled={rangeIndex === DB_RANGES.length - 1} />
-          <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={() => setRangeIndex((i) => Math.max(0, i - 1))} disabled={rangeIndex === 0} />
+          <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={() => closerRange !== undefined && setDbView((v) => rangeDbView(v, ownTop, closerRange))} disabled={closerRange === undefined} />
+          <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={() => widerRange !== undefined && setDbView((v) => rangeDbView(v, ownTop, widerRange))} disabled={widerRange === undefined} />
         </div>
 
         <div className="plot-spectrum__graph-wrap">
-          <div className="plot-spectrum__db-axis" aria-hidden>
+          <div className="plot-spectrum__db-axis" ref={setDbAxisEl} aria-hidden>
             {dbTicks.map((d) => (
               <span key={d} style={{ top: dbToY(d) }}>{d}<small>dB</small></span>
             ))}

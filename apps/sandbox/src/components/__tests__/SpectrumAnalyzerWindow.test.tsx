@@ -201,6 +201,62 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(Math.abs(curveTop()[0] - x0)).toBeLessThanOrEqual(1);
   });
 
+  // ── Option + scroll, or a scroll over the dB scale, zooms the level axis (2026-12-03) ──
+  const dbAxis = () => Array.from(document.querySelectorAll('[data-spectrum-analyzer] .plot-spectrum__db-axis span')).map((s) => s.textContent);
+  const dbScale = () => document.querySelector('[data-spectrum-analyzer] .plot-spectrum__db-axis') as HTMLElement;
+
+  it('Option + scroll over the graph zooms the dB axis in on the level under the pointer, and leaves the frequencies alone', () => {
+    renderWindow({ isPlaying: true });
+    step(30);
+    expect(dbAxis()).toContain('0dB');
+    expect(dbAxis()).toContain('-96dB');
+    const hz = axis();
+    // the pointer is half way down: -48 dB
+    fireEvent.wheel(graph(), { deltaY: -300, altKey: true, clientX: 200, clientY: 160 });
+    step(5);
+    expect(dbAxis()).toContain('-48dB');
+    expect(dbAxis()).not.toContain('0dB');
+    expect(dbAxis()).not.toContain('-96dB');
+    expect(axis()).toEqual(hz);
+    // the full-scale sine is above what shows now: its line is held at the top edge
+    expect(curveTop()[1]).toBe(0);
+    // a plain scroll still zooms the frequencies, not the levels
+    const db = dbAxis();
+    fireEvent.wheel(graph(), { deltaY: -300, clientX: 200, clientY: 160 });
+    expect(dbAxis()).toEqual(db);
+    expect(axis()).not.toEqual(hz);
+  });
+
+  it('a scroll over the dB scale zooms the levels too, and never reaches the page', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    const hz = axis();
+    const scroll = createEvent.wheel(dbScale(), { deltaY: -300, clientY: 160 });
+    fireEvent(dbScale(), scroll);
+    expect(scroll.defaultPrevented).toBe(true);
+    expect(dbAxis()).toContain('-48dB');
+    expect(dbAxis()).not.toContain('0dB');
+    expect(axis()).toEqual(hz);
+  });
+
+  it('the magnifiers step a zoomed dB axis, and a double-click puts both axes back', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    fireEvent.wheel(graph(), { deltaY: -300, altKey: true, clientX: 200, clientY: 160 });
+    fireEvent.wheel(graph(), { deltaY: -300, clientX: 200, clientY: 160 });
+    const zoomOut = document.querySelector('[data-spectrum-analyzer] [aria-label="Zoom out"]') as HTMLButtonElement;
+    for (let i = 0; i < 6; i++) fireEvent.click(zoomOut);
+    // all the way out is the whole range again, from the top
+    expect(dbAxis()).toContain('0dB');
+    expect(dbAxis()).toContain('-144dB');
+    expect(zoomOut.disabled).toBe(true);
+    fireEvent.doubleClick(graph());
+    expect(dbAxis()).toContain('0dB');
+    expect(dbAxis()).toContain('-96dB');
+    expect(dbAxis()).not.toContain('-144dB');
+    expect(axis()).toContain('10kHz');
+  });
+
   it('knows its own effect, by the registry id or by name', () => {
     expect(isSpectrumAnalyzerEffect({ id: 'spectrum-analyzer', name: 'x' })).toBe(true);
     expect(isSpectrumAnalyzerEffect({ id: 't0-1', name: 'Spectrum analyzer' })).toBe(true);
