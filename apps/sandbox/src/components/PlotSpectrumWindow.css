@@ -252,6 +252,25 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   border-radius: 1px;
 }
 
+/* THE ROW'S EYE (2026-12-03): open = on the graph, shut = hidden. A hidden
+   row reads as set aside: its text secondary, its swatch faint */
+.plot-spectrum__eye {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ps-text-2);
+  font-size: 16px;
+  line-height: 16px;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.plot-spectrum__eye:hover { color: var(--ps-text); }
+.plot-spectrum__row[data-hidden] > span:not(.plot-spectrum__actions) { color: var(--ps-text-2); }
+.plot-spectrum__row[data-hidden] .plot-spectrum__swatch { opacity: 0.35; }
+
 .plot-spectrum__actions { display: flex; gap: 12px; }
 
 .plot-spectrum__actions button {

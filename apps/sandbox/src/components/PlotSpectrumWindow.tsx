@@ -59,6 +59,8 @@ interface Plot {
   source: PlotSpectrumSource;
   samples: Float32Array;
   sampleRate: number;
+  /** off the graph, still in the table (the row's eye) */
+  hidden?: boolean;
 }
 
 /** Curve colours on the dark graph — distinct from each other and from the
@@ -185,6 +187,21 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     if (focusedId === id) setFocusedId(null);
   };
 
+  // THE ROW'S EYE (2026-12-03, "show/hide would be really nice on the curve
+  // table entries"): a hidden curve is off the graph and its legend, and
+  // stays in the table, the axes and the CSV — the axes hold still, so two
+  // curves are compared by flicking one off and on. Hiding the focused
+  // curve lets go of it; a hidden curve cannot be brought to the front.
+  const togglePlotHidden = (id: number) => {
+    const hiding = !plots.find((p) => p.id === id)?.hidden;
+    setPlots((ps) => ps.map((p) => (p.id === id ? { ...p, hidden: hiding } : p)));
+    if (hiding && focusedId === id) setFocusedId(null);
+  };
+  const focusPlot = (p: Plot) => {
+    if (p.hidden) return;
+    setFocusedId((f) => (f === p.id ? null : p.id));
+  };
+
   const setPlotColour = (id: number, colour: string) => {
     setPlots((ps) => ps.map((p) => (p.id === id ? { ...p, colour } : p)));
   };
@@ -291,8 +308,10 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     return d;
   };
 
-  // the readout follows the focused curve, else the newest
-  const readoutPlot = plots.find((p) => p.id === focusedId) ?? plots[plots.length - 1];
+  // the curves on the graph: every plot whose eye is open
+  const shown = plots.filter((p) => !p.hidden);
+  // the readout follows the focused curve, else the newest on the graph
+  const readoutPlot = shown.find((p) => p.id === focusedId) ?? shown[shown.length - 1];
   // ONE READING (2026-11-17, "remove the peak label, we just need to show
   // the cursor value" — the 2026-11-16 readout had Cursor AND Peak): the
   // CURSOR is the POINTER'S place on the graph — the frequency under it
@@ -323,7 +342,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     ? nearestPeakAt(readoutSpectrum, Math.floor(hover.x))
     : null;
 
-  const drawOrder = [...plots].sort((a, b) => (a.id === focusedId ? 1 : 0) - (b.id === focusedId ? 1 : 0));
+  const drawOrder = [...shown].sort((a, b) => (a.id === focusedId ? 1 : 0) - (b.id === focusedId ? 1 : 0));
 
   const style = {
     '--ps-text': theme.foreground.text.primary,
@@ -403,7 +422,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             }}
             onMouseLeave={() => setHover(null)}
           >
-            <svg viewBox={`0 0 ${graphW} ${graphH}`} preserveAspectRatio="none" role="img" aria-label={plots.length ? `Spectrum of ${plots.map((p) => p.name).join(', ')}` : 'No spectrum plotted'}>
+            <svg viewBox={`0 0 ${graphW} ${graphH}`} preserveAspectRatio="none" role="img" aria-label={shown.length ? `Spectrum of ${shown.map((p) => p.name).join(', ')}` : 'No spectrum plotted'}>
               {grid && dbTicks.map((d) => <line key={`h${d}`} className="plot-spectrum__grid" x1={0} x2={graphW} y1={dbToY(d)} y2={dbToY(d)} />)}
               {grid && hzGrid.map((h) => <line key={`v${h}`} className="plot-spectrum__grid" x1={hzToX(h)} x2={hzToX(h)} y1={0} y2={graphH} />)}
               {(() => {
@@ -422,7 +441,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                         fill={p.colour}
                         className="plot-spectrum__fill"
                         data-plot-fill={p.id}
-                        data-several={plots.length > 1 ? '' : undefined}
+                        data-several={shown.length > 1 ? '' : undefined}
                         data-dimmed={focusedId !== null && focusedId !== p.id ? '' : undefined}
                       />
                     ))}
@@ -450,9 +469,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             {plots.length === 0 && (
               <p className="plot-spectrum__empty">Make a selection, then press Plot selection</p>
             )}
-            {plots.length > 0 && (
+            {shown.length > 0 && (
               <ul className="plot-spectrum__legend" aria-label="Curves">
-                {plots.map((p) => (
+                {shown.map((p) => (
                   <li key={p.id} data-dimmed={focusedId !== null && focusedId !== p.id ? '' : undefined}>
                     <i style={{ background: p.colour }} />{p.name}
                   </li>
@@ -526,16 +545,26 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 className="plot-spectrum__row"
                 data-plot-row={p.id}
                 data-focused={focusedId === p.id ? '' : undefined}
+                data-hidden={p.hidden ? '' : undefined}
                 // CLICK-TO-FOCUS: the curve comes to the front, the others
                 // dim; the project is not touched. A second click lets go.
-                onClick={() => setFocusedId((f) => (f === p.id ? null : p.id))}
+                onClick={() => focusPlot(p)}
                 onKeyDown={(e) => {
                   if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFocusedId((f) => (f === p.id ? null : p.id)); }
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focusPlot(p); }
                   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); removePlot(p.id); }
                 }}
               >
-                <span role="cell"><i className="plot-spectrum__swatch" style={{ background: p.colour }} />{p.name}</span>
+                <span role="cell">
+                  <button
+                    type="button"
+                    className="plot-spectrum__eye musescore-icon"
+                    data-plot-eye={p.id}
+                    aria-label={`${p.hidden ? 'Show' : 'Hide'} ${p.name}`}
+                    onClick={(e) => { e.stopPropagation(); togglePlotHidden(p.id); }}
+                  >{p.hidden ? '\uEF54' : '\uEF53'}</button>
+                  <i className="plot-spectrum__swatch" style={{ background: p.colour }} />{p.name}
+                </span>
                 <span role="cell">{tracksLabel(p.source.tracks)}</span>
                 <span role="cell">{formatPlotTime(p.source.startTime)}</span>
                 <span role="cell">{formatPlotTime(p.source.endTime)}</span>

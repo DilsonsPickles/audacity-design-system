@@ -184,4 +184,41 @@ describe('PlotSpectrumWindow', () => {
     expect(hzAxis()).toEqual(ownHz);
     expect(dbAxis()).toEqual(ownDb);
   });
+
+  it("a row's eye hides its curve and shows it again; the row, the axes and the other curves stay", () => {
+    const { plotButton, rerenderWith } = renderWindow(A);
+    rerenderWith(B);
+    fireEvent.click(plotButton());
+    const eye = (id: number) => document.querySelector(`[data-plot-eye="${id}"]`) as HTMLButtonElement;
+    const row = (id: number) => document.querySelector(`[data-plot-row="${id}"]`) as HTMLElement;
+    const curve = (id: number) => document.querySelector(`[data-plot-curve="${id}"]`);
+    const fill = (id: number) => document.querySelector(`[data-plot-fill="${id}"]`);
+    const legend = () => Array.from(document.querySelectorAll('.plot-spectrum__legend li')).map((l) => l.textContent);
+    const dbAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__db-axis span')).map((s) => s.textContent);
+    const db = dbAxis();
+    expect(eye(1).getAttribute('aria-label')).toBe('Hide Plot 1');
+    expect(fill(2)?.hasAttribute('data-several')).toBe(true);
+    // focus plot 1, then hide it: the press on the eye is not a press on the row
+    fireEvent.click(row(1));
+    expect(curve(2)?.hasAttribute('data-dimmed')).toBe(true);
+    fireEvent.click(eye(1));
+    expect(curve(1)).toBeNull();
+    expect(fill(1)).toBeNull();
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(2);
+    expect(row(1).hasAttribute('data-hidden')).toBe(true);
+    expect(eye(1).getAttribute('aria-label')).toBe('Show Plot 1');
+    expect(legend()).toEqual(['Plot 2']);
+    // hiding the focused curve lets go of it, and the one curve left is drawn as a lone curve is
+    expect(curve(2)?.hasAttribute('data-dimmed')).toBe(false);
+    expect(fill(2)?.hasAttribute('data-several')).toBe(false);
+    // the axes hold still, so curves can be compared by flicking one off and on
+    expect(dbAxis()).toEqual(db);
+    // a hidden curve cannot be brought to the front
+    fireEvent.click(row(1));
+    expect(curve(2)?.hasAttribute('data-dimmed')).toBe(false);
+    fireEvent.click(eye(1));
+    expect(curve(1)).not.toBeNull();
+    expect(row(1).hasAttribute('data-hidden')).toBe(false);
+    expect(legend()).toEqual(['Plot 1', 'Plot 2']);
+  });
 });
