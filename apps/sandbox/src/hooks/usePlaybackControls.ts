@@ -437,10 +437,15 @@ export function usePlaybackControls(options: UsePlaybackControlsOptions): UsePla
     setMasterMeterPeak(0);
   };
 
-  // Auto-scroll to keep playhead in view during playback
+  // Auto-scroll to keep playhead in view during playback — AND WHILE
+  // RECORDING (2026-12-07, "while recording, if the playhead goes off the
+  // screen, the viewport needs to update to follow it"): a recording moves
+  // the playhead with nothing playing, so the view stayed where it was and
+  // the clip grew out of sight. One rule for both, pinned or page turn
+  const following = isPlaying || state.isRecording;
   useEffect(() => {
-    // Only auto-scroll if playing and "Update display while playing" is enabled
-    if (!isPlaying || !updateDisplayWhilePlaying || !scrollContainerRef.current) return;
+    // Only auto-scroll if playing or recording and "Update display while playing" is enabled
+    if (!following || !updateDisplayWhilePlaying || !scrollContainerRef.current) return;
 
     const playheadPixelPosition = state.playheadPosition * pixelsPerSecond;
     const containerWidth = scrollContainerRef.current.clientWidth;
@@ -482,7 +487,7 @@ export function usePlaybackControls(options: UsePlaybackControlsOptions): UsePla
         });
       }
     }
-  }, [state.playheadPosition, isPlaying, pixelsPerSecond, updateDisplayWhilePlaying, pinnedPlayHead]);
+  }, [state.playheadPosition, following, pixelsPerSecond, updateDisplayWhilePlaying, pinnedPlayHead]);
 
   return {
     isPlaying,
