@@ -271,19 +271,7 @@ export class RecordingManager {
       RecordingManager.live.add(this);
 
       // Start meter updates
-      this.meterUpdateInterval = window.setInterval(() => {
-        if (this.waveform) {
-          // Not recording, and the mic is not metered then: report silence
-          if (!RecordingManager.idleMetering) {
-            this.peakLevel = 0;
-            this.ballistics.reset();
-            this.callbacks.onMeterUpdate(0, 0, 0);
-            return;
-          }
-          const { level, peak, recentPeak } = this.readMeter();
-          this.callbacks.onMeterUpdate(level, peak, recentPeak);
-        }
-      }, 1000 / 60);
+      this.runIdleMeterLoop();
 
       // Start waveform updates
       if (this.callbacks.onWaveformUpdate) {
@@ -306,6 +294,24 @@ export class RecordingManager {
       console.error('Failed to start monitoring:', error);
       throw error;
     }
+  }
+
+  /** The meter loop while NOT recording: the level alone, never the playhead */
+  private runIdleMeterLoop(): void {
+    if (this.meterUpdateInterval !== null) clearInterval(this.meterUpdateInterval);
+    this.meterUpdateInterval = window.setInterval(() => {
+      if (this.waveform) {
+        // Not recording, and the mic is not metered then: report silence
+        if (!RecordingManager.idleMetering) {
+          this.peakLevel = 0;
+          this.ballistics.reset();
+          this.callbacks.onMeterUpdate(0, 0, 0);
+          return;
+        }
+        const { level, peak, recentPeak } = this.readMeter();
+        this.callbacks.onMeterUpdate(level, peak, recentPeak);
+      }
+    }, 1000 / 60);
   }
 
   /**
@@ -472,6 +478,14 @@ export class RecordingManager {
 
   async stopRecording(): Promise<void> {
     try {
+      // THE PLAYHEAD STOPS AT THE PRESS (2026-12-07, "when I stop the
+      // recording the playhead always goes a bit further"): the recording
+      // loop below moved the playhead by the wall clock until the recording
+      // had been READ BACK and decoded, so it ran on past the clip's end —
+      // further the longer the recording. Back to the monitoring loop, which
+      // moves no playhead, before anything is awaited
+      if (this.isMonitoring) this.runIdleMeterLoop();
+
       // Stop the waveform update interval
       if (this.waveformUpdateInterval) {
         clearInterval(this.waveformUpdateInterval);
@@ -513,26 +527,6 @@ export class RecordingManager {
       this.recordedSamples = [];
       this.recordedRms = [];
       this.lastDispatchAt = 0;
-
-      // Return to monitoring mode (keep mic active, just stop recording)
-      // Restart the meter interval without playhead updates
-      if (this.meterUpdateInterval) {
-        clearInterval(this.meterUpdateInterval);
-      }
-
-      this.meterUpdateInterval = window.setInterval(() => {
-        if (this.waveform) {
-          // Not recording, and the mic is not metered then: report silence
-          if (!RecordingManager.idleMetering) {
-            this.peakLevel = 0;
-            this.ballistics.reset();
-            this.callbacks.onMeterUpdate(0, 0, 0);
-            return;
-          }
-          const { level, peak, recentPeak } = this.readMeter();
-          this.callbacks.onMeterUpdate(level, peak, recentPeak);
-        }
-      }, 1000 / 60);
 
       this.peakLevel = 0;
     } catch (error) {

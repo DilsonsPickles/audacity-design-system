@@ -165,6 +165,12 @@ export function useRecording(options: UseRecordingOptions): UseRecordingReturn {
           },
         });
 
+        // THE PLAYHEAD RESTS ON THE CLIP'S END (2026-12-07, "it should be
+        // placed at the end of the clip, not after a gap"): while recording
+        // it follows the wall clock, and the audio that comes back is never
+        // exactly that long, so it is put on the finished clip's own end
+        dispatch({ type: 'SET_PLAYHEAD_POSITION', payload: recordingStartPosition + clipDuration });
+
         // Clear recording clip ID
         setRecordingClipId(null);
 
