@@ -20,6 +20,13 @@
  * A CLICK ON "Speed" IS THE 0 KEY (2026-11-11, "what if clicking on
  * 'Speed' also does the same as the 0 shortcut?"): off 100% it goes to
  * 100%, at 100% back to the last speed that was not — `onToggle`.
+ * A CARET ON THE LEFT OPENS THE CONTROL'S MENU (2026-12-07: "Preserve
+ * pitch" lived only behind a right-click — "I actually forgot we had a
+ * right click menu on that control and therein lies the problem"): the
+ * main timecode's caret, on the other side, opening the same menu the
+ * right-click does, under the caret. NO LAMP (the same day, "I don't want
+ * Speed to change colour when it's live"): "Speed" keeps the unit colour
+ * whatever the speed; `data-varispeed-active` stays as a marker only.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { useTheme } from '../ThemeProvider';
@@ -27,6 +34,7 @@ import { TimeCodeUnit } from '../TimeCode/TimeCodeUnit';
 import { TimeCodeNumber, padDigits } from '../TimeCode/TimeCodeNumber';
 import { TimeCodeNumberField } from '../TimeCode/TimeCodeNumberField';
 import { useValueContextMenu } from '../hooks/useValueContextMenu';
+import { Icon } from '../Icon';
 import {
   speedToSlider, sliderToSpeed, stepVarispeed, stepVarispeedFine, formatVarispeedPercent,
   VARISPEED_MIN, VARISPEED_MAX,
@@ -77,9 +85,6 @@ export function VarispeedTimecode({ speed, enabled, onChange, onToggle, preserve
     '--timecode-unit-hover-bg': '#4a5068',
     '--timecode-unit-hover-text': '#f4f5f9',
     '--focus-color': theme.border.focus,
-    // THE LAMP (2026-11-11): "Speed" lit in the ACCENT (blue) while the
-    // speed is not 100% — a lamp on the LCD (amber first, "perhaps the accent colour instead")
-    '--varispeed-lamp': theme.accent.primary,
   } as React.CSSProperties;
 
   const percent = formatVarispeedPercent(speed);
@@ -170,6 +175,22 @@ export function VarispeedTimecode({ speed, enabled, onChange, onToggle, preserve
       onContextMenu={valueMenu.onContextMenu}
     >
       {valueMenu.menu}
+      <button
+        type="button"
+        className="varispeed-timecode__menu-button"
+        data-varispeed-menu-button
+        aria-label="Playback speed options"
+        aria-haspopup="menu"
+        aria-expanded={valueMenu.open}
+        tabIndex={-1}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          valueMenu.openAt(rect.left, rect.bottom);
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        <Icon name="caret-down" size={16} color="#f4f5f9" />
+      </button>
       <div className="bpm-stepper__display" data-varispeed-display onDoubleClick={(e) => { e.preventDefault(); beginEdit(); }}>
         <span
           className="varispeed-timecode__toggle"

@@ -34,6 +34,13 @@ export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'defau
     setPos({ x: e.clientX, y: e.clientY });
     setOpen(true);
   }, [disabled]);
+  /** Opens the menu at a point — for a control's own menu BUTTON (the
+   *  speed timecode's caret, 2026-12-07), under it rather than at a pointer */
+  const openAt = React.useCallback((x: number, y: number) => {
+    if (disabled) return;
+    setPos({ x, y });
+    setOpen(true);
+  }, [disabled]);
   const menu = (
     <ContextMenu isOpen={open} onClose={close} x={pos.x} y={pos.y} className="value-context-menu">
       <ContextMenuItem label="Enter value…" onClick={onEnterValue} onClose={close} />
@@ -44,5 +51,5 @@ export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'defau
       ))}
     </ContextMenu>
   );
-  return { onContextMenu, menu, open, close };
+  return { onContextMenu, openAt, menu, open, close };
 }
