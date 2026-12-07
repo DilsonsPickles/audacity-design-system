@@ -17,9 +17,8 @@
  * − / = keys' step, on the tenths grid), with BpmStepper's hold-to-repeat;
  * with the stepper focused ↑ ↓ step a tenth, Shift a hundredth, and Enter
  * types. Right-click: "Enter value…" (the typed field) / "Reset to 100%".
- * A CLICK ON "Speed" IS THE 0 KEY (2026-11-11, "what if clicking on
- * 'Speed' also does the same as the 0 shortcut?"): off 100% it goes to
- * 100%, at 100% back to the last speed that was not — `onToggle`.
+ * "Speed" IS ONLY A NAME (2026-12-07): from 2026-11-11 a click on it was
+ * the 0 key's 100% toggle; the 0 key and Reset to 100% still do that.
  * A CARET ON THE LEFT OPENS THE CONTROL'S MENU (2026-12-07: "Preserve
  * pitch" lived only behind a right-click — "I actually forgot we had a
  * right click menu on that control and therein lies the problem"): the
@@ -55,16 +54,13 @@ export interface VarispeedTimecodeProps {
   enabled: boolean;
   /** A speed set — typed, stepped, reset; 1× is off */
   onChange: (speed: number) => void;
-  /** The 0 key's A/B: 100% ↔ the last speed that was not. A click on
-   *  "Speed" calls it; without it the click goes to 100% */
-  onToggle?: () => void;
-  /** "Preserve pitch" in the right-click menu (2026-11-11) — the
-   *  preference's state and its toggle; omitted, the item is not shown */
+  /** Preserve pitch, the preference — the menu's first two items, "Keep
+   *  pitch" / "Pitch follows speed (tape)" (2026-12-07); omitted, there are none */
   preservePitch?: boolean;
   onPreservePitchChange?: (preserve: boolean) => void;
 }
 
-export function VarispeedTimecode({ speed, enabled, onChange, onToggle, preservePitch, onPreservePitchChange }: VarispeedTimecodeProps) {
+export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onPreservePitchChange }: VarispeedTimecodeProps) {
   const { theme } = useTheme();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -103,8 +99,14 @@ export function VarispeedTimecode({ speed, enabled, onChange, onToggle, preserve
 
   const valueMenu = useValueContextMenu({
     onEnterValue: beginEdit, onReset: () => onChange(1), resetLabel: '100%',
-    toggles: onPreservePitchChange
-      ? [{ label: 'Preserve pitch', checked: !!preservePitch, onToggle: () => onPreservePitchChange(!preservePitch) }]
+    // THE MENU LEADS WITH THE PITCH CHOICE (2026-12-07, "reorder the menu
+    // around the pitch choice"): two named modes, Logic's way, the one in
+    // force checked; picking it again changes nothing
+    choices: onPreservePitchChange
+      ? [
+        { label: 'Keep pitch', checked: !!preservePitch, onSelect: () => { if (!preservePitch) onPreservePitchChange(true); } },
+        { label: 'Pitch follows speed (tape)', checked: !preservePitch, onSelect: () => { if (preservePitch) onPreservePitchChange(false); } },
+      ]
       : undefined,
   });
 
@@ -192,14 +194,10 @@ export function VarispeedTimecode({ speed, enabled, onChange, onToggle, preserve
         <Icon name="caret-down" size={16} color="#f4f5f9" />
       </button>
       <div className="bpm-stepper__display" data-varispeed-display onDoubleClick={(e) => { e.preventDefault(); beginEdit(); }}>
-        <span
-          className="varispeed-timecode__toggle"
-          data-varispeed-label
-          // One toggle per press: the second click of a double-click is not
-          // another, and a double-click here is not the text field
-          onClick={(e) => { if (e.detail > 1) return; if (onToggle) onToggle(); else onChange(1); }}
-          onDoubleClick={(e) => e.stopPropagation()}
-        >
+        {/* "Speed" is only the control's NAME (2026-12-07, "remove Speed
+            click functionality"; from 2026-11-11 a click on it was the 0
+            key's 100% toggle, which the 0 key and Reset to 100% still do) */}
+        <span className="varispeed-timecode__label" data-varispeed-label>
           <TimeCodeUnit unit="speed" className="varispeed-timecode__name" />
         </span>
         {editing ? (

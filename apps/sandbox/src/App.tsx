@@ -1801,7 +1801,6 @@ function CanvasDemoContent() {
       varispeedOn: playback.varispeedOn,
       onVarispeedChange: playback.setVarispeed,
       onVarispeedDial: playback.dialVarispeed,
-      onVarispeedToggle: playback.setVarispeedOn,
       getMicrophoneLevelDb: () => recordingManagerRef.current?.getInputLevelDb() ?? null,
       microphoneGain,
       onMicrophoneGainChange: handleMicrophoneGainChange,

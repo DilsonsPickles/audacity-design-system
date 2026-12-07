@@ -18,12 +18,14 @@ export interface ValueContextMenuOptions {
   resetLabel?: string;
   /** The menu does not open (a disabled control) */
   disabled?: boolean;
-  /** Checkable items after a divider — a control's own settings
-   *  (play-at-speed's "Preserve pitch", 2026-11-11) */
-  toggles?: ReadonlyArray<{ label: string; checked: boolean; onToggle: () => void }>;
+  /** A control's own setting as CHOICES, the menu's FIRST items, a divider
+   *  after them — the one checked is the one in force (play-at-speed's
+   *  "Keep pitch" / "Pitch follows speed", 2026-12-07; until then a lone
+   *  "Preserve pitch" checkbox at the menu's foot) */
+  choices?: ReadonlyArray<{ label: string; checked: boolean; onSelect: () => void }>;
 }
 
-export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'default', disabled = false, toggles }: ValueContextMenuOptions) {
+export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'default', disabled = false, choices }: ValueContextMenuOptions) {
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState({ x: 0, y: 0 });
   const close = React.useCallback(() => setOpen(false), []);
@@ -43,12 +45,12 @@ export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'defau
   }, [disabled]);
   const menu = (
     <ContextMenu isOpen={open} onClose={close} x={pos.x} y={pos.y} className="value-context-menu">
+      {choices?.map((c) => (
+        <ContextMenuItem key={c.label} label={c.label} checked={c.checked} onClick={c.onSelect} onClose={close} />
+      ))}
+      {choices && choices.length > 0 && <div className="context-menu-separator" />}
       <ContextMenuItem label="Enter value…" onClick={onEnterValue} onClose={close} />
       {onReset && <ContextMenuItem label={`Reset to ${resetLabel}`} onClick={onReset} onClose={close} />}
-      {toggles && toggles.length > 0 && <div className="context-menu-separator" />}
-      {toggles?.map((t) => (
-        <ContextMenuItem key={t.label} label={t.label} checked={t.checked} onClick={t.onToggle} onClose={close} />
-      ))}
     </ContextMenu>
   );
   return { onContextMenu, openAt, menu, open, close };

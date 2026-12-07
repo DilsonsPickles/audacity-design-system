@@ -6,16 +6,15 @@ import { ThemeProvider } from '../../ThemeProvider/ThemeProvider';
 
 afterEach(cleanup);
 
-function mount(speed = 1, withToggle = false) {
+function mount(speed = 1) {
   const onChange = vi.fn();
-  const onToggle = vi.fn();
   const utils = render(
     <ThemeProvider>
-      <VarispeedTimecode speed={speed} enabled={speed !== 1} onChange={onChange} onToggle={withToggle ? onToggle : undefined} />
+      <VarispeedTimecode speed={speed} enabled={speed !== 1} onChange={onChange} />
     </ThemeProvider>,
   );
   const root = utils.container.querySelector('[data-varispeed-timecode]') as HTMLElement;
-  return { ...utils, root, onChange, onToggle };
+  return { ...utils, root, onChange };
 }
 
 describe('VarispeedTimecode — play-at-speed as a timecode (2026-11-11)', () => {
@@ -74,20 +73,14 @@ describe('VarispeedTimecode — play-at-speed as a timecode (2026-11-11)', () =>
     expect(onChange).toHaveBeenLastCalledWith(3);
   });
 
-  it('a click on "Speed" is the 0 key — the host\'s toggle, else 100%', () => {
-    const toggled = mount(0.5, true);
-    fireEvent.click(toggled.root.querySelector('[data-varispeed-label]')!, { detail: 1 });
-    expect(toggled.onToggle).toHaveBeenCalledTimes(1);
-    // A double-click's second click is not a second toggle, nor the text field
-    fireEvent.click(toggled.root.querySelector('[data-varispeed-label]')!, { detail: 2 });
-    fireEvent.doubleClick(toggled.root.querySelector('[data-varispeed-label]')!);
-    expect(toggled.onToggle).toHaveBeenCalledTimes(1);
-    expect(toggled.root.querySelector('.bpm-stepper__input')).toBeNull();
-    expect(toggled.onChange).not.toHaveBeenCalled();
-    cleanup();
-    const bare = mount(0.5);
-    fireEvent.click(bare.root.querySelector('[data-varispeed-label]')!, { detail: 1 });
-    expect(bare.onChange).toHaveBeenLastCalledWith(1);
+  it('"Speed" is only a name: a click on it changes nothing (2026-12-07, "remove Speed click functionality"; it was the 0 key from 2026-11-11)', () => {
+    const { root, onChange } = mount(0.5);
+    const label = root.querySelector('[data-varispeed-label]') as HTMLElement;
+    fireEvent.click(label, { detail: 1 });
+    fireEvent.click(label, { detail: 2 });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(getComputedStyle(label).cursor).not.toBe('pointer');
+    expect(label.className).not.toMatch(/__toggle/);
   });
 });
 
@@ -125,15 +118,12 @@ describe('VarispeedTimecode — a CARET ON THE LEFT opens the control\'s menu (2
     expect(order[0]).toBe(caret);
   });
 
-  it('a press opens the same menu the right-click does: Enter value…, Reset to 100%, Preserve pitch', () => {
-    const { caret, onPreservePitchChange } = withPitch();
+  it('a press opens the same menu the right-click does, under the caret', () => {
+    const { caret } = withPitch();
     expect(items()).toEqual([]);
     fireEvent.click(caret);
-    expect(items()).toEqual(['Enter value…', 'Reset to 100%', 'Preserve pitch']);
+    expect(items()).toContain('Keep pitch');
     expect(caret.getAttribute('aria-expanded')).toBe('true');
-    const pitch = [...document.body.querySelectorAll('.context-menu-item')].find((el) => el.textContent?.includes('Preserve pitch')) as HTMLElement;
-    fireEvent.click(pitch);
-    expect(onPreservePitchChange).toHaveBeenCalledWith(true);
   });
 
   it('a press on the caret changes nothing on its own: not the speed, not the 100% toggle', () => {
@@ -145,32 +135,61 @@ describe('VarispeedTimecode — a CARET ON THE LEFT opens the control\'s menu (2
   it('the right-click still opens the menu too', () => {
     const { root } = withPitch();
     fireEvent.contextMenu(root);
-    expect(items()).toContain('Preserve pitch');
+    expect(items()).toContain('Keep pitch');
   });
 });
 
-describe('VarispeedTimecode — "Preserve pitch" in the right-click menu (2026-11-11)', () => {
-  it('shows the preference checked or not, and a press turns it over', () => {
-    const onPreservePitchChange = vi.fn();
+describe('VarispeedTimecode — THE MENU LEADS WITH THE PITCH CHOICE (2026-12-07, "reorder the menu around the pitch choice")', () => {
+  const open = (preservePitch: boolean, onPreservePitchChange = vi.fn()) => {
     const { container } = render(
       <ThemeProvider>
-        <VarispeedTimecode speed={0.5} enabled onChange={() => {}} preservePitch={false} onPreservePitchChange={onPreservePitchChange} />
+        <VarispeedTimecode speed={0.5} enabled onChange={() => {}} preservePitch={preservePitch} onPreservePitchChange={onPreservePitchChange} />
       </ThemeProvider>,
     );
-    fireEvent.contextMenu(container.querySelector('[data-varispeed-timecode]')!);
-    const item = [...document.body.querySelectorAll('.context-menu-item')].find((el) => el.textContent?.includes('Preserve pitch')) as HTMLElement;
-    expect(item).toBeTruthy();
-    // A checkable item: the check slot is there, empty while off
-    expect(item.querySelector('.context-menu-item-checkmark')).not.toBeNull();
-    expect(item.querySelector('.context-menu-item-checkmark')?.children.length).toBe(0);
-    fireEvent.click(item);
-    expect(onPreservePitchChange).toHaveBeenCalledWith(true);
+    fireEvent.click(container.querySelector('[data-varispeed-menu-button]')!);
+    const menu = document.body.querySelector('.value-context-menu') as HTMLElement;
+    const row = (label: string) => [...menu.querySelectorAll('.context-menu-item')].find((el) => el.querySelector('.context-menu-item-label')?.textContent === label) as HTMLElement;
+    const checked = (label: string) => (row(label).querySelector('.context-menu-item-checkmark')?.children.length ?? 0) > 0;
+    return { menu, row, checked, onPreservePitchChange };
+  };
+
+  it('two named choices first, then a divider, then the value items', () => {
+    const { menu } = open(false);
+    const parts = [...menu.querySelectorAll('.context-menu-item, .context-menu-separator')].map((el) =>
+      el.classList.contains('context-menu-separator') ? '—' : el.querySelector('.context-menu-item-label')?.textContent);
+    expect(parts).toEqual(['Keep pitch', 'Pitch follows speed (tape)', '—', 'Enter value…', 'Reset to 100%']);
   });
 
-  it('has no such item when the host offers none', () => {
+  it('exactly one choice is checked: the one in force', () => {
+    const off = open(false);
+    expect(off.checked('Pitch follows speed (tape)')).toBe(true);
+    expect(off.checked('Keep pitch')).toBe(false);
+    cleanup();
+    const on = open(true);
+    expect(on.checked('Keep pitch')).toBe(true);
+    expect(on.checked('Pitch follows speed (tape)')).toBe(false);
+  });
+
+  it('picking a choice sets it; picking the one already in force changes nothing', () => {
+    const off = open(false);
+    fireEvent.click(off.row('Pitch follows speed (tape)'));
+    expect(off.onPreservePitchChange).not.toHaveBeenCalled();
+    cleanup();
+    const again = open(false);
+    fireEvent.click(again.row('Keep pitch'));
+    expect(again.onPreservePitchChange).toHaveBeenCalledWith(true);
+    cleanup();
+    const on = open(true);
+    fireEvent.click(on.row('Pitch follows speed (tape)'));
+    expect(on.onPreservePitchChange).toHaveBeenCalledWith(false);
+  });
+
+  it('with no host for the setting there are no choices, and no divider', () => {
     const { container } = render(<ThemeProvider><VarispeedTimecode speed={1} enabled={false} onChange={() => {}} /></ThemeProvider>);
     fireEvent.contextMenu(container.querySelector('[data-varispeed-timecode]')!);
-    expect([...document.body.querySelectorAll('.context-menu-item')].some((el) => el.textContent?.includes('Preserve pitch'))).toBe(false);
+    const menu = document.body.querySelector('.value-context-menu') as HTMLElement;
+    expect(menu.textContent).not.toContain('Keep pitch');
+    expect(menu.querySelector('.context-menu-separator')).toBeNull();
   });
 });
 

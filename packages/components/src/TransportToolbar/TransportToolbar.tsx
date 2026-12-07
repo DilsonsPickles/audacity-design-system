@@ -57,8 +57,6 @@ export interface TransportToolbarProps {
   onVarispeedChange?: (speed: number) => void;
   /** A speed turned to by the wheel on the chip; stored, the switch untouched */
   onVarispeedDial?: (speed: number) => void;
-  /** The chip's press and the 1× preset */
-  onVarispeedToggle?: (on: boolean) => void;
   /** Which form play-at-speed takes: the timecode (the default since
    *  2026-11-11) or the slider + readout, behind a Debug panel toggle */
   varispeedStyle?: 'timecode' | 'slider';
@@ -383,7 +381,7 @@ function SplitRecordButton({
 export function TransportTools({
   activeMenuItem, workspace,
   hiddenTools = [], onToggleToolVisibility,
-  varispeed = 1, varispeedOn = false, onVarispeedChange, onVarispeedDial, onVarispeedToggle, varispeedStyle = 'timecode', preservePitch = false, onPreservePitchChange,
+  varispeed = 1, varispeedOn = false, onVarispeedChange, onVarispeedDial, varispeedStyle = 'timecode', preservePitch = false, onPreservePitchChange,
   isPlaying, isRecording, onPlay, onStop, onRecord, onSkipToStart, onSkipToEnd, useSplitRecordButton = false, rollInTimeEnabled = false, onToggleRollInTime, snapEnabled = false, onToggleSnap, snapSubdivision = 1, onSnapSubdivisionChange, snapTriplet = false, onToggleSnapTriplet, snapMode = 'musical', onSnapModeChange,
   loopRegionEnabled, loopRegionStart, loopRegionEnd,
   setLoopRegionEnabled, setLoopRegionStart, setLoopRegionEnd,
@@ -647,7 +645,7 @@ export function TransportTools({
       // third row, 2026-10-15)
       case 'varispeed': return show('varispeed') && onVarispeedChange
         ? varispeedStyle === 'timecode'
-          ? <VarispeedTimecode speed={varispeed} enabled={varispeedOn} onChange={onVarispeedChange} onToggle={onVarispeedToggle ? () => onVarispeedToggle(!varispeedOn) : undefined} preservePitch={preservePitch} onPreservePitchChange={onPreservePitchChange} />
+          ? <VarispeedTimecode speed={varispeed} enabled={varispeedOn} onChange={onVarispeedChange} preservePitch={preservePitch} onPreservePitchChange={onPreservePitchChange} />
           : <VarispeedControl speed={varispeed} enabled={varispeedOn} onChange={onVarispeedChange} onDial={onVarispeedDial ?? onVarispeedChange} />
         : null;
       case 'timecode': return show('timecode')
