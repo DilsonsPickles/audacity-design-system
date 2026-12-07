@@ -10,25 +10,28 @@
  * name and the "%" unit in the timecode's unit type (TimeCodeUnit — the
  * font "bpm" is set in), the number in the bold Lato digits ZERO-PADDED TO
  * THREE ("001"–"300", tabular figures) so it never changes width, and the
- * up/down arrow column on the right edge. THE DIGITS ARE THE TIMECODE'S
+ * chevron column on the right edge (until 2026-12-08 an up/down arrow pair
+ * stepping a tenth with hold-to-repeat). THE DIGITS ARE THE TIMECODE'S
  * CELLS (the same day, "separate unit containers like the main timecode"):
  * a click on a digit edits that digit, and a DOUBLE-CLICK on the face
- * (not on "Speed") types a new percent (Enter commits, Escape cancels); the arrows step a TENTH (the
- * − / = keys' step, on the tenths grid), with BpmStepper's hold-to-repeat;
- * with the stepper focused ↑ ↓ step a tenth, Shift a hundredth, and Enter
- * types. Right-click: "Enter value…" (the typed field) / "Reset to 100%".
- * "Speed" IS ONLY A NAME (2026-12-07): from 2026-11-11 a click on it was
- * the 0 key's 100% toggle; the 0 key and Reset to 100% still do that.
- * "SPEED ▾" OPENS THE CONTROL'S MENU (2026-12-08, a trial; from 2026-12-07
- * a caret on the face's LEFT did — "Preserve pitch" lived only behind a
- * right-click, "I actually forgot we had a right click menu on that control
- * and therein lies the problem" — then "is it weird having the chevron on
- * the left?"): the name with a caret after it is one button, opening the
- * same menu the right-click does, under it. NO LAMP (the same day, "I don't want
+ * (not on "Speed") types a new percent (Enter commits, Escape cancels);
+ * with the stepper focused ↑ ↓ step a tenth (the − / = keys' step, on the
+ * tenths grid), Shift a hundredth, and Enter types. The right-click opens
+ * the chevron's menu. "Speed" IS ONLY A NAME (2026-12-07): from 2026-11-11
+ * a click on it was the 0 key's 100% toggle; the 0 key still does that.
+ * A CHEVRON ON THE RIGHT OPENS THE CONTROL'S MENU (2026-12-08, "both bpm
+ * and speed lose their stepper icons and have the chevron on the right" —
+ * BpmStepper's chevron column, where the up/down arrows were; before it
+ * "Speed ▾" was the button for a day, and from 2026-12-07 a caret on the
+ * face's LEFT, because "Preserve pitch" lived only behind a right-click).
+ * The menu leads with SPEEDS — 25, 50, 75, 100, 200% (`VARISPEED_MENU_PRESETS`),
+ * the one in use checked — then "Preserve pitch", then "Enter value…";
+ * 100% is a speed there, so there is no "Reset to 100%". "Speed" is a name,
+ * a section of its own before the number. NO LAMP (2026-12-07, "I don't want
  * Speed to change colour when it's live"): "Speed" keeps the unit colour
  * whatever the speed; `data-varispeed-active` stays as a marker only.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { TimeCodeUnit } from '../TimeCode/TimeCodeUnit';
 import { TimeCodeNumber, padDigits } from '../TimeCode/TimeCodeNumber';
@@ -37,7 +40,6 @@ import { useValueContextMenu } from '../hooks/useValueContextMenu';
 import { Icon } from '../Icon';
 import {
   speedToSlider, sliderToSpeed, stepVarispeed, stepVarispeedFine, formatVarispeedPercent,
-  VARISPEED_MIN, VARISPEED_MAX,
 } from './VarispeedControl';
 import '../BpmStepper/BpmStepper.css';
 import './VarispeedControl.css';
@@ -45,8 +47,9 @@ import './VarispeedControl.css';
 /** "001"–"300": the percent zero-padded to three, so the face never changes width */
 export const formatVarispeedDigits3 = (speed: number) => String(speedToSlider(speed)).padStart(3, '0');
 
-const HOLD_INITIAL_DELAY = 320;
-const HOLD_REPEAT_INTERVAL = 65;
+/** The menu's speeds, in percent (2026-12-08, "some default values like
+ *  25, 50, 75, 100, 200") */
+export const VARISPEED_MENU_PRESETS = [25, 50, 75, 100, 200] as const;
 
 export interface VarispeedTimecodeProps {
   /** The speed the engine runs at */
@@ -65,11 +68,6 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
   const { theme } = useTheme();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
-  const holdTimerRef = useRef<number | null>(null);
-  const holdIntervalRef = useRef<number | null>(null);
-  // The hold repeats from the speed it has reached, not the one it began at
-  const speedRef = useRef(speed);
-  useEffect(() => { speedRef.current = speed; }, [speed]);
 
   // BpmStepper's dark variant, token for token
   const style = {
@@ -85,8 +83,6 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
   } as React.CSSProperties;
 
   const percent = formatVarispeedPercent(speed);
-  const atMin = speed <= VARISPEED_MIN + 0.0005;
-  const atMax = speed >= VARISPEED_MAX - 0.0005;
 
   const beginEdit = () => {
     setDraft(padDigits(speedToSlider(speed), 3));
@@ -99,32 +95,22 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
   };
 
   const valueMenu = useValueContextMenu({
-    onEnterValue: beginEdit, onReset: () => onChange(1), resetLabel: '100%',
-    // THE MENU LEADS WITH THE PITCH SETTING (2026-12-07): one checkable
-    // "Preserve pitch", the Preferences checkbox's name ("why can't it just
-    // be a toggle?" — two named modes, Logic's way, were tried first; Logic
-    // has three, we have two states)
-    choices: onPreservePitchChange
-      ? [{ label: 'Preserve pitch', checked: !!preservePitch, onSelect: () => onPreservePitchChange(!preservePitch) }]
-      : undefined,
+    onEnterValue: beginEdit,
+    // THE SPEEDS FIRST, then the pitch setting (2026-12-08): 100% is one of
+    // the speeds, so there is no "Reset to 100%"; the 0 key still toggles it.
+    // "Preserve pitch" is one checkable item, the Preferences checkbox's name
+    // ("why can't it just be a toggle?", 2026-12-07)
+    choices: [
+      ...VARISPEED_MENU_PRESETS.map((pct) => ({
+        label: `${pct}%`,
+        checked: speedToSlider(speed) === pct,
+        onSelect: () => onChange(sliderToSpeed(pct)),
+      })),
+      ...(onPreservePitchChange
+        ? ['divider' as const, { label: 'Preserve pitch', checked: !!preservePitch, onSelect: () => onPreservePitchChange(!preservePitch) }]
+        : []),
+    ],
   });
-
-  const stepBy = (direction: 1 | -1) => {
-    const next = stepVarispeed(speedRef.current, direction);
-    speedRef.current = next;
-    onChange(next);
-  };
-  const stopHold = () => {
-    if (holdTimerRef.current !== null) { window.clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
-    if (holdIntervalRef.current !== null) { window.clearInterval(holdIntervalRef.current); holdIntervalRef.current = null; }
-  };
-  const startHold = (direction: 1 | -1) => {
-    stepBy(direction);
-    holdTimerRef.current = window.setTimeout(() => {
-      holdIntervalRef.current = window.setInterval(() => stepBy(direction), HOLD_REPEAT_INTERVAL);
-    }, HOLD_INITIAL_DELAY);
-  };
-  useEffect(() => stopHold, []);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (editing) return;
@@ -139,24 +125,6 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
       beginEdit();
     }
   };
-
-  const arrow = (direction: 1 | -1) => (
-    <button
-      type="button"
-      className={`bpm-stepper__arrow bpm-stepper__arrow--${direction > 0 ? 'up' : 'down'}`}
-      aria-label={direction > 0 ? 'Faster' : 'Slower'}
-      tabIndex={-1}
-      disabled={direction > 0 ? atMax : atMin}
-      onPointerDown={(e) => { e.preventDefault(); startHold(direction); }}
-      onPointerUp={stopHold}
-      onPointerLeave={stopHold}
-      onPointerCancel={stopHold}
-    >
-      <svg width="8" height="6" viewBox="0 0 8 6" aria-hidden="true">
-        <path d={direction > 0 ? 'M4 0L8 6H0L4 0Z' : 'M4 6L0 0H8L4 6Z'} fill="currentColor" />
-      </svg>
-    </button>
-  );
 
   return (
     <div
@@ -176,34 +144,12 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
       onContextMenu={valueMenu.onContextMenu}
     >
       {valueMenu.menu}
-      {/* "SPEED ▾" IS THE MENU BUTTON (2026-12-08, a trial against the
-          caret on the left): the name with a caret after it opens the menu
-          the right-click does, under it. Never the 100% toggle (2026-12-07,
-          "remove Speed click functionality"; the 0 key and Reset to 100% do
-          that), and a double-click on it types nothing. A SECTION OF ITS OWN
-          (the same day, "a separator between speed and the 100% so it reads
-          as two sections"): the stepper's 1px seam between it and the number,
-          as between the number and the arrows */}
-      <button
-        type="button"
-        className="varispeed-timecode__label"
-        data-varispeed-label
-        data-varispeed-menu-button
-        aria-label="Playback speed options"
-        aria-haspopup="menu"
-        aria-expanded={valueMenu.open}
-        tabIndex={-1}
-        onClick={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          valueMenu.openAt(rect.left, rect.bottom);
-        }}
-        onDoubleClick={(e) => e.stopPropagation()}
-      >
+      {/* "Speed" is the control's NAME, a section of its own before the
+          number (2026-12-08); never the 100% toggle (2026-12-07, "remove
+          Speed click functionality"; the 0 key does that) */}
+      <span className="varispeed-timecode__label" data-varispeed-label>
         <TimeCodeUnit unit="speed" className="varispeed-timecode__name" />
-        <span className="varispeed-timecode__caret" data-varispeed-caret aria-hidden="true">
-          <Icon name="caret-down" size={16} />
-        </span>
-      </button>
+      </span>
       <div className="bpm-stepper__display" data-varispeed-display onDoubleClick={(e) => { e.preventDefault(); beginEdit(); }}>
         {editing ? (
           <TimeCodeNumberField
@@ -222,10 +168,22 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
         )}
         <TimeCodeUnit unit="percent" />
       </div>
-      <div className="bpm-stepper__arrows">
-        {arrow(1)}
-        {arrow(-1)}
-      </div>
+      <button
+        type="button"
+        className="bpm-stepper__menu-button"
+        data-varispeed-menu-button
+        aria-label="Playback speed options"
+        aria-haspopup="menu"
+        aria-expanded={valueMenu.open}
+        tabIndex={-1}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          valueMenu.openAt(rect.left, rect.bottom);
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        <Icon name="caret-down" size={16} />
+      </button>
     </div>
   );
 }

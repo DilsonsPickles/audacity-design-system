@@ -33,10 +33,10 @@ describe('VarispeedTimecode — play-at-speed as a timecode (2026-11-11)', () =>
     expect(root.getAttribute('aria-valuetext')).toBe('50%');
   });
 
-  it('the arrows step a tenth; ↑ ↓ a tenth, Shift a hundredth', () => {
+  it('no stepper arrows (2026-12-08); ↑ ↓ on the focused control step a tenth, Shift a hundredth', () => {
     const { root, onChange } = mount(1);
-    fireEvent.pointerDown(root.querySelector('.bpm-stepper__arrow--up')!);
-    fireEvent.pointerUp(root.querySelector('.bpm-stepper__arrow--up')!);
+    expect(root.querySelector('.bpm-stepper__arrow')).toBeNull();
+    fireEvent.keyDown(root, { key: 'ArrowUp' });
     expect(onChange).toHaveBeenLastCalledWith(1.1);
     fireEvent.keyDown(root, { key: 'ArrowDown' });
     expect(onChange).toHaveBeenLastCalledWith(0.9);
@@ -95,7 +95,7 @@ describe('VarispeedTimecode — NO LAMP (2026-12-07, "I don\'t want Speed to cha
   });
 });
 
-describe('VarispeedTimecode — "Speed ▾" opens the control\'s menu (2026-12-08, a trial against the caret on the left, "yes, try Speed ▾")', () => {
+describe('VarispeedTimecode — a CHEVRON ON THE RIGHT opens the menu (2026-12-08, "both bpm and speed lose their stepper icons and have the chevron on the right")', () => {
   const withPitch = (onPreservePitchChange = vi.fn(), onChange = vi.fn()) => {
     const { container } = render(
       <ThemeProvider>
@@ -107,30 +107,24 @@ describe('VarispeedTimecode — "Speed ▾" opens the control\'s menu (2026-12-0
   };
   const items = () => [...document.body.querySelectorAll('.context-menu-item')].map((el) => el.querySelector('.context-menu-item-label')?.textContent ?? el.textContent);
 
-  it('the name IS the menu button: "Speed" then a caret, one button that says it opens a menu', () => {
-    const { button } = withPitch();
+  it('the last section is the chevron, a button that says it opens a menu', () => {
+    const { root, button } = withPitch();
     expect(button).not.toBeNull();
     expect(button.tagName).toBe('BUTTON');
-    expect(button.hasAttribute('data-varispeed-label')).toBe(true);
-    expect(button.textContent).toContain('Speed');
-    expect(button.querySelector('[data-varispeed-caret]')).not.toBeNull();
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
     expect(button.getAttribute('aria-label')).toBe('Playback speed options');
-  });
-
-  it('there is no caret on the left any more: the face starts with "Speed ▾"', () => {
-    const { root } = withPitch();
+    expect(root.lastElementChild).toBe(button);
     expect(root.querySelectorAll('[data-varispeed-menu-button]')).toHaveLength(1);
-    expect(root.querySelector('.varispeed-timecode__menu-button')).toBeNull();
   });
 
-  it('"Speed ▾" is a SECTION of its own, the stepper\'s seam between it and the number (2026-12-08, "a separator between speed and the 100% so it reads as two sections")', () => {
-    const { root, button } = withPitch();
+  it('"Speed" is a name again, its own section before the number, with no caret', () => {
+    const { root } = withPitch();
+    const label = root.querySelector('[data-varispeed-label]') as HTMLElement;
     const display = root.querySelector('[data-varispeed-display]') as HTMLElement;
-    expect(button.parentElement).toBe(root);
-    expect(display.contains(button)).toBe(false);
-    const sections = [...root.children].filter((el) => !el.classList.contains('value-context-menu'));
-    expect(sections.indexOf(button)).toBe(sections.indexOf(display) - 1);
+    expect(label.tagName).not.toBe('BUTTON');
+    expect(label.querySelector('[data-varispeed-caret]')).toBeNull();
+    expect(label.parentElement).toBe(root);
+    expect(label.nextElementSibling).toBe(display);
   });
 
   it('a press opens the same menu the right-click does', () => {
@@ -141,7 +135,7 @@ describe('VarispeedTimecode — "Speed ▾" opens the control\'s menu (2026-12-0
     expect(button.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('a press changes nothing on its own: not the speed, not the 100% toggle; a double-click opens no text field', () => {
+  it('a press changes nothing on its own; a double-click on it opens no text field', () => {
     const { root, button, onChange } = withPitch();
     fireEvent.click(button, { detail: 1 });
     fireEvent.doubleClick(button);
@@ -170,11 +164,11 @@ describe('VarispeedTimecode — THE MENU LEADS WITH A "Preserve pitch" TOGGLE (2
     return { menu, row, checked, onPreservePitchChange };
   };
 
-  it('the toggle first, then a divider, then the value items', () => {
+  it('the speeds first, then the pitch toggle, then Enter value… (100% is a speed, so no "Reset to 100%")', () => {
     const { menu } = open(false);
     const parts = [...menu.querySelectorAll('.context-menu-item, .context-menu-separator')].map((el) =>
       el.classList.contains('context-menu-separator') ? '—' : el.querySelector('.context-menu-item-label')?.textContent);
-    expect(parts).toEqual(['Preserve pitch', '—', 'Enter value…', 'Reset to 100%']);
+    expect(parts).toEqual(['25%', '50%', '75%', '100%', '200%', '—', 'Preserve pitch', '—', 'Enter value…']);
   });
 
   it('checked while the preference is on, and a press turns it over', () => {
@@ -189,12 +183,41 @@ describe('VarispeedTimecode — THE MENU LEADS WITH A "Preserve pitch" TOGGLE (2
     expect(on.onPreservePitchChange).toHaveBeenCalledWith(false);
   });
 
-  it('with no host for the setting there is no toggle, and no divider', () => {
+  it('with no host for the setting there is no toggle: the speeds, one divider, Enter value…', () => {
     const { container } = render(<ThemeProvider><VarispeedTimecode speed={1} enabled={false} onChange={() => {}} /></ThemeProvider>);
     fireEvent.contextMenu(container.querySelector('[data-varispeed-timecode]')!);
     const menu = document.body.querySelector('.value-context-menu') as HTMLElement;
     expect(menu.textContent).not.toContain('Preserve pitch');
-    expect(menu.querySelector('.context-menu-separator')).toBeNull();
+    expect(menu.querySelectorAll('.context-menu-separator')).toHaveLength(1);
+  });
+});
+
+describe('VarispeedTimecode — THE MENU OFFERS SPEEDS: 25, 50, 75, 100, 200% (2026-12-08)', () => {
+  const openAt = (speed: number, onChange = vi.fn()) => {
+    const { container } = render(<ThemeProvider><VarispeedTimecode speed={speed} enabled={speed !== 1} onChange={onChange} /></ThemeProvider>);
+    fireEvent.click(container.querySelector('[data-varispeed-menu-button]')!);
+    const menu = document.body.querySelector('.value-context-menu') as HTMLElement;
+    const row = (label: string) => [...menu.querySelectorAll('.context-menu-item')].find((el) => el.querySelector('.context-menu-item-label')?.textContent === label) as HTMLElement;
+    const checked = () => [...menu.querySelectorAll('.context-menu-item')].filter((el) => (el.querySelector('.context-menu-item-checkmark')?.children.length ?? 0) > 0).map((el) => el.querySelector('.context-menu-item-label')?.textContent);
+    return { row, checked, onChange };
+  };
+
+  it('the speed in use is checked; one between them checks none', () => {
+    expect(openAt(1).checked()).toEqual(['100%']);
+    cleanup();
+    expect(openAt(0.5).checked()).toEqual(['50%']);
+    cleanup();
+    expect(openAt(0.87).checked()).toEqual([]);
+  });
+
+  it('a pick sets that speed', () => {
+    const { row, onChange } = openAt(1);
+    fireEvent.click(row('25%'));
+    expect(onChange).toHaveBeenCalledWith(0.25);
+    cleanup();
+    const again = openAt(0.5);
+    fireEvent.click(again.row('200%'));
+    expect(again.onChange).toHaveBeenCalledWith(2);
   });
 });
 

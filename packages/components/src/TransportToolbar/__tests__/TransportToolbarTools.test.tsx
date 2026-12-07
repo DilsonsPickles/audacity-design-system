@@ -57,12 +57,12 @@ const renderToolbar = (workspace: Workspace, hiddenTools: string[], extra: Parti
 describe('BPM is a Customise-toolbar tool in every workspace (2026-11-04)', () => {
   it.each(['classic', 'spectral-editing', 'modern', 'music'] as Workspace[])('%s: shown when its row is on', (workspace) => {
     const { container } = renderToolbar(workspace, []);
-    expect(container.querySelector('[aria-label="Increase BPM"]')).toBeTruthy();
+    expect(container.querySelector('[aria-label="Tempo options"]')).toBeTruthy();
   });
 
   it.each(['classic', 'music'] as Workspace[])('%s: gone when its row is off', (workspace) => {
     const { container } = renderToolbar(workspace, ['bpm']);
-    expect(container.querySelector('[aria-label="Increase BPM"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Tempo options"]')).toBeNull();
   });
 });
 

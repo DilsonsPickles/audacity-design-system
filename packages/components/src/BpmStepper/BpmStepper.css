@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: stretch;
   /* 1px gap shows the parent (toolbar) bg through, acting as the visual
-     separator between the digits and the up/down arrow column — same trick
+     separator between the digits and the chevron column — same trick
      as the TimeCode component. 28px total (border included) lines up with
      the TimeCode selector and the 28px toolbar buttons. */
   gap: 1px;
@@ -94,42 +94,31 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Up/down arrow column. Separator from the digits is handled by the outer
-   container's `gap: 1px`, so no border-left here. `gap: 1px` between the
-   two arrow buttons gives the same toolbar-bg-through-the-seam look as the
-   outer container. */
-.bpm-stepper__arrows {
-  display: flex;
-  flex-direction: column;
-  justify-content: stretch;
-  width: 16px;
-  flex-shrink: 0;
-  gap: 1px;
-}
-
-.bpm-stepper__arrow {
-  flex: 1 1 0;
+/* THE CHEVRON ON THE RIGHT (2026-12-08) — the main timecode's caret
+   column (.timecode__format-button): 16px on the dark face, the stepper's
+   1px seam before it; opens the control's menu. The up/down arrow pair it
+   replaced lived here. Shared by the play-at-speed timecode. */
+.bpm-stepper__menu-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--timecode-bg);
-  border: 0;
+  flex-shrink: 0;
+  width: 16px;
   padding: 0;
   margin: 0;
+  border: 0;
+  background: var(--timecode-bg);
   color: var(--timecode-text);
   cursor: pointer;
   transition: background-color 0.12s ease;
 }
 
-.bpm-stepper__arrow:hover:not(:disabled) {
+.bpm-stepper__menu-button:hover:not(:disabled),
+.bpm-stepper__menu-button[aria-expanded="true"] {
   background-color: var(--timecode-hover);
 }
 
-.bpm-stepper__arrow:active:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.08);
-}
-
-.bpm-stepper__arrow:disabled {
+.bpm-stepper__menu-button:disabled {
   opacity: 0.4;
   cursor: default;
 }

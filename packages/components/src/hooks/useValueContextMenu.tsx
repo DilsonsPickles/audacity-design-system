@@ -18,11 +18,14 @@ export interface ValueContextMenuOptions {
   resetLabel?: string;
   /** The menu does not open (a disabled control) */
   disabled?: boolean;
-  /** A control's own settings, checkable, as the menu's FIRST items with a
+  /** A control's own choices, checkable, as the menu's FIRST items with a
    *  divider after them (play-at-speed's "Preserve pitch", 2026-12-07;
-   *  until then at the menu's foot) */
-  choices?: ReadonlyArray<{ label: string; checked: boolean; onSelect: () => void }>;
+   *  until then at the menu's foot). A `'divider'` entry splits them into
+   *  groups (the speed presets above the pitch toggle, 2026-12-08) */
+  choices?: ReadonlyArray<ValueMenuChoice | 'divider'>;
 }
+
+export interface ValueMenuChoice { label: string; checked: boolean; onSelect: () => void }
 
 export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'default', disabled = false, choices }: ValueContextMenuOptions) {
   const [open, setOpen] = React.useState(false);
@@ -36,7 +39,7 @@ export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'defau
     setOpen(true);
   }, [disabled]);
   /** Opens the menu at a point — for a control's own menu BUTTON (the
-   *  speed timecode's caret, 2026-12-07), under it rather than at a pointer */
+   *  speed and BPM timecodes' chevrons), under it rather than at a pointer */
   const openAt = React.useCallback((x: number, y: number) => {
     if (disabled) return;
     setPos({ x, y });
@@ -44,8 +47,9 @@ export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'defau
   }, [disabled]);
   const menu = (
     <ContextMenu isOpen={open} onClose={close} x={pos.x} y={pos.y} className="value-context-menu">
-      {choices?.map((c) => (
-        <ContextMenuItem key={c.label} label={c.label} checked={c.checked} onClick={c.onSelect} onClose={close} />
+      {choices?.map((c, i) => (c === 'divider'
+        ? <div key={`divider-${i}`} className="context-menu-separator" />
+        : <ContextMenuItem key={c.label} label={c.label} checked={c.checked} onClick={c.onSelect} onClose={close} />
       ))}
       {choices && choices.length > 0 && <div className="context-menu-separator" />}
       <ContextMenuItem label="Enter value…" onClick={onEnterValue} onClose={close} />
