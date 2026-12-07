@@ -102,6 +102,16 @@
   box-shadow: 0 0 0 2px #000;
 }
 
+/* …and it is drawn ONCE (2026-12-07, "some weirdness going on here"): the
+   header's own bars (TrackControlPanel.css, straight lines across its top
+   and bottom) lie exactly under this outline's top and bottom, but their
+   square ends stuck out past its rounded corners as ticks. Here the
+   outline is the frame; the bars stay for a header outside this panel. */
+.track-control-side-panel__track .track-control-panel.track-control-panel--container-focused::before,
+.track-control-side-panel__track .track-control-panel.track-control-panel--container-focused::after {
+  content: none;
+}
+
 /* Ensure TrackControlPanel fills the ResizablePanel container */
 .track-control-side-panel__track .resizable-panel__content {
   height: 100%;

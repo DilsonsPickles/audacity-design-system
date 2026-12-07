@@ -35,4 +35,16 @@ describe('THE TRACK HAS NO PERSISTENT FOCUS OUTLINE (2026-12-07, "remove the inf
     expect(header).toMatch(/(?<![\w-])\.track-control-panel--container-focused::before/);
     expect(ruler).toMatch(/(?<![\w-])\.vertical-ruler-panel__track--container-focused::before/);
   });
+
+  // "Some weirdness going on here" (a screenshot of a keyboard-focused
+  // header): in the side panel the header drew its frame TWICE — the
+  // rounded outline round the card, and the header's own straight bars
+  // across its top and bottom — so the bars' square ends stuck out past
+  // the rounded corners as ticks
+  it('in the side panel the header\'s keyboard frame is drawn ONCE: the rounded outline, not the straight bars over it', () => {
+    expect(sidePanel).toMatch(/outline:\s*1px solid #fff/);
+    const off = /\.track-control-side-panel__track \.track-control-panel\.track-control-panel--container-focused::before,\s*\.track-control-side-panel__track \.track-control-panel\.track-control-panel--container-focused::after\s*\{([^}]*)\}/.exec(sidePanel);
+    expect(off).not.toBeNull();
+    expect(off![1]).toMatch(/content:\s*none/);
+  });
 });
