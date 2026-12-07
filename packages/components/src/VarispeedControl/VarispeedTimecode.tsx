@@ -19,11 +19,12 @@
  * types. Right-click: "Enter value…" (the typed field) / "Reset to 100%".
  * "Speed" IS ONLY A NAME (2026-12-07): from 2026-11-11 a click on it was
  * the 0 key's 100% toggle; the 0 key and Reset to 100% still do that.
- * A CARET ON THE LEFT OPENS THE CONTROL'S MENU (2026-12-07: "Preserve
- * pitch" lived only behind a right-click — "I actually forgot we had a
- * right click menu on that control and therein lies the problem"): the
- * main timecode's caret, on the other side, opening the same menu the
- * right-click does, under the caret. NO LAMP (the same day, "I don't want
+ * "SPEED ▾" OPENS THE CONTROL'S MENU (2026-12-08, a trial; from 2026-12-07
+ * a caret on the face's LEFT did — "Preserve pitch" lived only behind a
+ * right-click, "I actually forgot we had a right click menu on that control
+ * and therein lies the problem" — then "is it weird having the chevron on
+ * the left?"): the name with a caret after it is one button, opening the
+ * same menu the right-click does, under it. NO LAMP (the same day, "I don't want
  * Speed to change colour when it's live"): "Speed" keeps the unit colour
  * whatever the speed; `data-varispeed-active` stays as a marker only.
  */
@@ -175,29 +176,32 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
       onContextMenu={valueMenu.onContextMenu}
     >
       {valueMenu.menu}
-      <button
-        type="button"
-        className="varispeed-timecode__menu-button"
-        data-varispeed-menu-button
-        aria-label="Playback speed options"
-        aria-haspopup="menu"
-        aria-expanded={valueMenu.open}
-        tabIndex={-1}
-        onClick={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          valueMenu.openAt(rect.left, rect.bottom);
-        }}
-        onDoubleClick={(e) => e.stopPropagation()}
-      >
-        <Icon name="caret-down" size={16} color="#f4f5f9" />
-      </button>
       <div className="bpm-stepper__display" data-varispeed-display onDoubleClick={(e) => { e.preventDefault(); beginEdit(); }}>
-        {/* "Speed" is only the control's NAME (2026-12-07, "remove Speed
-            click functionality"; from 2026-11-11 a click on it was the 0
-            key's 100% toggle, which the 0 key and Reset to 100% still do) */}
-        <span className="varispeed-timecode__label" data-varispeed-label>
+        {/* "SPEED ▾" IS THE MENU BUTTON (2026-12-08, a trial against the
+            caret on the left): the name with a caret after it opens the
+            menu the right-click does, under it. Never the 100% toggle
+            (2026-12-07, "remove Speed click functionality"; the 0 key and
+            Reset to 100% do that), and a double-click on it types nothing */}
+        <button
+          type="button"
+          className="varispeed-timecode__label"
+          data-varispeed-label
+          data-varispeed-menu-button
+          aria-label="Playback speed options"
+          aria-haspopup="menu"
+          aria-expanded={valueMenu.open}
+          tabIndex={-1}
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            valueMenu.openAt(rect.left, rect.bottom);
+          }}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
           <TimeCodeUnit unit="speed" className="varispeed-timecode__name" />
-        </span>
+          <span className="varispeed-timecode__caret" data-varispeed-caret aria-hidden="true">
+            <Icon name="caret-down" size={16} />
+          </span>
+        </button>
         {editing ? (
           <TimeCodeNumberField
             className="bpm-stepper__input"
