@@ -149,7 +149,10 @@
    track holds keyboard focus the black-and-white frame takes its place. */
 .track-control-panel__stroke {
   position: absolute;
-  inset: 0;
+  /* OUTSET by its own 1px on the top, left and bottom (the same day, with
+     the lane's lines, which had been overlapping clips): level with the
+     lane's, in the gap round the row */
+  inset: -1px 0 -1px -1px;
   border: 1px solid var(--tcp-stroke, var(--tcp-outline));
   border-right: none;
   border-radius: var(--tcp-radius-md) 0 0 var(--tcp-radius-md);

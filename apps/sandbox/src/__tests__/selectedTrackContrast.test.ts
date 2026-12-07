@@ -101,10 +101,18 @@ describe('EVERY TRACK IS OUTLINED, THE SELECTED ONE STRONGLY (2026-12-07, "perha
     expect(header).not.toMatch(/\.track-control-panel:not\(\.track-control-panel--folder\)\s*\{[^}]*outline:/);
   });
 
-  it('the lane: a line along its top and bottom only, drawn under its clips', () => {
-    expect(block(track, '.track')).toMatch(/box-shadow:\s*inset 0 1px 0 var\(--track-outline[,)][^;]*,\s*inset 0 -1px 0 var\(--track-outline[,)]/);
-    expect(block(track, '.track--selected')).toMatch(/box-shadow:\s*inset 0 1px 0 var\(--track-outline-selected[,)][^;]*,\s*inset 0 -1px 0 var\(--track-outline-selected[,)]/);
-    expect(track).not.toMatch(/inset 0 0 0 1px var\(--track-outline/);
+  // OUTSET (the same day, "can we make the outline outset? Because right
+  // now it's overlapping clips"): the lines sit in the gap round the row,
+  // never on the lane, so a clip is never drawn over or under one
+  it('the lane: a line just above and just below it, outside the lane', () => {
+    expect(block(track, '.track')).toMatch(/box-shadow:\s*0 -1px 0 var\(--track-outline[,)][^;]*,\s*0 1px 0 var\(--track-outline[,)]/);
+    expect(block(track, '.track--selected')).toMatch(/box-shadow:\s*0 -1px 0 var\(--track-outline-selected[,)][^;]*,\s*0 1px 0 var\(--track-outline-selected[,)]/);
+    expect(track).not.toMatch(/inset [^;]*var\(--track-outline/);
+  });
+
+  it('the header\'s and the ruler row\'s strokes sit outside too, level with the lane\'s', () => {
+    expect(block(header, '.track-control-panel__stroke')).toMatch(/inset:\s*-1px 0 -1px -1px/);
+    expect(block(ruler, '.vertical-ruler-panel__track-stroke')).toMatch(/inset:\s*-1px 0/);
   });
 
   it('the ruler row closes the frame: top, right and bottom, none on its left', () => {

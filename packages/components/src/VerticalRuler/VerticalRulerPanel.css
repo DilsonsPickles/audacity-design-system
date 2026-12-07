@@ -58,7 +58,9 @@
    collapsed group) or a group's own row. */
 .vertical-ruler-panel__track-stroke {
   position: absolute;
-  inset: 0;
+  /* its top and bottom OUTSET by 1px, level with the lane's lines; the
+     right-hand side stays on the column's own edge */
+  inset: -1px 0;
   border: 1px solid var(--panel-track-outline, rgba(255, 255, 255, 0.2));
   border-left: none;
   pointer-events: none;
