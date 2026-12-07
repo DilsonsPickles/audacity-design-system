@@ -95,7 +95,7 @@ describe('ONLY THE SELECTED TRACK IS OUTLINED (2026-12-07, "perhaps we only show
   it('the header: no stroke at rest; selected, one on its top, left and bottom, none on its right, outside the card', () => {
     const stroke = block(header, '.track-control-panel__stroke');
     expect(stroke).toMatch(/display:\s*none/);
-    expect(stroke).toMatch(/border:\s*1px solid var\(--tcp-outline-selected\)/);
+    expect(stroke).toMatch(/border:\s*1px solid color-mix\(in srgb, var\(--tcp-outline-selected\) \d+%, transparent\)/);
     expect(stroke).toMatch(/border-right:\s*none/);
     expect(stroke).toMatch(/inset:\s*-1px 0 -1px -1px/);
     expect(header).toMatch(/\.track-control-panel--active\s+\.track-control-panel__stroke\s*\{[^}]*display:\s*block/);
@@ -153,6 +153,34 @@ describe('ONLY THE SELECTED TRACK IS OUTLINED (2026-12-07, "perhaps we only show
     it('the ruler row: the joined side has no stroke, so the right line runs on unbroken', () => {
       expect(rule(ruler, '.vertical-ruler-panel__track--joins-above .vertical-ruler-panel__track-stroke')).toMatch(/border-top:\s*none/);
       expect(rule(ruler, '.vertical-ruler-panel__track--joins-below .vertical-ruler-panel__track-stroke')).toMatch(/border-bottom:\s*none/);
+    });
+  });
+
+  // "We definitely need to soften the outline because it's going to fight
+  // with the ACTUAL tabbing focus outline so we'll be back at square one":
+  // the keyboard's frame is 2px of full black and white; the selection's is
+  // one soft line, never more than half strength
+  describe('the selection outline is SOFT, so it never reads as the keyboard\'s focus frame', () => {
+    const alphas = (css: string, name: string) =>
+      Array.from(css.matchAll(new RegExp(`var\\(${name}, rgba\\(255, 255, 255, ([\\d.]+)\\)\\)`, 'g'))).map((m) => +m[1]);
+
+    it('the header: the text colour at half strength or less', () => {
+      const mix = /color-mix\(in srgb, var\(--tcp-outline-selected\) (\d+)%, transparent\)/.exec(header);
+      expect(mix).not.toBeNull();
+      expect(+mix![1]).toBeLessThanOrEqual(50);
+      expect(+mix![1]).toBeGreaterThanOrEqual(25);
+    });
+
+    it('the lane: a white wash at half strength or less, the same on every line it draws', () => {
+      const found = alphas(track, '--track-outline-selected');
+      expect(found).toHaveLength(4);
+      expect(new Set(found).size).toBe(1);
+      expect(found[0]).toBeLessThanOrEqual(0.5);
+      expect(found[0]).toBeGreaterThanOrEqual(0.25);
+    });
+
+    it('the ruler row: the lane\'s wash', () => {
+      expect(alphas(ruler, '--panel-track-outline-selected')).toEqual([alphas(track, '--track-outline-selected')[0]]);
     });
   });
 });
