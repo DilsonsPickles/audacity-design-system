@@ -2387,6 +2387,39 @@ describe('Track management', () => {
 // ---------------------------------------------------------------------------
 
 describe('Focus routing', () => {
+  it('after a MOUSE CLICK on a toolbar button Up / Down move between tracks; a toolbar reached by keyboard keeps its arrows (2026-12-07)', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await addTrackType(container, 'Mono');
+    await waitFor(() => expect(trackPanelNames(container)).toContain('Mono 1'));
+    await addTrackType(container, 'Mono');
+    await waitFor(() => expect(trackPanelNames(container)).toContain('Mono 2'));
+
+    const lane = (index: number) => container.querySelector(`.track-wrapper[data-track-index="${index}"]`) as HTMLElement;
+    const zoomIn = container.querySelector('.transport-toolbar button[aria-label="Zoom in"]') as HTMLElement;
+    expect(zoomIn).not.toBeNull();
+    const focusedLane = () => [0, 1].find((i) => lane(i).querySelector('.track') === document.activeElement);
+
+    // a CLICK on Zoom in leaves the focus on that button…
+    fireEvent.mouseDown(zoomIn);
+    act(() => { zoomIn.focus(); });
+    // …and Down goes to the tracks, with the keyboard's outline
+    fireEvent.keyDown(zoomIn, { key: 'ArrowDown' });
+    await waitFor(() => {
+      const index = focusedLane();
+      expect(index).toBeDefined();
+      expect(lane(index!).classList.contains('track-wrapper--container-focused')).toBe(true);
+    });
+
+    // reached by KEYBOARD, the toolbar keeps its arrows: the focus stays in it
+    fireEvent.keyDown(document, { key: 'Tab' });
+    act(() => { zoomIn.focus(); });
+    fireEvent.keyDown(zoomIn, { key: 'ArrowDown' });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(document.activeElement?.closest('.transport-toolbar')).not.toBeNull();
+  });
+
   it('Up / Down from a CLICKED track header move to the next header AND show the keyboard outline there, on the header and its lane (2026-12-07: with the blue gone it moved invisibly)', async () => {
     const rendered = renderApp();
     const { container } = rendered;

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { TracksState, TracksAction, Clip, Label } from '../contexts/TracksContext';
 import type { MidiClip } from '@audacity-ui/core';
-import { useEditingBehaviorPrefs, announce } from '@audacity-ui/components';
+import { useEditingBehaviorPrefs, announce, getInputMode } from '@audacity-ui/components';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 import type { EffectsPanelState } from './useContextMenuState';
 import { handleCopy, handleCut, handlePaste } from './handlers/clipboardHandlers';
@@ -19,6 +19,7 @@ import { pendingClipMoveResolution } from '../utils/pendingClipMoveResolution';
 import { confirmTrackDelete } from '../utils/confirmTrackDelete';
 import { resolveTimeSelectionScope } from '../utils/timeSelectionScope';
 import { dialogOwnsKeyboard } from '../utils/focusRouting';
+import { arrowLeavesToolbarForTracks } from '../utils/toolbarTrackArrows';
 
 export interface ClipboardState {
   clips: ((Clip | MidiClip) & { trackIndex: number })[];
@@ -1201,9 +1202,24 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
       }
     };
 
+    // UP / DOWN AFTER A MOUSE CLICK ON A TOOLBAR BUTTON MOVE BETWEEN TRACKS
+    // (2026-12-07): the click leaves the focus on the button, and the
+    // toolbar's roving navigation would take the arrows — so this runs in
+    // the CAPTURE phase, before it (the seek keys' way). A toolbar reached
+    // by keyboard keeps them; `arrowLeavesToolbarForTracks` is the rule.
+    const handleToolbarTrackArrows = (e: KeyboardEvent) => {
+      if (!arrowLeavesToolbarForTracks(e, getInputMode())) return;
+      if (dialogOwnsKeyboard(e.target, document)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      handleTrackFocus(e, navDeps);
+    };
+
     document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleToolbarTrackArrows, true);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleToolbarTrackArrows, true);
     };
   }, [
     state.tracks,

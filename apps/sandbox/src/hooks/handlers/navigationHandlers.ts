@@ -200,6 +200,21 @@ export function handleTrackFocus(e: KeyboardEvent, deps: NavigationHandlerDeps):
           target.focus();
         }
       }, 0);
+    } else {
+      // NOWHERE TO GO (the first or last track): show where you are.
+      // Since 2026-12-07 nothing draws the focused track at rest, so a
+      // press here did nothing that could be seen; the track's row takes
+      // the focus and, arrowed to, wears the keyboard's outline.
+      const here = state.focusedTrackIndex;
+      setTimeout(() => {
+        const target = document.querySelector(
+          `.track-wrapper[data-track-index="${here}"] .track`,
+        ) as HTMLElement | null;
+        if (target && document.activeElement !== target) {
+          target.setAttribute('data-focus-from-nav', '1');
+          target.focus();
+        }
+      }, 0);
     }
   } else if (state.tracks.length > 0) {
     // First FOCUSABLE row — the list may start with a folder header.

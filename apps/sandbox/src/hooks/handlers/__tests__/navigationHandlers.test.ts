@@ -213,3 +213,38 @@ describe('handleF6 — next / previous section, every profile, the selection bar
     unmount();
   });
 });
+
+describe('handleTrackFocus — a press with NOWHERE TO GO shows where you are (2026-12-07: no outline stands on the focused track any more, so Down on the last track did nothing you could see)', () => {
+  const twoTracks = () => [{ id: 1, name: 't1', clips: [] }, { id: 2, name: 't2', clips: [] }] as unknown as TracksState['tracks'];
+  // Earlier tests leave deferred focus calls behind (the handler focuses
+  // a tick later): let them run out before any row is on the page
+  const mountRows = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    document.body.innerHTML = [0, 1]
+      .map((i) => `<div class="track-wrapper" data-track-index="${i}"><div class="track" tabindex="-1"></div></div>`)
+      .join('');
+    return (i: number) => document.querySelector(`.track-wrapper[data-track-index="${i}"] .track`) as HTMLElement;
+  };
+
+  it('Down on the last track focuses that track\'s row, stamped as arrow navigation, and moves no focus state', async () => {
+    const row = await mountRows();
+    let stamped = false;
+    row(1).addEventListener('focus', () => { stamped = row(1).hasAttribute('data-focus-from-nav'); });
+    const deps = makeDeps(makeState({ tracks: twoTracks(), focusedTrackIndex: 1 }));
+    handleTrackFocus(keyEvent({ key: 'ArrowDown', shiftKey: false }), deps);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(document.activeElement).toBe(row(1));
+    expect(stamped).toBe(true);
+    expect((deps.dispatch as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0].type)).not.toContain('SET_FOCUSED_TRACK');
+    document.body.innerHTML = '';
+  });
+
+  it('Up on the first track does the same', async () => {
+    const row = await mountRows();
+    const deps = makeDeps(makeState({ tracks: twoTracks(), focusedTrackIndex: 0 }));
+    handleTrackFocus(keyEvent({ key: 'ArrowUp', shiftKey: false }), deps);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(document.activeElement).toBe(row(0));
+    document.body.innerHTML = '';
+  });
+});
