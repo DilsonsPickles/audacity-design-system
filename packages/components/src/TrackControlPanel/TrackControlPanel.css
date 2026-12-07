@@ -133,6 +133,32 @@
   border-radius: 2px;
 }
 
+/* EVERY TRACK IS OUTLINED, THE SELECTED ONE STRONGLY (2026-12-07, "the
+   unselected tracks are now way too dim. Perhaps we need to try outlining
+   all track headers and tracks" → the stronger of two mocks): a thin
+   outline on every track's card separates the tracks WITHOUT dimming the
+   unselected ones, and the selected track's goes to the text colour —
+   with its brighter card, lane and bold name, selection in greys alone,
+   no track colour. An outline, not a border: it paints over the card's
+   own sections and takes no room. Never a group row. The keyboard's
+   black-and-white frame (the side panel's rule) still wins while the
+   track holds keyboard focus. */
+.track-control-panel:not(.track-control-panel--folder) {
+  outline: 1px solid var(--tcp-outline);
+  outline-offset: -1px;
+}
+
+.track-control-panel--active:not(.track-control-panel--folder) {
+  outline-color: var(--tcp-outline-selected);
+}
+
+/* THE SELECTED TRACK'S NAME IS SEMIBOLD (2026-12-07): with the brighter
+   card and lane, the third plain cue that this is the selected track —
+   no colour in any of them */
+.track-control-panel--active .track-control-panel__track-name-text {
+  font-weight: 600;
+}
+
 .track-control-panel__track-name-text:focus-visible {
   outline: 2px solid var(--tcp-focus-color);
   outline-offset: 2px;

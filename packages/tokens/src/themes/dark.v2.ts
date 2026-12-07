@@ -35,7 +35,7 @@ export const darkTheme: ThemeTokens = {
       default: '#171F25',        // Main audio canvas (very dark)
       track: {
         idle: 'rgba(255, 255, 255, 0.03)',   // Track idle (semi-transparent so grid lines show through)
-        selected: 'rgba(255, 255, 255, 0.08)', // Track selected
+        selected: 'rgba(255, 255, 255, 0.16)', // Track selected — twice the lift it had, so the selected lane is plainly the bright one (2026-12-07)
         hover: 'rgba(255, 255, 255, 0.05)',  // Track hover
       },
       grid: {
@@ -212,7 +212,7 @@ export const darkTheme: ThemeTokens = {
     trackHeader: {
       idle: '#32383E',           // Dark gray idle state
       hover: '#32383E',          // Hover intentionally matches idle — hover state disabled while we settle the idle/selected contrast
-      selected: '#3D444B',       // Lighter still when selected/active
+      selected: '#474F57',       // Clearly lighter when selected (2026-12-07: #3D444B sat 1.2:1 from idle); no lighter, or the header's own buttons (#515A63) sink into it
       parent: '#252B31',         // Parent panel that holds the track header rows
       group: '#14181C',          // Track-group band — recedes below BOTH the rail (#252B31) and the track cards (#32383E), so the parent reads as holding its children
       addButton: {               // Add-new button on the recessed rail — matches the dark secondary button greys, which already contrast with `parent`

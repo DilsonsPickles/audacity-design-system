@@ -714,6 +714,9 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
     '--tcp-text-primary': theme.foreground.text.primary,
     '--tcp-icon-default': theme.foreground.icon.primary,
     '--tcp-focus-color': theme.border.focus,
+    // Every track's card is outlined; the selected track's strongly (2026-12-07)
+    '--tcp-outline': theme.border.divider,
+    '--tcp-outline-selected': theme.foreground.text.primary,
   } as React.CSSProperties;
 
   // RIGHT-CLICK ON PAN OR VOLUME: "Enter value…" / "Reset to …" (2026-10-15,

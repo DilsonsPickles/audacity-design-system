@@ -277,6 +277,7 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
               role={isFocusable ? 'group' : undefined}
               aria-label={isFocusable ? `Track ${index + 1} ${rulerTypeLabel} ruler` : undefined}
               data-track-ruler-index={index}
+              data-plain={outerHeight === 0 || track.trackType === 'folder' ? '' : undefined}
               onFocus={isFocusable ? () => onRulerFocus?.(index) : undefined}
               onKeyDown={isFocusable ? (e: React.KeyboardEvent) => {
                 // In flat-nav mode, Tab is routed by the EditorLayout

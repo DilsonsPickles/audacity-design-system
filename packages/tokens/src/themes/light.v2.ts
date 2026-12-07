@@ -33,7 +33,7 @@ export const lightTheme: ThemeTokens = {
         // solid pre-composited equivalents instead (see
         // VerticalRulerPanel.tsx).
         idle: 'rgba(255, 255, 255, 0.075)',
-        selected: 'rgba(255, 255, 255, 0.16)',
+        selected: 'rgba(255, 255, 255, 0.2)',
         hover: 'rgba(255, 255, 255, 0.1)',
       },
       grid: {
@@ -202,7 +202,7 @@ export const lightTheme: ThemeTokens = {
     trackHeader: {
       idle: '#ECECEF',           // Track-panel idle — brighter than parent so headers separate cleanly from the rail
       hover: '#ECECEF',          // Hover intentionally matches idle — hover state disabled while we settle the idle/selected contrast
-      selected: '#F8F8F9',       // Track-panel active — near-white, pops off the neutral idle rows
+      selected: '#FFFFFF',       // Track-panel active — white: the selected track is the bright one, in greys alone (2026-12-07)
       parent: '#D5D5DB',         // Knocked-back parent panel — pushes the track rows forward so selected vs idle contrast reads better
       group: '#B4B5BE',          // Track-group band — darker than BOTH the rail (#D5D5DB) and the track cards (#ECECEF), so the parent reads as holding its children
       addButton: {               // Add-new button on the recessed rail — darker than the shared secondary button so it separates from `parent`
