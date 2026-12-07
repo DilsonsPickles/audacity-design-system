@@ -15,23 +15,13 @@ function Providers({ children }: { children: React.ReactNode }) {
   );
 }
 
-describe('TrackControlPanel — the track colour on its left edge (2026-11-19, "Make it muted if it\'s deselected and bright if it is selected")', () => {
-  it('draws the edge in the track colour', () => {
-    const { container } = render(<Providers><TrackControlPanel trackName="Mono 1" trackColor="#50A5FF" /></Providers>);
-    const edge = container.querySelector<HTMLElement>('[data-track-colour-edge]');
-    expect(edge).not.toBeNull();
-    expect(edge!.style.getPropertyValue('--tcp-colour-edge')).toBe('#50A5FF');
-  });
-
-  it('muted while the track is not selected, bright while it is', () => {
-    const { container, rerender } = render(<Providers><TrackControlPanel trackName="Mono 1" trackColor="#50A5FF" state="idle" /></Providers>);
-    expect(container.querySelector('[data-track-colour-edge]')!.getAttribute('data-track-colour-edge')).toBe('muted');
-    rerender(<Providers><TrackControlPanel trackName="Mono 1" trackColor="#50A5FF" state="active" /></Providers>);
-    expect(container.querySelector('[data-track-colour-edge]')!.getAttribute('data-track-colour-edge')).toBe('bright');
-  });
-
-  it('no colour, no edge', () => {
-    const { container } = render(<Providers><TrackControlPanel trackName="Mono 1" /></Providers>);
-    expect(container.querySelector('[data-track-colour-edge]')).toBeNull();
+describe('TrackControlPanel — NO coloured bar on its left edge (2026-12-07, "remove the coloured bar from the left edge of the track panel header" — the 2026-11-19 strip is gone)', () => {
+  it('draws no colour strip, selected or not, even for a host that still hands it a track colour', () => {
+    // a prop the panel no longer has: an older host's
+    const stale = { trackColor: '#50A5FF' } as object;
+    const { container, rerender } = render(<Providers><TrackControlPanel trackName="Mono 1" state="idle" {...stale} /></Providers>);
+    expect(container.querySelector('[data-track-colour-edge], .track-control-panel__colour-edge')).toBeNull();
+    rerender(<Providers><TrackControlPanel trackName="Mono 1" state="active" {...stale} /></Providers>);
+    expect(container.querySelector('[data-track-colour-edge], .track-control-panel__colour-edge')).toBeNull();
   });
 });

@@ -34,24 +34,6 @@
   position: relative;
 }
 
-/* THE TRACK'S COLOUR ON THE LEFT EDGE (2026-11-19): a 4px strip, the
-   header's own left corners — muted (mixed into the card) while the track
-   is not selected, the full colour while it is */
-.track-control-panel__colour-edge {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  border-radius: var(--tcp-radius-md) 0 0 var(--tcp-radius-md);
-  background: color-mix(in srgb, var(--tcp-colour-edge) 40%, transparent);
-  pointer-events: none;
-  z-index: 1;
-}
-.track-control-panel__colour-edge[data-track-colour-edge='bright'] {
-  background: var(--tcp-colour-edge);
-}
-
 /* NO PERSISTENT FOCUS BARS (2026-12-07, "remove the infuriating blue
    focus outline on tracks"): the focused track is state
    (`track-control-panel--focused`) and paints nothing. The KEYBOARD's
