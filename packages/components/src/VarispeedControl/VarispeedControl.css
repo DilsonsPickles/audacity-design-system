@@ -63,15 +63,16 @@
 
 /* "SPEED ▾" IS THE MENU BUTTON (2026-12-08, a trial): the name and its
    caret are one button in the unit colour, lit as one on hover or while
-   its menu is open. The unit inside takes no hover of its own. (From
+   its menu is open — a SECTION of the stepper (the same day, "so it reads
+   as two sections"), the 1px seam after it as before the arrows. The unit inside takes no hover of its own. (From
    2026-12-07 a 16px caret column on the face's LEFT opened the menu.) */
 .varispeed-timecode__label {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
   height: 28px;
-  margin: 0 4px 0 0;
-  padding: 0;
+  margin: 0;
+  padding: 0 2px 0 4px;
   border: none;
   font: inherit;
   background: var(--timecode-unit-bg);

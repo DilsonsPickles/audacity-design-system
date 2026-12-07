@@ -176,32 +176,35 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
       onContextMenu={valueMenu.onContextMenu}
     >
       {valueMenu.menu}
+      {/* "SPEED ▾" IS THE MENU BUTTON (2026-12-08, a trial against the
+          caret on the left): the name with a caret after it opens the menu
+          the right-click does, under it. Never the 100% toggle (2026-12-07,
+          "remove Speed click functionality"; the 0 key and Reset to 100% do
+          that), and a double-click on it types nothing. A SECTION OF ITS OWN
+          (the same day, "a separator between speed and the 100% so it reads
+          as two sections"): the stepper's 1px seam between it and the number,
+          as between the number and the arrows */}
+      <button
+        type="button"
+        className="varispeed-timecode__label"
+        data-varispeed-label
+        data-varispeed-menu-button
+        aria-label="Playback speed options"
+        aria-haspopup="menu"
+        aria-expanded={valueMenu.open}
+        tabIndex={-1}
+        onClick={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect();
+          valueMenu.openAt(rect.left, rect.bottom);
+        }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        <TimeCodeUnit unit="speed" className="varispeed-timecode__name" />
+        <span className="varispeed-timecode__caret" data-varispeed-caret aria-hidden="true">
+          <Icon name="caret-down" size={16} />
+        </span>
+      </button>
       <div className="bpm-stepper__display" data-varispeed-display onDoubleClick={(e) => { e.preventDefault(); beginEdit(); }}>
-        {/* "SPEED ▾" IS THE MENU BUTTON (2026-12-08, a trial against the
-            caret on the left): the name with a caret after it opens the
-            menu the right-click does, under it. Never the 100% toggle
-            (2026-12-07, "remove Speed click functionality"; the 0 key and
-            Reset to 100% do that), and a double-click on it types nothing */}
-        <button
-          type="button"
-          className="varispeed-timecode__label"
-          data-varispeed-label
-          data-varispeed-menu-button
-          aria-label="Playback speed options"
-          aria-haspopup="menu"
-          aria-expanded={valueMenu.open}
-          tabIndex={-1}
-          onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            valueMenu.openAt(rect.left, rect.bottom);
-          }}
-          onDoubleClick={(e) => e.stopPropagation()}
-        >
-          <TimeCodeUnit unit="speed" className="varispeed-timecode__name" />
-          <span className="varispeed-timecode__caret" data-varispeed-caret aria-hidden="true">
-            <Icon name="caret-down" size={16} />
-          </span>
-        </button>
         {editing ? (
           <TimeCodeNumberField
             className="bpm-stepper__input"

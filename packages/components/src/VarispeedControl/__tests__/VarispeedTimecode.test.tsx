@@ -124,6 +124,15 @@ describe('VarispeedTimecode — "Speed ▾" opens the control\'s menu (2026-12-0
     expect(root.querySelector('.varispeed-timecode__menu-button')).toBeNull();
   });
 
+  it('"Speed ▾" is a SECTION of its own, the stepper\'s seam between it and the number (2026-12-08, "a separator between speed and the 100% so it reads as two sections")', () => {
+    const { root, button } = withPitch();
+    const display = root.querySelector('[data-varispeed-display]') as HTMLElement;
+    expect(button.parentElement).toBe(root);
+    expect(display.contains(button)).toBe(false);
+    const sections = [...root.children].filter((el) => !el.classList.contains('value-context-menu'));
+    expect(sections.indexOf(button)).toBe(sections.indexOf(display) - 1);
+  });
+
   it('a press opens the same menu the right-click does', () => {
     const { button } = withPitch();
     expect(items()).toEqual([]);
