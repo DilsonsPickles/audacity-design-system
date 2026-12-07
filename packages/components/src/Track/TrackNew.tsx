@@ -3350,22 +3350,21 @@ const TrackNewComponent: React.FC<TrackProps> = ({
     setHasKeyboardFocus(true);
     onFocusChange?.(true);
 
-    // Container-focused (black/white bars) only when DOM focus is on
-    // the container itself AND the user is in keyboard-input mode.
-    // Mouse mode keeps the blue outline regardless of how the focus
-    // event was triggered (click, arrow nav from a mouse-focused
-    // track, programmatic focus). Arrow nav inherits the prior mode
-    // so a Tab → next track → Up/Down → another track keeps the
-    // black/white bars throughout.
+    // THE KEYBOARD'S OUTLINE (the black-and-white bars) — the only
+    // outline a track has since 2026-12-07, when the persistent blue of
+    // the focused-track state went ("it's causing SO much confusion"):
+    // shown while DOM focus is on the row itself and it got there by
+    // KEYBOARD — Tab or F6 (the input mode), or the host's arrow-key
+    // navigation — never by a mouse press.
     const fromMouse = focusFromMouseRef.current;
     focusFromMouseRef.current = false;
     const node = trackRef.current;
-    // `data-focus-from-nav` is stamped by the arrow-nav path (Canvas
-    // sets it right before .focus() lands on the target track). It
-    // signals "the user is arrow-walking, not Tab-walking, so paint
-    // the blue arrow-focus outline instead of the container-focused
-    // black/white bars". We consume the attribute here so any later
-    // Tab-driven focus into the same track re-picks the Tab style.
+    // `data-focus-from-nav` is stamped by the host's arrow-nav paths
+    // right before .focus() lands on the target track: the arrow keys
+    // are the keyboard whatever the input mode says (a click, then ↓).
+    // Until 2026-12-07 it meant the opposite — "paint the blue, not the
+    // keyboard bars" — and with the blue gone an arrowed-to track would
+    // show no focus at all. Consumed here.
     const fromArrowNav = !!(node && node.hasAttribute('data-focus-from-nav'));
     if (fromArrowNav) {
       node.removeAttribute('data-focus-from-nav');
@@ -3401,14 +3400,10 @@ const TrackNewComponent: React.FC<TrackProps> = ({
       }
     }
 
-    // Blue arrow-nav outline overrides the black/white container
-    // outline: arrow keys walking off a focused clip onto a new
-    // track shouldn't flip that track's style into Tab-nav mode.
     const containerHasFocus =
       e.target === trackRef.current
       && !fromMouse
-      && !fromArrowNav
-      && getInputMode() === 'keyboard';
+      && (fromArrowNav || getInputMode() === 'keyboard');
     setIsContainerFocused(containerHasFocus);
     onContainerFocusChange?.(containerHasFocus);
   };

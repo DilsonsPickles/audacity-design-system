@@ -94,16 +94,10 @@
   flex-shrink: 0;
 }
 
-/* Whole track focus state - outline sits at container edge */
-/* The focused row's frame: BLUE as the current-track state; BLACK AND
-   WHITE while the track holds keyboard focus (2026-10-12, "blue until
-   it's focused from keyboard tabbing") */
-.track-control-side-panel__track--focused .track-control-panel {
-  outline: 2px solid var(--tcsp-focus-outline);
-  outline-offset: 0px;
-}
-
-.track-control-side-panel__track--focused .track-control-panel.track-control-panel--container-focused {
+/* The row's frame is the KEYBOARD's alone (2026-12-07): the blue outline
+   of the focused-track state is gone; black and white while the track
+   holds keyboard focus */
+.track-control-side-panel__track .track-control-panel.track-control-panel--container-focused {
   outline: 1px solid #fff;
   box-shadow: 0 0 0 2px #000;
 }

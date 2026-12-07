@@ -3,41 +3,33 @@
   position: relative;
 }
 
-/* Focus borders - top and bottom only, outside the track (focused track
-   indicator). THE TRACK FOCUS STAYS BLUE (2026-10-12, "all focus APART
-   from the track focus because that's actually part of the UI" — the
-   black-and-white frame of styles/focusFrame.css is for keyboard focus
-   rings; the track's bars say which track is current, a UI state). */
-.track-wrapper--focused::before,
-.track-wrapper--focused::after {
+/* THE TRACK HAS NO PERSISTENT FOCUS OUTLINE (2026-12-07, "remove the
+   infuriating blue focus outline on tracks… it's causing SO much
+   confusion" — reversing 2026-10-12's "the track focus stays blue"): the
+   focused track is still state (`track-wrapper--focused`, which the
+   commands that act on "the track you are on" read), but it paints
+   nothing. What remains is the KEYBOARD's outline: while the row itself
+   (or its header, mirrored by the host) holds the focus by keyboard —
+   Tab, F6, the arrow keys — the row wears the app's black-and-white
+   focus frame as bars above and below it, 1px white against the track
+   and 1px black beyond. It goes when the focus leaves the row. */
+.track-wrapper--container-focused::before,
+.track-wrapper--container-focused::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
   height: 2px;
-  background-color: var(--focus-color);
   pointer-events: none;
 }
 
-.track-wrapper--focused::before {
+.track-wrapper--container-focused::before {
   top: -2px;
-}
-
-.track-wrapper--focused::after {
-  bottom: -2px;
-}
-
-/* KEYBOARD-FOCUSED: the bars turn BLACK AND WHITE (2026-10-12, "I want
-   it blue until it's focused from keyboard tabbing") — the app's focus
-   frame as bars, 1px white against the track and 1px black beyond, 2px
-   combined. Container focus = the row itself (or its header, mirrored
-   by the host) took the focus by keyboard; arrow navigation and clicks
-   keep the blue. */
-.track-wrapper--focused.track-wrapper--container-focused::before {
   background: linear-gradient(to bottom, #000 0 1px, #fff 1px 2px);
 }
 
-.track-wrapper--focused.track-wrapper--container-focused::after {
+.track-wrapper--container-focused::after {
+  bottom: -2px;
   background: linear-gradient(to bottom, #fff 0 1px, #000 1px 2px);
 }
 

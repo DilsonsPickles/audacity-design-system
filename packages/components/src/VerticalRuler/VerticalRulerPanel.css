@@ -51,34 +51,35 @@
 }
 
 /* Selected track — background lift only, matching the canvas track's
-   selected state. Focus bars are reserved for the focused state. */
+   selected state. */
 .vertical-ruler-panel__track--selected {
   background-color: var(--panel-track-selected);
 }
 
-/* Focused track — focus bars only, background left alone so focus
-   doesn't get confused with selection. */
-.vertical-ruler-panel__track--focused::before,
-.vertical-ruler-panel__track--focused::after {
+/* NO PERSISTENT FOCUS BARS (2026-12-07, "remove the infuriating blue
+   focus outline on tracks"): the focused track paints nothing here. While
+   the track holds the focus by KEYBOARD the ruler column carries the
+   row's black-and-white bars on to the window's edge, as the header and
+   the canvas row do. */
+.vertical-ruler-panel__track--container-focused::before,
+.vertical-ruler-panel__track--container-focused::after {
   content: '';
   position: absolute;
   left: 0;
   right: 0;
   height: 2px;
-  background-color: var(--focus-color);
   pointer-events: none;
 }
 
-.vertical-ruler-panel__track--focused::before {
+.vertical-ruler-panel__track--container-focused::before {
   top: -2px;
+  background: linear-gradient(to bottom, #000 0 1px, #fff 1px 2px);
 }
 
-.vertical-ruler-panel__track--focused::after {
+.vertical-ruler-panel__track--container-focused::after {
   bottom: -2px;
+  background: linear-gradient(to bottom, #fff 0 1px, #000 1px 2px);
 }
-
-/* Container-focused visual (black/white bars) intentionally removed —
-   Tab-focus and arrow-focus share the blue focus bars above. */
 
 /* Focus-visible outline for keyboard-focused ruler — inset black+white double stroke.
    Uses ::after overlay so it renders above child backgrounds (spacer, ruler). */
@@ -94,7 +95,7 @@
   box-shadow: inset 0 0 0 1px black, inset 0 0 0 2px white;
   pointer-events: none;
   z-index: 10;
-  /* Override --focused bottom-bar styles when both apply */
+  /* Override the container-focused bottom bar when both apply */
   height: auto;
   background: none;
 }

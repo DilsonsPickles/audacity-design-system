@@ -132,9 +132,9 @@ export function useTrackKeyboardHandlers(
         `.track-wrapper[data-track-index="${targetIndex}"] .track`
       ) as HTMLElement | null;
       if (target) {
-        // Mark this focus as arrow-navigated so the receiving
-        // TrackNew shows the blue outline (mouse-style) rather
-        // than the black/white "container-focused" Tab-style.
+        // Mark this focus as arrow-navigated, so the receiving
+        // TrackNew wears the keyboard's black-and-white outline
+        // whatever the last pointer input was (2026-12-07).
         target.setAttribute('data-focus-from-nav', '1');
         target.focus();
         target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
