@@ -61,7 +61,7 @@
   display: none;
   position: absolute;
   inset: -1px 0;
-  border: 1px solid var(--panel-track-outline-selected, rgba(255, 255, 255, 0.25));
+  border: 1px solid var(--panel-track-outline-selected, rgba(255, 255, 255, 0.15));
   border-left: none;
   pointer-events: none;
   z-index: 5;

@@ -47,7 +47,7 @@
    lane top to bottom). The canvas is dark in both themes, so the lines
    are a white wash. */
 .track--selected {
-  box-shadow: 0 -1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.25)), 0 1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.25));
+  box-shadow: 0 -1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.15)), 0 1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.15));
 }
 
 /* A RUN OF SELECTED TRACKS WEARS ONE FRAME (2026-12-07, "it's not looking
@@ -56,11 +56,11 @@
    draws no line on the side where it joins another selected track — the
    host says which (sandbox utils/selectionJoins.ts) */
 .track--selected.track--joins-above {
-  box-shadow: 0 1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.25));
+  box-shadow: 0 1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.15));
 }
 
 .track--selected.track--joins-below {
-  box-shadow: 0 -1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.25));
+  box-shadow: 0 -1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.15));
 }
 
 .track--selected.track--joins-above.track--joins-below {

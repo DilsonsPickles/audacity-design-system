@@ -152,7 +152,7 @@
   display: none;
   position: absolute;
   inset: -1px 0 -1px -1px;
-  border: 1px solid color-mix(in srgb, var(--tcp-outline-selected) 25%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tcp-outline-selected) 15%, transparent);
   border-right: none;
   border-radius: var(--tcp-radius-md) 0 0 var(--tcp-radius-md);
   pointer-events: none;

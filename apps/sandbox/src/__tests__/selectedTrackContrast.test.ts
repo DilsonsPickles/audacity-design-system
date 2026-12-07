@@ -159,25 +159,25 @@ describe('ONLY THE SELECTED TRACK IS OUTLINED (2026-12-07, "perhaps we only show
   // "We definitely need to soften the outline because it's going to fight
   // with the ACTUAL tabbing focus outline so we'll be back at square one":
   // the keyboard's frame is 2px of full black and white; the selection's is
-  // one soft line. "The stroke line might need to be even softer": it was
-  // 40% for an hour; never more than 30% now
+  // one soft line. "The stroke line might need to be even softer", then "a
+  // bit softer too": 40%, then 25%; never more than 20% now
   describe('the selection outline is SOFT, so it never reads as the keyboard\'s focus frame', () => {
     const alphas = (css: string, name: string) =>
       Array.from(css.matchAll(new RegExp(`var\\(${name}, rgba\\(255, 255, 255, ([\\d.]+)\\)\\)`, 'g'))).map((m) => +m[1]);
 
-    it('the header: the text colour at 30% or less', () => {
+    it('the header: the text colour at 20% or less', () => {
       const mix = /color-mix\(in srgb, var\(--tcp-outline-selected\) (\d+)%, transparent\)/.exec(header);
       expect(mix).not.toBeNull();
-      expect(+mix![1]).toBeLessThanOrEqual(30);
-      expect(+mix![1]).toBeGreaterThanOrEqual(15);
+      expect(+mix![1]).toBeLessThanOrEqual(20);
+      expect(+mix![1]).toBeGreaterThanOrEqual(8);
     });
 
-    it('the lane: a white wash at 30% or less, the same on every line it draws', () => {
+    it('the lane: a white wash at 20% or less, the same on every line it draws', () => {
       const found = alphas(track, '--track-outline-selected');
       expect(found).toHaveLength(4);
       expect(new Set(found).size).toBe(1);
-      expect(found[0]).toBeLessThanOrEqual(0.3);
-      expect(found[0]).toBeGreaterThanOrEqual(0.15);
+      expect(found[0]).toBeLessThanOrEqual(0.2);
+      expect(found[0]).toBeGreaterThanOrEqual(0.08);
     });
 
     it('the ruler row: the lane\'s wash', () => {
