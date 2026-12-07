@@ -167,6 +167,34 @@
   display: none;
 }
 
+/* A RUN OF SELECTED TRACKS WEARS ONE FRAME (2026-12-07, "it's not looking
+   great with multiple tracks selected": each header drew its own frame, so
+   two strokes ran side by side between every pair of selected headers).
+   The side that joins another selected track has no stroke and a square
+   corner; the two strokes each reach 1px into the 2px gap between rows,
+   so the LEFT line runs on unbroken down the run */
+.track-control-panel--joins-above .track-control-panel__stroke {
+  border-top: none;
+  border-top-left-radius: 0;
+}
+
+.track-control-panel--joins-below .track-control-panel__stroke {
+  border-bottom: none;
+  border-bottom-left-radius: 0;
+}
+
+/* …and the card's own corner is square there too: a rounded card beside
+   the straight line left a notch of the rail showing at every join */
+.track-control-panel--joins-above,
+.track-control-panel--joins-above .track-control-panel__main {
+  border-top-left-radius: 0;
+}
+
+.track-control-panel--joins-below,
+.track-control-panel--joins-below .track-control-panel__main {
+  border-bottom-left-radius: 0;
+}
+
 /* THE SELECTED TRACK'S NAME IS SEMIBOLD (2026-12-07): with the brighter
    card and lane, the third plain cue that this is the selected track —
    no colour in any of them */

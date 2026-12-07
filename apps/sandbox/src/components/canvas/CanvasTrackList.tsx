@@ -26,6 +26,7 @@ import {
 } from '../../utils/clipKeyboardEdit';
 import { pendingClipMoveResolution } from '../../utils/pendingClipMoveResolution';
 import { provisionalKeyboardTrackIds } from '../../utils/provisionalKeyboardTrackIds';
+import { selectionJoins, type SelectionJoin } from '../../utils/selectionJoins';
 import {
   FOLDER_ROW_HEIGHT,
   GROUP_END_PAD,
@@ -248,6 +249,14 @@ export function CanvasTrackList(props: CanvasTrackListProps) {
   const previewLayout = props.dragPreview?.layout;
   const previewOrder = props.dragPreview?.order;
   const layout: ReadonlyArray<GroupRowLayout | undefined> = previewLayout ?? ownLayout;
+  // A run of selected tracks wears ONE frame: which selected neighbours
+  // each lane joins (the header and ruler columns ask the same rule).
+  // None while a reorder is previewed — the rows are drawn in another
+  // order then, and every track keeps its own frame.
+  const joins = React.useMemo<SelectionJoin[]>(
+    () => (previewOrder ? [] : selectionJoins(tracks, props.selectedTrackIndices, ownLayout)),
+    [tracks, props.selectedTrackIndices, ownLayout, previewOrder],
+  );
   const { tops, fieldBottoms } = React.useMemo(() => {
     const order = previewOrder ?? layout.map((_row, i) => i);
     const tops = new Map<number, number>();
@@ -420,6 +429,8 @@ export function CanvasTrackList(props: CanvasTrackListProps) {
             ghosted={ghosted}
             trackCount={tracks.length}
             collapseStyle={collapseStyle(trackIndex)}
+            selectionJoinsAbove={joins[trackIndex]?.above ?? false}
+            selectionJoinsBelow={joins[trackIndex]?.below ?? false}
             marqueePreviewClipIds={
               marqueePreview ? marqueePreview.get(trackIndex) ?? NO_MARQUEE_CLIPS : null
             }
@@ -451,12 +462,18 @@ interface CanvasTrackProps extends Omit<CanvasTrackListProps, 'tracks' | 'marque
   /** This row's part in a running collapse/expand tween — see the
    *  parent's collapseStyle. Empty object when nothing is moving. */
   collapseStyle: React.CSSProperties;
+  /** This selected lane runs on from / into the selected lane above /
+   *  below it: a run of selected tracks wears one frame */
+  selectionJoinsAbove: boolean;
+  selectionJoinsBelow: boolean;
 }
 
 const CanvasTrack = React.memo(function CanvasTrack({
   ghosted,
   singleSelection,
   collapseStyle,
+  selectionJoinsAbove,
+  selectionJoinsBelow,
   selectedTrackIndices,
   focusedTrackIndex,
   containerFocusedTrack,
@@ -634,6 +651,8 @@ const CanvasTrack = React.memo(function CanvasTrack({
         splitView={track.viewMode === 'split'}
         envelopeMode={envelopeMode}
         isSelected={isSelected}
+        selectionJoinsAbove={selectionJoinsAbove}
+        selectionJoinsBelow={selectionJoinsBelow}
         isFocused={isFocused}
         containerFocused={containerFocusedTrack === trackIndex}
         isMuted={effectivelyMuted}

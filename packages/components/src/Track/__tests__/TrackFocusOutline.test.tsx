@@ -62,3 +62,16 @@ describe('THE TRACK HAS NO PERSISTENT FOCUS OUTLINE (2026-12-07): only keyboard 
     expect(wrapper().classList.contains('track-wrapper--container-focused')).toBe(false);
   });
 });
+
+describe('A RUN OF SELECTED TRACKS WEARS ONE FRAME (2026-12-07): the lane says which selected neighbours it joins', () => {
+  it('a selected lane on its own joins nothing', () => {
+    const { track } = renderTrack({ isSelected: true });
+    expect(track().className).not.toMatch(/track--joins-/);
+  });
+
+  it('a lane in the middle of a run joins both ways', () => {
+    const { track } = renderTrack({ isSelected: true, selectionJoinsAbove: true, selectionJoinsBelow: true });
+    expect(track().classList.contains('track--joins-above')).toBe(true);
+    expect(track().classList.contains('track--joins-below')).toBe(true);
+  });
+});

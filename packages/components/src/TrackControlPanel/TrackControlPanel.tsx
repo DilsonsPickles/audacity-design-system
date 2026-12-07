@@ -119,6 +119,11 @@ export interface TrackControlPanelProps {
   onShiftTabOut?: () => void;
   /** Whether the track container (in the canvas) currently has keyboard focus */
   containerFocused?: boolean;
+  /** This selected track runs on from the selected track ABOVE it: a run of
+   *  selected tracks wears one frame, so the frame's top is left open */
+  selectionJoinsAbove?: boolean;
+  /** …and into the selected track BELOW it: the frame's bottom is left open */
+  selectionJoinsBelow?: boolean;
   // Meter props (for mono tracks, use meterLevel; for stereo, use meterLevelLeft/meterLevelRight)
   meterLevel?: number; // 0-100 - current meter level (mono)
   meterLevelLeft?: number; // 0-100 - left channel meter level (stereo)
@@ -183,6 +188,8 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
   onTabOut,
   onShiftTabOut,
   containerFocused = false,
+  selectionJoinsAbove = false,
+  selectionJoinsBelow = false,
   meterLevel = 0,
   meterLevelLeft,
   meterLevelRight,
@@ -952,7 +959,7 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
 
   return (
     <div
-      className={`track-control-panel track-control-panel--${actualState} track-control-panel--${height} ${isFocused ? 'track-control-panel--focused' : ''} ${containerFocused ? 'track-control-panel--container-focused' : ''} ${isLabelTrack ? 'track-control-panel--label' : ''} ${className}`}
+      className={`track-control-panel track-control-panel--${actualState} track-control-panel--${height} ${isFocused ? 'track-control-panel--focused' : ''} ${containerFocused ? 'track-control-panel--container-focused' : ''} ${selectionJoinsAbove ? 'track-control-panel--joins-above' : ''} ${selectionJoinsBelow ? 'track-control-panel--joins-below' : ''} ${isLabelTrack ? 'track-control-panel--label' : ''} ${className}`}
       onMouseDown={(e) => {
         focusFromMouseRef.current = true;
         handleDragReorderMouseDown(e);

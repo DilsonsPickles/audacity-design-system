@@ -116,4 +116,43 @@ describe('ONLY THE SELECTED TRACK IS OUTLINED (2026-12-07, "perhaps we only show
     expect(stroke).toMatch(/inset:\s*-1px 0/);
     expect(ruler).toMatch(/\.vertical-ruler-panel__track--selected\s+\.vertical-ruler-panel__track-stroke\s*\{[^}]*display:\s*block/);
   });
+
+  // "It's not looking great with multiple tracks selected": each selected
+  // track drew its own frame, so two lines ran side by side wherever two
+  // selected tracks met. A RUN of them wears ONE frame
+  describe('a run of selected tracks wears ONE frame: no line where two of them meet', () => {
+    const rule = (css: string, selector: string) => {
+      const at = css.indexOf(`${selector} {`);
+      return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
+    };
+
+    it('the header: the joined side has no stroke and no rounded corner, so the left line runs on unbroken', () => {
+      const above = rule(header, '.track-control-panel--joins-above .track-control-panel__stroke');
+      expect(above).toMatch(/border-top:\s*none/);
+      expect(above).toMatch(/border-top-left-radius:\s*0/);
+      const below = rule(header, '.track-control-panel--joins-below .track-control-panel__stroke');
+      expect(below).toMatch(/border-bottom:\s*none/);
+      expect(below).toMatch(/border-bottom-left-radius:\s*0/);
+    });
+
+    it('the header: the card\'s own corner is square where it joins, so no notch shows beside the line', () => {
+      expect(header).toMatch(/\.track-control-panel--joins-above,\s*\.track-control-panel--joins-above \.track-control-panel__main\s*\{[^}]*border-top-left-radius:\s*0/);
+      expect(header).toMatch(/\.track-control-panel--joins-below,\s*\.track-control-panel--joins-below \.track-control-panel__main\s*\{[^}]*border-bottom-left-radius:\s*0/);
+    });
+
+    it('the lane: the joined side has no line', () => {
+      const above = rule(track, '.track--selected.track--joins-above');
+      expect(above).toMatch(/box-shadow:\s*0 1px 0 var\(--track-outline-selected[,)]/);
+      expect(above).not.toMatch(/0 -1px 0/);
+      const below = rule(track, '.track--selected.track--joins-below');
+      expect(below).toMatch(/box-shadow:\s*0 -1px 0 var\(--track-outline-selected[,)]/);
+      expect(below).not.toMatch(/0 1px 0/);
+      expect(rule(track, '.track--selected.track--joins-above.track--joins-below')).toMatch(/box-shadow:\s*none/);
+    });
+
+    it('the ruler row: the joined side has no stroke, so the right line runs on unbroken', () => {
+      expect(rule(ruler, '.vertical-ruler-panel__track--joins-above .vertical-ruler-panel__track-stroke')).toMatch(/border-top:\s*none/);
+      expect(rule(ruler, '.vertical-ruler-panel__track--joins-below .vertical-ruler-panel__track-stroke')).toMatch(/border-bottom:\s*none/);
+    });
+  });
 });

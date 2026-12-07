@@ -41,6 +41,7 @@ import { TrackEffectsPanel } from './editor/TrackEffectsPanel';
 import { MacrosDockPanel } from './editor/MacrosDockPanel';
 import { MixerDockPanel } from './editor/MixerDockPanel';
 import { ancestorFolders, effectiveTrackHeight, effectiveTrackStride, folderDescendantIndices } from '../utils/trackFolders';
+import { selectionJoins } from '../utils/selectionJoins';
 import { PopoutPanel } from './editor/PopoutPanel';
 import { useMacros } from '../contexts/MacrosContext';
 import { useClipProperties } from '../contexts/ClipPropertiesContext';
@@ -740,6 +741,13 @@ export function EditorLayout(props: EditorLayoutProps) {
   // canvas (CanvasTrackList), so no two columns can disagree about
   // where a group ends.
   const groupLayout = React.useMemo(() => computeGroupLayout(state.tracks, 114), [state.tracks]);
+  // A run of selected tracks wears ONE frame: which selected neighbours
+  // each track joins. None while a reorder is previewed — the rows are
+  // drawn in another order then, and every track keeps its own frame.
+  const trackSelectionJoins = React.useMemo(
+    () => (trackDragPreview ? [] : selectionJoins(state.tracks, state.selectedTrackIndices, groupLayout)),
+    [state.tracks, state.selectedTrackIndices, groupLayout, trackDragPreview],
+  );
   // Groups as the row menu names them. Nested groups carry their path
   // ("Drums ▸ Kick"): two groups may share a name at different levels.
   const groupChoices = React.useMemo(
@@ -1274,6 +1282,8 @@ export function EditorLayout(props: EditorLayoutProps) {
                 onAddLabelClick={() => onTrackAddLabelClick(index)}
                 onMenuClick={(e) => onTrackMenuClick(e, index)}
                 state={state.selectedTrackIndices.includes(index) ? 'active' : 'idle'}
+                selectionJoinsAbove={trackSelectionJoins[index]?.above}
+                selectionJoinsBelow={trackSelectionJoins[index]?.below}
                 height={heightState}
                 trackHeight={trackHeight}
                 onClick={() => onTrackPanelClick(index)}
@@ -1584,6 +1594,8 @@ export function EditorLayout(props: EditorLayoutProps) {
                   naturalHeight: track.type === 'folder' ? FOLDER_ROW_HEIGHT : (track.height || 114),
                   endPad: (groupLayout[index]?.closing ?? 0) * GROUP_END_PAD,
                   selected: state.selectedTrackIndices.includes(index),
+                  selectionJoinsAbove: trackSelectionJoins[index]?.above,
+                  selectionJoinsBelow: trackSelectionJoins[index]?.below,
                   focused: state.focusedTrackIndex === index,
                   containerFocused: containerFocusedTrack === index,
                   stereo: track.channelSplitRatio !== undefined,

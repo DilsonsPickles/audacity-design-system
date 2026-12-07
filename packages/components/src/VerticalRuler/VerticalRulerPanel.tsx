@@ -53,6 +53,11 @@ export interface TrackRulerConfig {
   focused?: boolean;
   /** Whether the track container in the canvas has keyboard focus */
   containerFocused?: boolean;
+  /** This selected track runs on from the selected track ABOVE it: a run of
+   *  selected tracks wears one frame, so the frame's top is left open */
+  selectionJoinsAbove?: boolean;
+  /** …and into the selected track BELOW it: the frame's bottom is left open */
+  selectionJoinsBelow?: boolean;
   /** Whether track is stereo (shows two rulers) */
   stereo?: boolean;
   /** Track type */
@@ -265,7 +270,9 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
                 track.selected ? 'vertical-ruler-panel__track--selected' : ''
               } ${
                 track.focused ? 'vertical-ruler-panel__track--focused' : ''
-              } ${track.containerFocused ? 'vertical-ruler-panel__track--container-focused' : ''}`}
+              } ${track.containerFocused ? 'vertical-ruler-panel__track--container-focused' : ''} ${
+                track.selectionJoinsAbove ? 'vertical-ruler-panel__track--joins-above' : ''
+              } ${track.selectionJoinsBelow ? 'vertical-ruler-panel__track--joins-below' : ''}`}
               style={{
                 height: `${outerHeight}px`,
                 // The group floor (core's GROUP_END_PAD) — the panel and

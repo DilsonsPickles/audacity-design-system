@@ -333,6 +333,12 @@ export interface TrackProps {
    *  own container focus (2026-10-12) */
   containerFocused?: boolean;
 
+  /** This selected track runs on from the selected track ABOVE it: a run of
+   *  selected tracks wears one frame, so the frame's top is left open */
+  selectionJoinsAbove?: boolean;
+  /** …and into the selected track BELOW it: the frame's bottom is left open */
+  selectionJoinsBelow?: boolean;
+
   /**
    * Whether the track is muted
    */
@@ -750,6 +756,8 @@ const TrackNewComponent: React.FC<TrackProps> = ({
   isSelected = false,
   isFocused = false,
   containerFocused = false,
+  selectionJoinsAbove = false,
+  selectionJoinsBelow = false,
   isMuted = false,
   isLabelTrack = false,
   isMidiTrack = false,
@@ -3474,7 +3482,7 @@ const TrackNewComponent: React.FC<TrackProps> = ({
     <div className={`${className}${(isContainerFocused || containerFocused) ? ' track-wrapper--container-focused' : ''}`} data-track-index={trackIndex}>
       <div
         ref={trackRef}
-        className={`track ${isSelected ? 'track--selected' : ''} ${isMuted ? 'track--muted' : ''}`}
+        className={`track ${isSelected ? 'track--selected' : ''} ${selectionJoinsAbove ? 'track--joins-above' : ''} ${selectionJoinsBelow ? 'track--joins-below' : ''} ${isMuted ? 'track--muted' : ''}`}
         style={{
           position: 'relative',
           width: `${width}px`,

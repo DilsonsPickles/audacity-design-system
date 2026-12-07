@@ -71,6 +71,17 @@
   display: block;
 }
 
+/* A RUN OF SELECTED TRACKS WEARS ONE FRAME (2026-12-07): the side that
+   joins another selected track has no stroke; each stroke reaches 1px
+   into the 2px gap between rows, so the RIGHT line runs on unbroken */
+.vertical-ruler-panel__track--joins-above .vertical-ruler-panel__track-stroke {
+  border-top: none;
+}
+
+.vertical-ruler-panel__track--joins-below .vertical-ruler-panel__track-stroke {
+  border-bottom: none;
+}
+
 /* Selected track — background lift only, matching the canvas track's
    selected state. */
 .vertical-ruler-panel__track--selected {
