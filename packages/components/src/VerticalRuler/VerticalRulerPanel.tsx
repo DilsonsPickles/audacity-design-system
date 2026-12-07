@@ -277,7 +277,6 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
               role={isFocusable ? 'group' : undefined}
               aria-label={isFocusable ? `Track ${index + 1} ${rulerTypeLabel} ruler` : undefined}
               data-track-ruler-index={index}
-              data-plain={outerHeight === 0 || track.trackType === 'folder' ? '' : undefined}
               onFocus={isFocusable ? () => onRulerFocus?.(index) : undefined}
               onKeyDown={isFocusable ? (e: React.KeyboardEvent) => {
                 // In flat-nav mode, Tab is routed by the EditorLayout
@@ -306,6 +305,10 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
                 }
               } : undefined}
             >
+              {/* The row's frame, closed here: top, right and bottom (2026-12-07) */}
+              {outerHeight > 0 && track.trackType !== 'folder' && (
+                <div aria-hidden="true" className="vertical-ruler-panel__track-stroke" />
+              )}
               {/* 20px spacer to align with clip header recess (hidden for label tracks and when track is too small) */}
               {track.trackType !== 'label' && track.trackType !== 'midi' && track.height > 44 && (
                 <div className="vertical-ruler-panel__track-spacer" />

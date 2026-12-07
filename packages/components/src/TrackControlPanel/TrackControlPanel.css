@@ -136,20 +136,33 @@
 /* EVERY TRACK IS OUTLINED, THE SELECTED ONE STRONGLY (2026-12-07, "the
    unselected tracks are now way too dim. Perhaps we need to try outlining
    all track headers and tracks" → the stronger of two mocks): a thin
-   outline on every track's card separates the tracks WITHOUT dimming the
-   unselected ones, and the selected track's goes to the text colour —
-   with its brighter card, lane and bold name, selection in greys alone,
-   no track colour. An outline, not a border: it paints over the card's
-   own sections and takes no room. Never a group row. The keyboard's
-   black-and-white frame (the side panel's rule) still wins while the
-   track holds keyboard focus. */
-.track-control-panel:not(.track-control-panel--folder) {
-  outline: 1px solid var(--tcp-outline);
-  outline-offset: -1px;
+   stroke separates the tracks WITHOUT dimming the unselected ones, and
+   the selected track's goes to the text colour — with its brighter card,
+   lane and bold name, selection in greys alone, no track colour.
+   ONE FRAME ROUND THE WHOLE ROW, NOT A BOX PER COLUMN (the same day, "a
+   bit heavy handed… on the track header we don't need a stroke on the
+   right hand side"): the header draws its top, left and bottom; the lane
+   its top and bottom; the ruler row closes it on the right. The stroke
+   is an element of its own laid over the card (its two sections' own
+   backgrounds would cover a shadow, and an outline cannot leave a side
+   out); it takes no room and no pointer. Never a group row. While the
+   track holds keyboard focus the black-and-white frame takes its place. */
+.track-control-panel__stroke {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--tcp-stroke, var(--tcp-outline));
+  border-right: none;
+  border-radius: var(--tcp-radius-md) 0 0 var(--tcp-radius-md);
+  pointer-events: none;
+  z-index: 2;
 }
 
-.track-control-panel--active:not(.track-control-panel--folder) {
-  outline-color: var(--tcp-outline-selected);
+.track-control-panel--active {
+  --tcp-stroke: var(--tcp-outline-selected);
+}
+
+.track-control-panel--container-focused .track-control-panel__stroke {
+  display: none;
 }
 
 /* THE SELECTED TRACK'S NAME IS SEMIBOLD (2026-12-07): with the brighter

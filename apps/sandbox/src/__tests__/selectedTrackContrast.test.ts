@@ -85,18 +85,33 @@ describe('EVERY TRACK IS OUTLINED, THE SELECTED ONE STRONGLY (2026-12-07, "perha
   const track = sheet('Track/Track.css');
   const ruler = sheet('VerticalRuler/VerticalRulerPanel.css');
 
-  it('the header: a thin outline on every track\'s card, a strong one on the selected track\'s; never a group row', () => {
-    expect(header).toMatch(/\.track-control-panel:not\(\.track-control-panel--folder\)\s*\{[^}]*outline:\s*1px solid var\(--tcp-outline\)/);
-    expect(header).toMatch(/\.track-control-panel--active:not\(\.track-control-panel--folder\)\s*\{[^}]*outline-color:\s*var\(--tcp-outline-selected\)/);
+  // ONE FRAME ROUND THE WHOLE ROW, NOT A BOX PER COLUMN ("it's a bit heavy
+  // handed… on the track header we don't need a stroke on the right hand
+  // side"): no line where the header meets the lane or the lane the ruler
+  const block = (css: string, selector: string) => {
+    const at = css.indexOf(`${selector} {`);
+    return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
+  };
+
+  it('the header: a stroke on its top, left and bottom, none on its right; strong when selected; never a group row', () => {
+    const stroke = block(header, '.track-control-panel__stroke');
+    expect(stroke).toMatch(/border:\s*1px solid var\(--tcp-stroke/);
+    expect(stroke).toMatch(/border-right:\s*none/);
+    expect(header).toMatch(/\.track-control-panel--active\s*\{[^}]*--tcp-stroke:\s*var\(--tcp-outline-selected\)/);
+    expect(header).not.toMatch(/\.track-control-panel:not\(\.track-control-panel--folder\)\s*\{[^}]*outline:/);
   });
 
-  it('the lane: the same pair, drawn under its clips', () => {
-    expect(track).toMatch(/(?<![\w-])\.track\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--track-outline[,)]/);
-    expect(track).toMatch(/\.track--selected\s*\{[^}]*box-shadow:\s*inset 0 0 0 1px var\(--track-outline-selected[,)]/);
+  it('the lane: a line along its top and bottom only, drawn under its clips', () => {
+    expect(block(track, '.track')).toMatch(/box-shadow:\s*inset 0 1px 0 var\(--track-outline[,)][^;]*,\s*inset 0 -1px 0 var\(--track-outline[,)]/);
+    expect(block(track, '.track--selected')).toMatch(/box-shadow:\s*inset 0 1px 0 var\(--track-outline-selected[,)][^;]*,\s*inset 0 -1px 0 var\(--track-outline-selected[,)]/);
+    expect(track).not.toMatch(/inset 0 0 0 1px var\(--track-outline/);
   });
 
-  it('the ruler column carries both on to the window\'s edge', () => {
-    expect(ruler).toMatch(/\.vertical-ruler-panel__track\s*\{[^}]*outline:\s*1px solid var\(--panel-track-outline[,)]/);
-    expect(ruler).toMatch(/\.vertical-ruler-panel__track--selected\s*\{[^}]*outline-color:\s*var\(--panel-track-outline-selected[,)]/);
+  it('the ruler row closes the frame: top, right and bottom, none on its left', () => {
+    const stroke = block(ruler, '.vertical-ruler-panel__track-stroke');
+    expect(stroke).toMatch(/border:\s*1px solid var\(--panel-track-outline[,)]/);
+    expect(stroke).toMatch(/border-left:\s*none/);
+    expect(ruler).toMatch(/\.vertical-ruler-panel__track--selected\s+\.vertical-ruler-panel__track-stroke\s*\{[^}]*border-color:\s*var\(--panel-track-outline-selected[,)]/);
+    expect(block(ruler, '.vertical-ruler-panel__track')).not.toMatch(/outline:\s*1px/);
   });
 });

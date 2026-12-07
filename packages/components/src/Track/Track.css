@@ -37,15 +37,17 @@
 .track {
   outline: none;
   /* EVERY TRACK IS OUTLINED (2026-12-07, with the header's card and the
-     ruler row): a thin line round every lane, drawn UNDER its clips (an
-     inset shadow, not an outline — a clip covers it where it sits). The
-     canvas is dark in both themes, so the line is a white wash. */
-  box-shadow: inset 0 0 0 1px var(--track-outline, rgba(255, 255, 255, 0.2));
+     ruler row): the lane carries the row's frame along its TOP AND BOTTOM
+     only — no line at its ends, where it meets the header and the ruler
+     ("a bit heavy handed") — drawn UNDER its clips (inset shadows, not an
+     outline: a clip covers them where it sits). The canvas is dark in
+     both themes, so the lines are a white wash. */
+  box-shadow: inset 0 1px 0 var(--track-outline, rgba(255, 255, 255, 0.2)), inset 0 -1px 0 var(--track-outline, rgba(255, 255, 255, 0.2));
 }
 
 /* …and the selected track's strongly */
 .track--selected {
-  box-shadow: inset 0 0 0 1px var(--track-outline-selected, rgba(255, 255, 255, 0.9));
+  box-shadow: inset 0 1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.9)), inset 0 -1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.9));
 }
 
 .track-canvas {

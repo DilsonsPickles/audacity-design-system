@@ -48,24 +48,31 @@
   width: 100%;
   flex-shrink: 0;
   background-color: var(--panel-track-idle);
-  /* EVERY TRACK IS OUTLINED (2026-12-07): the lane's line carried on
-     round the ruler row. An outline, so it paints over the spacer and
-     the ruler inside. */
-  outline: 1px solid var(--panel-track-outline, rgba(255, 255, 255, 0.2));
-  outline-offset: -1px;
 }
 
-/* A row that is hidden (inside a collapsed group) or a group's own row
-   has no lane to outline */
-.vertical-ruler-panel__track[data-plain] {
-  outline: none;
+/* EVERY TRACK IS OUTLINED (2026-12-07): the ruler row CLOSES the row's
+   frame — the lane's top and bottom lines carried on, and the right-hand
+   side; none on its left, where it meets the lane. An element of its own
+   over the spacer and the ruler (they would cover a shadow, and an
+   outline cannot leave a side out). Not drawn for a hidden row (inside a
+   collapsed group) or a group's own row. */
+.vertical-ruler-panel__track-stroke {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--panel-track-outline, rgba(255, 255, 255, 0.2));
+  border-left: none;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.vertical-ruler-panel__track--selected .vertical-ruler-panel__track-stroke {
+  border-color: var(--panel-track-outline-selected, rgba(255, 255, 255, 0.9));
 }
 
 /* Selected track — background lift only, matching the canvas track's
    selected state. */
 .vertical-ruler-panel__track--selected {
   background-color: var(--panel-track-selected);
-  outline-color: var(--panel-track-outline-selected, rgba(255, 255, 255, 0.9));
 }
 
 /* NO PERSISTENT FOCUS BARS (2026-12-07, "remove the infuriating blue

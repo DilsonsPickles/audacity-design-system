@@ -977,6 +977,9 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
     >
+      {/* The stroke round the track's header — top, left and bottom; the
+          lane and the ruler row carry the frame on (2026-12-07) */}
+      <span aria-hidden="true" className="track-control-panel__stroke" />
       <div className="track-control-panel__main">
         {/* Header */}
         <div className="track-control-panel__header">
