@@ -421,7 +421,10 @@ export function useTrackPanelHandlers(
     // Move DOM focus to the newly positioned panel so
     // the next keydown fires from the right instance.
     requestAnimationFrame(() => {
-      findTrackControlPanelByIndex(document, target)?.focus?.();
+      const moved = findTrackControlPanelByIndex(document, target);
+      // A keyboard move: the header keeps the keyboard's outline
+      moved?.setAttribute('data-focus-from-nav', '1');
+      moved?.focus?.();
     });
   };
 
@@ -461,6 +464,9 @@ export function useTrackPanelHandlers(
 
       const nextPanel = findTrackControlPanelByIndex(document, nextIndex);
       if (nextPanel) {
+        // Arrowed to: the header shows the keyboard's outline whatever
+        // the last pointer input was (TrackControlPanel reads the stamp)
+        nextPanel.setAttribute('data-focus-from-nav', '1');
         nextPanel.focus();
         nextPanel.scrollIntoView({
           behavior: 'smooth',

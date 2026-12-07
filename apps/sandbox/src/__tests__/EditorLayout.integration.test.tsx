@@ -2387,6 +2387,39 @@ describe('Track management', () => {
 // ---------------------------------------------------------------------------
 
 describe('Focus routing', () => {
+  it('Up / Down from a CLICKED track header move to the next header AND show the keyboard outline there, on the header and its lane (2026-12-07: with the blue gone it moved invisibly)', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await addTrackType(container, 'Mono');
+    await waitFor(() => expect(trackPanelNames(container)).toContain('Mono 1'));
+    await addTrackType(container, 'Mono');
+    await waitFor(() => expect(trackPanelNames(container)).toContain('Mono 2'));
+
+    const panels = () => Array.from(container.querySelectorAll('[data-track-panel-index]')) as HTMLElement[];
+    const lane = (index: number) => container.querySelector(`.track-wrapper[data-track-index="${index}"]`) as HTMLElement;
+
+    // a CLICK on the first header: the mouse is the last input, no outline
+    fireEvent.mouseDown(panels()[0]);
+    act(() => { panels()[0].focus(); });
+    expect(panels()[0].classList.contains('track-control-panel--container-focused')).toBe(false);
+
+    fireEvent.keyDown(panels()[0], { key: 'ArrowDown' });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(panels()[1]);
+      expect(panels()[1].classList.contains('track-control-panel--container-focused')).toBe(true);
+      expect(lane(1).classList.contains('track-wrapper--container-focused')).toBe(true);
+    });
+
+    // back up: the outline follows, and leaves the row it left
+    fireEvent.keyDown(panels()[1], { key: 'ArrowUp' });
+    await waitFor(() => {
+      expect(panels()[0].classList.contains('track-control-panel--container-focused')).toBe(true);
+      expect(panels()[1].classList.contains('track-control-panel--container-focused')).toBe(false);
+    });
+    fireEvent.keyDown(document, { key: 'Tab' });
+  });
+
   it('Tab off a track-control-panel child (not the panel itself) jumps straight to that track\'s first clip — TrackControlPanel.onTabOut', async () => {
     const rendered = renderApp();
     const { container, getByText } = rendered;

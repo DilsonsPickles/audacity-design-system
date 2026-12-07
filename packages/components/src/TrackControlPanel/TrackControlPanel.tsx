@@ -440,11 +440,19 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
   const handleFocus = (e: React.FocusEvent) => {
     // Focus entered somewhere within the panel (could be panel itself or a child)
     onFocusChange?.(true);
-    // The panel ITSELF, by keyboard (Tab onto the header): the track is
-    // keyboard-focused and its bars turn black-and-white (2026-10-12,
-    // "blue until it's focused from keyboard tabbing"). A child taking
-    // the focus, or a mouse press, is not that.
-    onContainerFocusChange?.(e.target === e.currentTarget && getInputMode() === 'keyboard');
+    // The panel ITSELF, by keyboard: the track is keyboard-focused and
+    // wears the black-and-white frame. A child taking the focus, or a
+    // mouse press, is not that. By keyboard = Tab / F6 (the input mode)
+    // OR THE ARROW KEYS — the host's arrow navigation stamps
+    // `data-focus-from-nav` on the header it lands on, as it does on a
+    // lane (TrackNew's handleTrackFocus): since 2026-12-07 nothing else
+    // draws the focused track, so a header arrowed to after a click
+    // showed nothing at all.
+    const node = e.currentTarget as HTMLElement;
+    const onPanel = e.target === node;
+    const fromArrowNav = onPanel && node.hasAttribute('data-focus-from-nav');
+    if (fromArrowNav) node.removeAttribute('data-focus-from-nav');
+    onContainerFocusChange?.(onPanel && (fromArrowNav || getInputMode() === 'keyboard'));
   };
 
   const handleBlur = (e: React.FocusEvent) => {
