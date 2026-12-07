@@ -54,8 +54,8 @@ export interface VarispeedTimecodeProps {
   enabled: boolean;
   /** A speed set — typed, stepped, reset; 1× is off */
   onChange: (speed: number) => void;
-  /** Preserve pitch, the preference — the menu's first two items, "Keep
-   *  pitch" / "Pitch follows speed (tape)" (2026-12-07); omitted, there are none */
+  /** Preserve pitch, the preference — the menu's first item, a checkable
+   *  "Preserve pitch" (2026-12-07); omitted, there is none */
   preservePitch?: boolean;
   onPreservePitchChange?: (preserve: boolean) => void;
 }
@@ -99,14 +99,12 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
 
   const valueMenu = useValueContextMenu({
     onEnterValue: beginEdit, onReset: () => onChange(1), resetLabel: '100%',
-    // THE MENU LEADS WITH THE PITCH CHOICE (2026-12-07, "reorder the menu
-    // around the pitch choice"): two named modes, Logic's way, the one in
-    // force checked; picking it again changes nothing
+    // THE MENU LEADS WITH THE PITCH SETTING (2026-12-07): one checkable
+    // "Preserve pitch", the Preferences checkbox's name ("why can't it just
+    // be a toggle?" — two named modes, Logic's way, were tried first; Logic
+    // has three, we have two states)
     choices: onPreservePitchChange
-      ? [
-        { label: 'Keep pitch', checked: !!preservePitch, onSelect: () => { if (!preservePitch) onPreservePitchChange(true); } },
-        { label: 'Pitch follows speed (tape)', checked: !preservePitch, onSelect: () => { if (preservePitch) onPreservePitchChange(false); } },
-      ]
+      ? [{ label: 'Preserve pitch', checked: !!preservePitch, onSelect: () => onPreservePitchChange(!preservePitch) }]
       : undefined,
   });
 

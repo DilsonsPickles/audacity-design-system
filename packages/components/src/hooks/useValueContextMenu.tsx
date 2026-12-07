@@ -18,10 +18,9 @@ export interface ValueContextMenuOptions {
   resetLabel?: string;
   /** The menu does not open (a disabled control) */
   disabled?: boolean;
-  /** A control's own setting as CHOICES, the menu's FIRST items, a divider
-   *  after them — the one checked is the one in force (play-at-speed's
-   *  "Keep pitch" / "Pitch follows speed", 2026-12-07; until then a lone
-   *  "Preserve pitch" checkbox at the menu's foot) */
+  /** A control's own settings, checkable, as the menu's FIRST items with a
+   *  divider after them (play-at-speed's "Preserve pitch", 2026-12-07;
+   *  until then at the menu's foot) */
   choices?: ReadonlyArray<{ label: string; checked: boolean; onSelect: () => void }>;
 }
 
