@@ -50,25 +50,25 @@
   background-color: var(--panel-track-idle);
 }
 
-/* EVERY TRACK IS OUTLINED (2026-12-07): the ruler row CLOSES the row's
-   frame — the lane's top and bottom lines carried on, and the right-hand
-   side; none on its left, where it meets the lane. An element of its own
-   over the spacer and the ruler (they would cover a shadow, and an
-   outline cannot leave a side out). Not drawn for a hidden row (inside a
-   collapsed group) or a group's own row. */
+/* ONLY THE SELECTED TRACK IS OUTLINED (2026-12-07): the selected row
+   CLOSES its row's frame — the lane's top and bottom lines carried on,
+   and the right-hand side; none on its left, where it meets the lane.
+   Its top and bottom are OUTSET by 1px, level with the lane's; the right
+   stays on the column's own edge. An element of its own over the spacer
+   and the ruler (they would cover a shadow, and an outline cannot leave
+   a side out). Not drawn for a hidden row or a group's own row. */
 .vertical-ruler-panel__track-stroke {
+  display: none;
   position: absolute;
-  /* its top and bottom OUTSET by 1px, level with the lane's lines; the
-     right-hand side stays on the column's own edge */
   inset: -1px 0;
-  border: 1px solid var(--panel-track-outline, rgba(255, 255, 255, 0.2));
+  border: 1px solid var(--panel-track-outline-selected, rgba(255, 255, 255, 0.9));
   border-left: none;
   pointer-events: none;
   z-index: 5;
 }
 
 .vertical-ruler-panel__track--selected .vertical-ruler-panel__track-stroke {
-  border-color: var(--panel-track-outline-selected, rgba(255, 255, 255, 0.9));
+  display: block;
 }
 
 /* Selected track — background lift only, matching the canvas track's

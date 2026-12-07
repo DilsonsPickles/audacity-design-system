@@ -80,46 +80,40 @@ describe('THE SELECTED TRACK IS CLEAR WITHOUT ITS COLOUR (2026-12-07, "I really 
   });
 });
 
-describe('EVERY TRACK IS OUTLINED, THE SELECTED ONE STRONGLY (2026-12-07, "perhaps we need to try outlining all track headers and tracks" → "Build B")', () => {
+describe('ONLY THE SELECTED TRACK IS OUTLINED (2026-12-07, "perhaps we only show the outline on the selected track(s)?" — after an outline on every track, the selected one\'s stronger, read as heavy handed)', () => {
   const header = sheet('TrackControlPanel/TrackControlPanel.css');
   const track = sheet('Track/Track.css');
   const ruler = sheet('VerticalRuler/VerticalRulerPanel.css');
-
-  // ONE FRAME ROUND THE WHOLE ROW, NOT A BOX PER COLUMN ("it's a bit heavy
-  // handed… on the track header we don't need a stroke on the right hand
-  // side"): no line where the header meets the lane or the lane the ruler
   const block = (css: string, selector: string) => {
     const at = css.indexOf(`${selector} {`);
     return at < 0 ? '' : css.slice(at, css.indexOf('}', at));
   };
 
-  it('the header: a stroke on its top, left and bottom, none on its right; strong when selected; never a group row', () => {
+  // ONE FRAME ROUND THE WHOLE ROW, NOT A BOX PER COLUMN ("on the track
+  // header we don't need a stroke on the right hand side"), and OUTSET
+  // ("right now it's overlapping clips"): 1px outside the row, in the gap
+  it('the header: no stroke at rest; selected, one on its top, left and bottom, none on its right, outside the card', () => {
     const stroke = block(header, '.track-control-panel__stroke');
-    expect(stroke).toMatch(/border:\s*1px solid var\(--tcp-stroke/);
+    expect(stroke).toMatch(/display:\s*none/);
+    expect(stroke).toMatch(/border:\s*1px solid var\(--tcp-outline-selected\)/);
     expect(stroke).toMatch(/border-right:\s*none/);
-    expect(header).toMatch(/\.track-control-panel--active\s*\{[^}]*--tcp-stroke:\s*var\(--tcp-outline-selected\)/);
-    expect(header).not.toMatch(/\.track-control-panel:not\(\.track-control-panel--folder\)\s*\{[^}]*outline:/);
+    expect(stroke).toMatch(/inset:\s*-1px 0 -1px -1px/);
+    expect(header).toMatch(/\.track-control-panel--active\s+\.track-control-panel__stroke\s*\{[^}]*display:\s*block/);
+    expect(header).not.toMatch(/--tcp-outline(?!-selected)/);
   });
 
-  // OUTSET (the same day, "can we make the outline outset? Because right
-  // now it's overlapping clips"): the lines sit in the gap round the row,
-  // never on the lane, so a clip is never drawn over or under one
-  it('the lane: a line just above and just below it, outside the lane', () => {
-    expect(block(track, '.track')).toMatch(/box-shadow:\s*0 -1px 0 var\(--track-outline[,)][^;]*,\s*0 1px 0 var\(--track-outline[,)]/);
+  it('the lane: no line at rest; selected, one just above and one just below it, outside the lane', () => {
+    expect(block(track, '.track')).not.toMatch(/box-shadow/);
     expect(block(track, '.track--selected')).toMatch(/box-shadow:\s*0 -1px 0 var\(--track-outline-selected[,)][^;]*,\s*0 1px 0 var\(--track-outline-selected[,)]/);
     expect(track).not.toMatch(/inset [^;]*var\(--track-outline/);
   });
 
-  it('the header\'s and the ruler row\'s strokes sit outside too, level with the lane\'s', () => {
-    expect(block(header, '.track-control-panel__stroke')).toMatch(/inset:\s*-1px 0 -1px -1px/);
-    expect(block(ruler, '.vertical-ruler-panel__track-stroke')).toMatch(/inset:\s*-1px 0/);
-  });
-
-  it('the ruler row closes the frame: top, right and bottom, none on its left', () => {
+  it('the ruler row: no stroke at rest; selected, it closes the frame — top, right and bottom, none on its left', () => {
     const stroke = block(ruler, '.vertical-ruler-panel__track-stroke');
-    expect(stroke).toMatch(/border:\s*1px solid var\(--panel-track-outline[,)]/);
+    expect(stroke).toMatch(/display:\s*none/);
+    expect(stroke).toMatch(/border:\s*1px solid var\(--panel-track-outline-selected[,)]/);
     expect(stroke).toMatch(/border-left:\s*none/);
-    expect(ruler).toMatch(/\.vertical-ruler-panel__track--selected\s+\.vertical-ruler-panel__track-stroke\s*\{[^}]*border-color:\s*var\(--panel-track-outline-selected[,)]/);
-    expect(block(ruler, '.vertical-ruler-panel__track')).not.toMatch(/outline:\s*1px/);
+    expect(stroke).toMatch(/inset:\s*-1px 0/);
+    expect(ruler).toMatch(/\.vertical-ruler-panel__track--selected\s+\.vertical-ruler-panel__track-stroke\s*\{[^}]*display:\s*block/);
   });
 });

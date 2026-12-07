@@ -36,18 +36,16 @@
 /* Suppress browser default focus outline — wrapper bars serve as focus indicator */
 .track {
   outline: none;
-  /* EVERY TRACK IS OUTLINED (2026-12-07, with the header's card and the
-     ruler row): the lane carries the row's frame along its TOP AND BOTTOM
-     only — no line at its ends, where it meets the header and the ruler
-     ("a bit heavy handed"). OUTSET (the same day, "can we make the
-     outline outset? Because right now it's overlapping clips"): the two
-     lines sit just OUTSIDE the lane, in the gap between tracks, so no
-     clip is ever drawn over or under one. The canvas is dark in both
-     themes, so the lines are a white wash. */
-  box-shadow: 0 -1px 0 var(--track-outline, rgba(255, 255, 255, 0.2)), 0 1px 0 var(--track-outline, rgba(255, 255, 255, 0.2));
 }
 
-/* …and the selected track's strongly */
+/* ONLY THE SELECTED TRACK IS OUTLINED (2026-12-07, with the header's
+   card and the ruler row; an outline on every track was tried first and
+   read as heavy handed): the selected lane carries its row's frame along
+   its TOP AND BOTTOM — no line at its ends, where it meets the header
+   and the ruler — OUTSET, just outside the lane in the gap between
+   tracks, so no clip is ever drawn over or under one (a clip fills its
+   lane top to bottom). The canvas is dark in both themes, so the lines
+   are a white wash. */
 .track--selected {
   box-shadow: 0 -1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.9)), 0 1px 0 var(--track-outline-selected, rgba(255, 255, 255, 0.9));
 }

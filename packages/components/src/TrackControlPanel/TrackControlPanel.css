@@ -133,38 +133,37 @@
   border-radius: 2px;
 }
 
-/* EVERY TRACK IS OUTLINED, THE SELECTED ONE STRONGLY (2026-12-07, "the
-   unselected tracks are now way too dim. Perhaps we need to try outlining
-   all track headers and tracks" → the stronger of two mocks): a thin
-   stroke separates the tracks WITHOUT dimming the unselected ones, and
-   the selected track's goes to the text colour — with its brighter card,
-   lane and bold name, selection in greys alone, no track colour.
-   ONE FRAME ROUND THE WHOLE ROW, NOT A BOX PER COLUMN (the same day, "a
-   bit heavy handed… on the track header we don't need a stroke on the
-   right hand side"): the header draws its top, left and bottom; the lane
-   its top and bottom; the ruler row closes it on the right. The stroke
-   is an element of its own laid over the card (its two sections' own
-   backgrounds would cover a shadow, and an outline cannot leave a side
-   out); it takes no room and no pointer. Never a group row. While the
-   track holds keyboard focus the black-and-white frame takes its place. */
+/* ONLY THE SELECTED TRACK IS OUTLINED (2026-12-07, four rounds in an
+   hour: an outline on every track with the selected one's stronger —
+   "a bit heavy handed… on the track header we don't need a stroke on the
+   right hand side" — "can we make the outline outset? Because right now
+   it's overlapping clips" — "perhaps we only show the outline on the
+   selected track(s)?"): an unselected track draws no stroke at all; the
+   SELECTED track's row wears ONE FRAME in the text colour, with its
+   brighter card, lane and bold name — selection in greys alone, no track
+   colour. The header draws the frame's top, left and bottom (the lane
+   carries it on, the ruler row closes it on the right), OUTSET by 1px
+   into the gap round the row. The stroke is an element of its own laid
+   over the card (its two sections' own backgrounds would cover a shadow,
+   and an outline cannot leave a side out); it takes no room and no
+   pointer. Never a group row. While the track holds keyboard focus the
+   black-and-white frame takes its place. */
 .track-control-panel__stroke {
+  display: none;
   position: absolute;
-  /* OUTSET by its own 1px on the top, left and bottom (the same day, with
-     the lane's lines, which had been overlapping clips): level with the
-     lane's, in the gap round the row */
   inset: -1px 0 -1px -1px;
-  border: 1px solid var(--tcp-stroke, var(--tcp-outline));
+  border: 1px solid var(--tcp-outline-selected);
   border-right: none;
   border-radius: var(--tcp-radius-md) 0 0 var(--tcp-radius-md);
   pointer-events: none;
   z-index: 2;
 }
 
-.track-control-panel--active {
-  --tcp-stroke: var(--tcp-outline-selected);
+.track-control-panel--active .track-control-panel__stroke {
+  display: block;
 }
 
-.track-control-panel--container-focused .track-control-panel__stroke {
+.track-control-panel--active.track-control-panel--container-focused .track-control-panel__stroke {
   display: none;
 }
 

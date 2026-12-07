@@ -714,8 +714,7 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
     '--tcp-text-primary': theme.foreground.text.primary,
     '--tcp-icon-default': theme.foreground.icon.primary,
     '--tcp-focus-color': theme.border.focus,
-    // Every track's card is outlined; the selected track's strongly (2026-12-07)
-    '--tcp-outline': theme.border.divider,
+    // The selected track's frame (2026-12-07): the text colour
     '--tcp-outline-selected': theme.foreground.text.primary,
   } as React.CSSProperties;
 
@@ -977,8 +976,8 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
     >
-      {/* The stroke round the track's header — top, left and bottom; the
-          lane and the ruler row carry the frame on (2026-12-07) */}
+      {/* The SELECTED track's frame — its top, left and bottom; the lane
+          and the ruler row carry it on. Hidden until selected (2026-12-07) */}
       <span aria-hidden="true" className="track-control-panel__stroke" />
       <div className="track-control-panel__main">
         {/* Header */}
