@@ -168,7 +168,8 @@ describe('VarispeedTimecode — THE MENU LEADS WITH A "Preserve pitch" TOGGLE (2
     const { menu } = open(false);
     const parts = [...menu.querySelectorAll('.context-menu-item, .context-menu-separator')].map((el) =>
       el.classList.contains('context-menu-separator') ? '—' : el.querySelector('.context-menu-item-label')?.textContent);
-    expect(parts).toEqual(['25%', '50%', '75%', '100%', '200%', '—', 'Preserve pitch', '—', 'Enter value…']);
+    // one divider, between the speeds and the pitch toggle (2026-12-08, "remove the divider")
+    expect(parts).toEqual(['25%', '50%', '75%', '100%', '200%', '—', 'Preserve pitch', 'Enter value…']);
   });
 
   it('checked while the preference is on, and a press turns it over', () => {
@@ -183,12 +184,12 @@ describe('VarispeedTimecode — THE MENU LEADS WITH A "Preserve pitch" TOGGLE (2
     expect(on.onPreservePitchChange).toHaveBeenCalledWith(false);
   });
 
-  it('with no host for the setting there is no toggle: the speeds, one divider, Enter value…', () => {
+  it('with no host for the setting there is no toggle: the speeds, then Enter value…, no divider', () => {
     const { container } = render(<ThemeProvider><VarispeedTimecode speed={1} enabled={false} onChange={() => {}} /></ThemeProvider>);
     fireEvent.contextMenu(container.querySelector('[data-varispeed-timecode]')!);
     const menu = document.body.querySelector('.value-context-menu') as HTMLElement;
     expect(menu.textContent).not.toContain('Preserve pitch');
-    expect(menu.querySelectorAll('.context-menu-separator')).toHaveLength(1);
+    expect(menu.querySelectorAll('.context-menu-separator')).toHaveLength(0);
   });
 });
 

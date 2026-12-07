@@ -23,11 +23,14 @@ export interface ValueContextMenuOptions {
    *  until then at the menu's foot). A `'divider'` entry splits them into
    *  groups (the speed presets above the pitch toggle, 2026-12-08) */
   choices?: ReadonlyArray<ValueMenuChoice | 'divider'>;
+  /** A divider between the choices and "Enter value…" (default true); the
+   *  speed menu runs them on (2026-12-08, "remove the divider") */
+  dividerAfterChoices?: boolean;
 }
 
 export interface ValueMenuChoice { label: string; checked: boolean; onSelect: () => void }
 
-export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'default', disabled = false, choices }: ValueContextMenuOptions) {
+export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'default', disabled = false, choices, dividerAfterChoices = true }: ValueContextMenuOptions) {
   const [open, setOpen] = React.useState(false);
   const [pos, setPos] = React.useState({ x: 0, y: 0 });
   const close = React.useCallback(() => setOpen(false), []);
@@ -51,7 +54,7 @@ export function useValueContextMenu({ onEnterValue, onReset, resetLabel = 'defau
         ? <div key={`divider-${i}`} className="context-menu-separator" />
         : <ContextMenuItem key={c.label} label={c.label} checked={c.checked} onClick={c.onSelect} onClose={close} />
       ))}
-      {choices && choices.length > 0 && <div className="context-menu-separator" />}
+      {dividerAfterChoices && choices && choices.length > 0 && <div className="context-menu-separator" />}
       <ContextMenuItem label="Enter value…" onClick={onEnterValue} onClose={close} />
       {onReset && <ContextMenuItem label={`Reset to ${resetLabel}`} onClick={onReset} onClose={close} />}
     </ContextMenu>

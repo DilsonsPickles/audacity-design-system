@@ -25,7 +25,8 @@
  * "Speed ▾" was the button for a day, and from 2026-12-07 a caret on the
  * face's LEFT, because "Preserve pitch" lived only behind a right-click).
  * The menu leads with SPEEDS — 25, 50, 75, 100, 200% (`VARISPEED_MENU_PRESETS`),
- * the one in use checked — then "Preserve pitch", then "Enter value…";
+ * the one in use checked — then a divider, "Preserve pitch" and "Enter
+ * value…" (one divider since the same day, "remove the divider");
  * 100% is a speed there, so there is no "Reset to 100%". "Speed" is a name,
  * a section of its own before the number. NO LAMP (2026-12-07, "I don't want
  * Speed to change colour when it's live"): "Speed" keeps the unit colour
@@ -96,6 +97,9 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
 
   const valueMenu = useValueContextMenu({
     onEnterValue: beginEdit,
+    // ONE DIVIDER, between the speeds and the pitch toggle ("remove the
+    // divider", 2026-12-08): "Enter value…" runs on after "Preserve pitch"
+    dividerAfterChoices: false,
     // THE SPEEDS FIRST, then the pitch setting (2026-12-08): 100% is one of
     // the speeds, so there is no "Reset to 100%"; the 0 key still toggles it.
     // "Preserve pitch" is one checkable item, the Preferences checkbox's name
