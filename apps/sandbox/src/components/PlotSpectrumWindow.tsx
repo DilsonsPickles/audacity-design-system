@@ -823,9 +823,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 <>
                   {/* THE PEAK LINE (2026-12-08, the spec's AC12 — Audacity 3's red
                       line — "dot + line"): a thin line down the graph through the
-                      dot, in the curve's colour, so the peak reads against the
-                      frequency axis and still says which curve it is on */}
-                  <span className="plot-spectrum__peak-line" data-plot-peak-line style={{ left: `${(peakNear.x / graphW) * 100}%`, background: readoutPlot.colour }} />
+                      dot, so the peak reads against the frequency axis; its own
+                      colour (the CSS), the dot says which curve it is on */}
+                  <span className="plot-spectrum__peak-line" data-plot-peak-line style={{ left: `${(peakNear.x / graphW) * 100}%` }} />
                   <span className="plot-spectrum__line-dot" data-plot-line-dot style={{ left: `${(peakNear.x / graphW) * 100}%`, top: `${yPct(peakNear.db)}%`, background: readoutPlot.colour }} />
                   <div
                     className="plot-spectrum__readout plot-spectrum__readout--pinned"

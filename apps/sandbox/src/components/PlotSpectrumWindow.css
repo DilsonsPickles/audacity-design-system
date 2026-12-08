@@ -193,14 +193,20 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
 
 .plot-spectrum__reading > span:last-child { text-align: right; }
 
-/* THE PEAK LINE (2026-12-08, AC12): the graph's full height through the dot, in the curve's colour */
+/* THE PEAK LINE (2026-12-08, AC12): the graph's full height through the
+   dot, in ITS OWN COLOUR (the same day, "something with good contrast across
+   all track colors"): no hue can — the nine track colours go round the whole
+   wheel — so it is the focus frame's pair, solid WHITE edged in black, which
+   reads on the dark graph, the tinted fills and every curve alike; the
+   crosshair stays the fainter 45% white */
 .plot-spectrum__peak-line {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 1px;
+  background: #fff;
+  box-shadow: -1px 0 0 rgba(0, 0, 0, 0.6), 1px 0 0 rgba(0, 0, 0, 0.6);
   transform: translateX(-50%);
-  opacity: 0.7;
   pointer-events: none;
 }
 

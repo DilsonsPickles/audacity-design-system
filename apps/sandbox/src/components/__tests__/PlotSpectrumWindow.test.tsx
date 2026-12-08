@@ -335,11 +335,14 @@ describe('PlotSpectrumWindow', () => {
     const dotLeft = parseFloat(dot.style.left);
     expect(Math.abs((dotLeft / 100) * 560 - middle)).toBeLessThanOrEqual(1);
     // THE PEAK LINE (2026-12-08, the spec's AC12, "dot + line"): a thin
-    // line down the graph through the dot, in the curve's colour
+    // line down the graph through the dot
     const peakLine = document.querySelector('[data-plot-peak-line]') as HTMLElement;
     expect(peakLine).toBeTruthy();
     expect(peakLine.style.left).toBe(dot.style.left);
-    expect(peakLine.style.background).toBe(dot.style.background);
+    // its own colour, not the curve's (2026-12-08, "something with good
+    // contrast across all track colors"): the class draws it, nothing inline
+    expect(peakLine.style.background).toBe('');
+    expect(peakLine.classList.contains('plot-spectrum__peak-line')).toBe(true);
   });
 
   it('zoomed in, where the curve is a staircase, the dot still snaps to the nearest peak', () => {

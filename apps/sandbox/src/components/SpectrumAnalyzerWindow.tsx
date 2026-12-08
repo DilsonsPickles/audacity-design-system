@@ -430,7 +430,7 @@ export function SpectrumAnalyzerWindow({
           {cursorReading && (
             <>
               {/* the peak line through the dot, Plot spectrum's (2026-12-08, AC12) */}
-              <span ref={peakLineRef} className="plot-spectrum__peak-line" data-analyzer-peak-line style={{ background: colour }} />
+              <span ref={peakLineRef} className="plot-spectrum__peak-line" data-analyzer-peak-line />
               <span ref={dotRef} className="plot-spectrum__line-dot" data-analyzer-dot style={{ background: colour }} />
               {/* TWO READINGS, Plot spectrum's (2026-12-08): the Cursor, and the
                   Peak the dot is on — written by the frame loop */}
