@@ -50,17 +50,15 @@ const DRAG_THRESHOLD_PX = 3;
  * modifier, not on two finger pan" — until then a plain scroll zoomed) —
  * shared by the Spectrum analyzer and Plot spectrum.
  *
- * - a pinch out, or ⌘ / Ctrl + scroll up, zooms the dB (LEVEL) axis in on
- *   the level under the pointer, the other way back out, as far as the
- *   whole 144 dB (⌘ + scroll at the canvas's pace, 0.998 per pixel; a
- *   pinch, which Chromium sends as a Ctrl + wheel, at its own quicker one) —
- *   the LEVELS have the plain chord because comparing curves is what the
- *   window is for and a few dB is a few pixels at 144 dB (2026-12-08, "maybe
- *   cmd+scroll should be vertical? Instead of the less used horizontal?" —
- *   the OPPOSITE of the canvas, where ⌘ + scroll is the time zoom);
- * - with OPTION held the same gesture zooms the FREQUENCY axis instead, on
- *   the frequency under the pointer; over the dB SCALE beside the graph the
- *   zoom gesture zooms the levels whatever Option says (the ruler is the axis);
+ * - a pinch out, or ⌘ / Ctrl + scroll up, zooms the FREQUENCY axis in on
+ *   the frequency under the pointer, the other way back out, as far as the
+ *   whole axis — the canvas's zoom chord (⌘ + scroll at the canvas's pace,
+ *   0.998 per pixel; a pinch, which Chromium sends as a Ctrl + wheel, at
+ *   its own quicker one);
+ * - with OPTION held the same gesture zooms the dB axis instead, on the
+ *   level under the pointer — the canvas's rule, where Option turns the
+ *   zoom chord into the track's height; over the dB SCALE beside the graph
+ *   the zoom gesture zooms the levels with no Option (the ruler is the axis);
  * - a PLAIN two-finger scroll MOVES what shows, the content following the
  *   fingers: up and down the levels, sideways along a zoomed frequency
  *   axis, both at once on a diagonal (Shift turns a mouse wheel sideways);
@@ -146,8 +144,7 @@ export function useSpectrumZoom({
         panDb(dy);
         return;
       }
-      // THE PLAIN ZOOM CHORD IS THE LEVELS', OPTION THE FREQUENCIES' (2026-12-08, "swap them")
-      if (!e.altKey) {
+      if (e.altKey) {
         zoomDb(e, dy || dx);
         return;
       }
