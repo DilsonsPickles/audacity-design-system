@@ -171,7 +171,7 @@ export interface PreferencesState {
    *  Plot Spectrum spec's AC15). `windowFn` is the sandbox's WindowFunctionId;
    *  the window checks every field and falls back to the default for one it
    *  does not know */
-  plotSpectrumSettings: { size: number; windowFn: string; linear: boolean; grid: boolean };
+  plotSpectrumSettings: { algorithm?: string; size: number; windowFn: string; linear: boolean; grid: boolean };
 
   // Spectral Display
   enableSpectralSelection: boolean;
@@ -279,7 +279,7 @@ const defaultPreferences: PreferencesState = {
   fileBrowserFavourites: [],
 
   // Plot spectrum: Audacity 3's defaults (size 1,024, Hann, log axis, grid lines on)
-  plotSpectrumSettings: { size: 1024, windowFn: 'hann', linear: false, grid: true },
+  plotSpectrumSettings: { algorithm: 'spectrum', size: 1024, windowFn: 'hann', linear: false, grid: true },
 
   // Spectral Display
   enableSpectralSelection: true,

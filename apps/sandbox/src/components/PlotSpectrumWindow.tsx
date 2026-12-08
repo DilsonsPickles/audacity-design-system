@@ -1,7 +1,7 @@
 import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast, usePreferences } from '@audacity-ui/components';
 import {
-  computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
+  computeAnalysis, isCorrelation, linearTicks, type SpectrumAlgorithmId, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
@@ -66,7 +66,7 @@ interface Plot {
   sampleRate: number;
   /** an IMPORTED curve (2026-12-08): its levels as the file gave them, fixed
    *  whatever the window's settings, and what the file said about itself */
-  imported?: { spectrum: Spectrum; size?: number; windowFn?: WindowFunctionId; track?: string; startTime?: number; endTime?: number };
+  imported?: { spectrum: Spectrum; algorithm: SpectrumAlgorithmId; size?: number; windowFn?: WindowFunctionId; track?: string; startTime?: number; endTime?: number };
   /** off the graph, still in the table (the row's eye) */
   hidden?: boolean;
 }
@@ -93,12 +93,13 @@ const DEFAULT_RANGE_INDEX = 0;
  *  browser (2026-12-08, my call) */
 export const MAX_ANALYSED_SAMPLES = 10 * 1024 * 1024;
 
-type PlotSpectrumSettings = { size: number; windowFn: WindowFunctionId; linear: boolean; grid: boolean };
-const DEFAULT_SETTINGS: PlotSpectrumSettings = { size: 1024, windowFn: 'hann', linear: false, grid: true };
+type PlotSpectrumSettings = { algorithm: SpectrumAlgorithmId; size: number; windowFn: WindowFunctionId; linear: boolean; grid: boolean };
+const DEFAULT_SETTINGS: PlotSpectrumSettings = { algorithm: 'spectrum', size: 1024, windowFn: 'hann', linear: false, grid: true };
 /** The stored settings, each field checked: one the window does not know is the default */
-function readSettings(stored: { size?: unknown; windowFn?: unknown; linear?: unknown; grid?: unknown } | undefined): PlotSpectrumSettings {
+function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: unknown; linear?: unknown; grid?: unknown } | undefined): PlotSpectrumSettings {
   const s = stored ?? {};
   return {
+    algorithm: SPECTRUM_ALGORITHMS.find((a) => a.id === s.algorithm)?.id ?? DEFAULT_SETTINGS.algorithm,
     size: typeof s.size === 'number' && SPECTRUM_SIZES.includes(s.size) ? s.size : DEFAULT_SETTINGS.size,
     windowFn: WINDOW_FUNCTIONS.find((w) => w.id === s.windowFn)?.id ?? DEFAULT_SETTINGS.windowFn,
     linear: typeof s.linear === 'boolean' ? s.linear : DEFAULT_SETTINGS.linear,
@@ -135,6 +136,14 @@ function readFileText(file: File): Promise<string> {
   });
 }
 
+/** A correlation's level-axis label: short, with no float noise */
+function formatLevelTick(v: number): string {
+  const a = Math.abs(v);
+  if (a >= 1e6) return `${+(v / 1e6).toPrecision(3)}M`;
+  if (a >= 1e3) return `${+(v / 1e3).toPrecision(3)}k`;
+  return `${+v.toPrecision(3)}`;
+}
+
 export function tracksLabel(tracks: PlotSpectrumTrack[]): string {
   if (tracks.length === 0) return 'No track';
   if (tracks.length === 1) return tracks[0].name;
@@ -146,8 +155,30 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const { theme } = useTheme();
   const [plots, setPlots] = React.useState<Plot[]>([]);
   const [focusedId, setFocusedId] = React.useState<number | null>(null);
-  // the curves on the graph: every plot whose eye is open
-  const shown = plots.filter((p) => !p.hidden);
+  // THE SETTINGS ARE REMEMBERED BETWEEN SESSIONS (2026-12-08, the spec's
+  // AC15): size, window function, axis and grid lines live in the
+  // preferences, Audacity 3's defaults until changed (size 1,024 — it was
+  // 2,048 — Hann, log, grid lines on: "grid lines should be on by default",
+  // 2026-11-17)
+  const { preferences, updatePreference } = usePreferences();
+  const settings = readSettings(preferences.plotSpectrumSettings);
+  const { linear, grid, windowFn, size } = settings;
+  const setSettings = (change: Partial<PlotSpectrumSettings>) => updatePreference('plotSpectrumSettings', { ...settings, ...change });
+  const setLinear = (on: boolean) => setSettings({ linear: on });
+  const setGrid = (on: boolean) => setSettings({ grid: on });
+  const setWindowFn = (fn: WindowFunctionId) => setSettings({ windowFn: fn });
+  const setSize = (n: number) => setSettings({ size: n });
+  const algorithm = settings.algorithm;
+  const setAlgorithm = (a: SpectrumAlgorithmId) => setSettings({ algorithm: a });
+  // THE FOUR CORRELATIONS (2026-12-08, the spec's AC4) are drawn over LAG,
+  // in seconds, on a linear axis, and a plain (not dB) level fitted to the
+  // curves, as Audacity 3 draws them; the log/linear choice is a spectrum's
+  const correlation = isCorrelation(algorithm);
+  const axisLinear = correlation || linear;
+  // the curves on the graph: every plot whose eye is open — and an imported
+  // curve only under the algorithm it was made with (it cannot be re-plotted)
+  const offGraph = (p: Plot) => !!p.imported && p.imported.algorithm !== algorithm;
+  const shown = plots.filter((p) => !p.hidden && !offGraph(p));
   // ONE CURVE IS ALWAYS SELECTED (2026-12-03, "I also think that one item
   // must always be selected"): the one the readout reads, its row lit, its
   // line on top and a little thicker. The readout always followed a curve —
@@ -163,19 +194,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     const i = shown.findIndex((p) => p.id === id);
     return (shown[i + 1] ?? shown[i - 1])?.id ?? null;
   };
-  // THE SETTINGS ARE REMEMBERED BETWEEN SESSIONS (2026-12-08, the spec's
-  // AC15): size, window function, axis and grid lines live in the
-  // preferences, Audacity 3's defaults until changed (size 1,024 — it was
-  // 2,048 — Hann, log, grid lines on: "grid lines should be on by default",
-  // 2026-11-17)
-  const { preferences, updatePreference } = usePreferences();
-  const settings = readSettings(preferences.plotSpectrumSettings);
-  const { linear, grid, windowFn, size } = settings;
-  const setSettings = (change: Partial<PlotSpectrumSettings>) => updatePreference('plotSpectrumSettings', { ...settings, ...change });
-  const setLinear = (on: boolean) => setSettings({ linear: on });
-  const setGrid = (on: boolean) => setSettings({ grid: on });
-  const setWindowFn = (fn: WindowFunctionId) => setSettings({ windowFn: fn });
-  const setSize = (n: number) => setSettings({ size: n });
   // what the dB axis shows: all 144 dB down from the loudest curve, until it is zoomed
   const [dbView, setDbView] = React.useState<DbView>({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] });
   const [dbAxisEl, setDbAxisEl] = React.useState<HTMLDivElement | null>(null);
@@ -185,6 +203,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // which sits on the line and carries the line's level (`db`) so a level
   // out of the view is still read true
   const [hover, setHover] = React.useState<{ x: number; y: number; key?: boolean; db?: number } | null>(null);
+  // the keyboard cursor's column, null while it is not on the graph
+  const keyXRef = React.useRef<number | null>(null);
   // THE GRAPH'S REAL WIDTH: the curve is drawn a column per pixel and the
   // frequency grid is chosen for it, so a wider window shows more
   const [graphW, setGraphW] = React.useState(DEFAULT_GRAPH_W);
@@ -231,9 +251,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // Every curve re-plotted with the current settings
   const spectra = React.useMemo(() => {
     const map = new Map<number, Spectrum>();
-    for (const p of plots) map.set(p.id, p.imported ? p.imported.spectrum : computeSpectrum(p.samples!, p.sampleRate, size, windowFn));
+    for (const p of plots) map.set(p.id, p.imported ? p.imported.spectrum : computeAnalysis(p.samples!, p.sampleRate, size, windowFn, algorithm));
     return map;
-  }, [plots, size, windowFn]);
+  }, [plots, size, windowFn, algorithm]);
 
   React.useEffect(() => {
     if (!notice) return;
@@ -287,7 +307,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     if (hiding && selectedId === id) setFocusedId(heirOf(id));
   };
   const focusPlot = (p: Plot) => {
-    if (p.hidden) return;
+    if (p.hidden || offGraph(p)) return;
     setFocusedId(p.id);
   };
 
@@ -335,7 +355,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       const meta: SpectrumFileMeta = p.imported
         ? {
           sampleRate: p.sampleRate,
-          size: p.imported.size ?? 2 * (spectrum.db.length - 1),
+          algorithm: p.imported.algorithm,
+          size: p.imported.size ?? 2 * (spectrum.db.length - (isCorrelation(p.imported.algorithm) ? 0 : 1)),
           windowFn: p.imported.windowFn,
           linear,
           track: p.imported.track,
@@ -344,6 +365,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
         }
         : {
           sampleRate: p.sampleRate,
+          algorithm,
           size,
           windowFn,
           linear,
@@ -394,7 +416,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
         colour,
         source: null,
         sampleRate: read.sampleRate,
-        imported: { spectrum: read.spectrum, size: read.settings.size, windowFn: read.settings.windowFn, track: read.track, startTime: read.startTime, endTime: read.endTime },
+        imported: { spectrum: read.spectrum, algorithm: read.settings.algorithm ?? 'spectrum', size: read.settings.size, windowFn: read.settings.windowFn, track: read.track, startTime: read.startTime, endTime: read.endTime },
       });
     });
     if (added.length > 0) {
@@ -404,6 +426,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     // the bar names only what changed
     const c: SpectrumFileRead['settings'] = change ?? {};
     const parts = [
+      c.algorithm !== undefined && c.algorithm !== algorithm && SPECTRUM_ALGORITHMS.find((a) => a.id === c.algorithm)?.label,
       c.windowFn !== undefined && c.windowFn !== windowFn && WINDOW_FUNCTIONS.find((w) => w.id === c.windowFn)?.label,
       c.size !== undefined && c.size !== size && `size ${c.size}`,
       c.linear !== undefined && c.linear !== linear && (c.linear ? 'linear frequency' : 'log frequency'),
@@ -415,40 +438,65 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   // ── axes ──
   const nyquist = plots.length > 0 ? Math.max(...plots.map((p) => p.sampleRate / 2)) : 22050;
+  // a correlation's axis: lag 0 to the longest lag drawn
+  const graphCurves = shown.map((p) => spectra.get(p.id)!);
+  const lagMax = graphCurves.length > 0
+    ? Math.max(...graphCurves.map((c) => (c.db.length - 1) * c.binHz))
+    : (size / 2 - 1) / 44100;
+  const correlationRef = React.useRef(correlation);
+  correlationRef.current = correlation;
   // the stretch of each axis that shows: all of it, until a scroll or a
   // pinch over the graph zooms in (useSpectrumZoom)
   const dbPanFrom = React.useRef(dbView);
   const { fMin, fMax, zoomed, closest, zoomFrequency, span, scrollFrequency } = useSpectrumZoom({
     graphEl,
     dbAxisEl,
-    full: { min: linear ? 0 : LOG_MIN_HZ, max: nyquist },
-    linear,
+    full: correlation ? { min: 0, max: lagMax } : { min: linear ? 0 : LOG_MIN_HZ, max: nyquist },
+    linear: axisLinear,
     widthPx: graphW,
     heightPx: graphH,
-    onDbZoom: (anchor, factor) => setDbView((v) => zoomDbView(v, ownTopRef.current, anchor, factor)),
+    // a correlation's level fits its curves: nothing to zoom or move
+    onDbZoom: (anchor, factor) => { if (!correlationRef.current) setDbView((v) => zoomDbView(v, ownTopRef.current, anchor, factor)); },
     onDbReset: () => setDbView({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] }),
     onDbPanStart: () => { dbPanFrom.current = dbView; },
-    onDbPan: (by) => setDbView(panDbView(dbPanFrom.current, ownTopRef.current, by)),
+    onDbPan: (by) => { if (!correlationRef.current) setDbView(panDbView(dbPanFrom.current, ownTopRef.current, by)); },
   });
-  const hzToX = (hz: number) => frequencyToAxis(hz, { min: fMin, max: fMax }, linear) * graphW;
-  const xToHz = (x: number) => axisToFrequency(x / graphW, { min: fMin, max: fMax }, linear);
-  const range = dbView.range;
+  const hzToX = (hz: number) => frequencyToAxis(hz, { min: fMin, max: fMax }, axisLinear) * graphW;
+  const xToHz = (x: number) => axisToFrequency(x / graphW, { min: fMin, max: fMax }, axisLinear);
+  // A CORRELATION'S LEVEL is fitted to the curves on the graph, as Audacity 3
+  // fits it: every lag of an autocorrelation (lag 0 the highest), a
+  // cepstrum's leaving out four at each end
+  let fitMin = 0;
+  let fitMax = 1;
+  if (correlation && graphCurves.length > 0) {
+    const ignore = algorithm === 'cepstrum' ? 4 : 0;
+    fitMin = Infinity;
+    fitMax = -Infinity;
+    for (const c of graphCurves) {
+      for (let k = ignore; k < c.db.length - ignore; k++) {
+        if (c.db[k] < fitMin) fitMin = c.db[k];
+        if (c.db[k] > fitMax) fitMax = c.db[k];
+      }
+    }
+    if (!(fitMax > fitMin)) { fitMin -= 1; fitMax += 1; }
+  }
+  const range = correlation ? fitMax - fitMin : dbView.range;
   // the top follows the loudest curve, rounded up to 6 dB — unless the dB
   // axis was zoomed somewhere lower (Option + scroll, or a scroll over the
   // dB scale), which holds it until the view is back at the top
   const peak = Math.max(-150, ...[...spectra.values()].map((s) => Math.max(...s.db.subarray(1))));
   const ownTop = plots.length > 0 ? Math.min(12, Math.ceil(peak / 6) * 6) : 0;
   ownTopRef.current = ownTop;
-  const dbTop = dbView.top === null ? ownTop : Math.min(ownTop, dbView.top);
+  const dbTop = correlation ? fitMax : dbView.top === null ? ownTop : Math.min(ownTop, dbView.top);
   const dbToY = (db: number) => ((dbTop - db) / range) * graphH;
   // dB lines about 22px apart or more: denser as the graph gets taller
-  const dbTicks = dbAxisTicks(dbTop, range, graphH, dbView.top === null);
+  const dbTicks = correlation ? linearTicks(fitMin, fitMax, graphH, 22) : dbAxisTicks(dbTop, range, graphH, dbView.top === null);
   // THE MAGNIFIERS ZOOM BOTH AXES (2026-12-03, "the zoom in/out buttons can we
   // make them both axes?"): the levels a step through the ranges, from wherever
   // the wheel left them, and the frequencies by half about the graph's middle;
   // each axis stops at its own limit and the button dims when both have
-  const closerRange = DB_RANGES.find((r) => r < range - 1e-6);
-  const widerRange = [...DB_RANGES].reverse().find((r) => r > range + 1e-6);
+  const closerRange = correlation ? undefined : DB_RANGES.find((r) => r < range - 1e-6);
+  const widerRange = correlation ? undefined : [...DB_RANGES].reverse().find((r) => r > range + 1e-6);
   const zoomIn = () => {
     if (closerRange !== undefined) setDbView((v) => rangeDbView(v, ownTop, closerRange));
     zoomFrequency(0.5);
@@ -458,10 +506,12 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     zoomFrequency(2);
   };
   // a graph that is not as it opened can be dragged about: it wears the hand
-  const pannable = zoomed || dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX];
+  const pannable = zoomed || (!correlation && (dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX]));
   // the levels wear a scrollbar once they are closer than the graph opens, or moved, with room left to scroll
-  const levelsZoomed = range < DB_MAX_RANGE && (dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX]);
-  const { grid: hzGrid, labels: hzTicks } = frequencyTicks(fMin, fMax, linear, graphW);
+  const levelsZoomed = !correlation && range < DB_MAX_RANGE && (dbView.top !== null || range < DB_RANGES[DEFAULT_RANGE_INDEX]);
+  const { grid: hzGrid, labels: hzTicks } = correlation
+    ? { grid: linearTicks(fMin, fMax, graphW, 28), labels: linearTicks(fMin, fMax, graphW, 64) }
+    : frequencyTicks(fMin, fMax, linear, graphW);
 
   // one point per pixel column: the loudest bin that falls in it — the
   // readout reads the same, so it sits ON the drawn line, at the peak's
@@ -469,7 +519,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const columnPeak = (spectrum: Spectrum, x: number): { hz: number; db: number; k: number } => {
     const lo = xToHz(x);
     const hi = xToHz(x + 1);
-    const k0 = Math.max(1, Math.floor(lo / spectrum.binHz));
+    // a spectrum leaves out DC; a correlation draws lag 0
+    const k0 = Math.max(correlation ? 0 : 1, Math.floor(lo / spectrum.binHz));
     const k1 = Math.min(spectrum.db.length - 1, Math.ceil(hi / spectrum.binHz));
     if (k1 <= k0) return { hz: lo, db: spectrumDbAt(spectrum, lo), k: Math.round(lo / spectrum.binHz) };
     let best = k0;
@@ -488,6 +539,15 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   // the readout reads the selected curve
   const readoutPlot = selected;
+  // WHERE AND HOW HIGH, as Audacity 3 reads them: a spectrum's frequency
+  // (note) and level in dB; a correlation's LAG in seconds, the frequency it
+  // stands for (1 / lag) and its note, and the plain value
+  const placeText = (x: number) => {
+    if (!correlation) return `${formatHz(x)} (${noteName(x)})`;
+    if (!(x > 0)) return `${x.toFixed(4)} s`;
+    return `${x.toFixed(4)} s (${Math.round(1 / x)} Hz, ${noteName(1 / x)})`;
+  };
+  const levelText = (v: number) => (correlation ? v.toFixed(3) : `${v.toFixed(1)} dB`);
   // TWO READINGS (2026-12-08, "we want both current cursor position and
   // peak value too (peak value is where the dot is that jumps to nearest
   // peak)" — from 2026-11-17 the Cursor alone, "remove the peak label"):
@@ -525,6 +585,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const moveKeyCursor = (x: number) => {
     if (!readoutSpectrum) return;
     const col = Math.max(0, Math.min(graphW - 1, Math.round(x)));
+    keyXRef.current = col;
     const db = columnPeak(readoutSpectrum, col).db;
     setHover({ x: col, y: Math.max(0, Math.min(graphH, dbToY(db))), key: true, db });
   };
@@ -532,7 +593,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return;
     const step = Math.max(1, Math.round(graphW / 100));
     const big = Math.max(step * 5, Math.round(graphW / 10));
-    const from = hover?.key ? hover.x : null;
+    // where the last press left it — kept in a ref, so presses handled
+    // before the window redraws each move on from the one before
+    const from = keyXRef.current;
     const by = (d: number) => (from === null ? graphW / 2 : from + d);
     let to: number | null = null;
     switch (e.key) {
@@ -548,7 +611,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     e.stopPropagation();
     moveKeyCursor(to);
   };
-  const readingText = (r: { hz: number; db: number }) => `${formatHz(r.hz)} (${noteName(r.hz)}), ${r.db.toFixed(1)} dB`;
+  const readingText = (r: { hz: number; db: number }) => `${placeText(r.hz)}, ${levelText(r.db)}`;
   const graphValueText = !readoutPlot
     ? 'No spectrum plotted'
     : cursorReading && peakNear
@@ -623,7 +686,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           }}
         />
         <div className="plot-spectrum__bar">
-          <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} />
+          {/* a correlation's lag axis is always linear: the choice is a spectrum's */}
+          <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} disabled={correlation} />
           <LabeledCheckbox label="Grid lines" checked={grid} onChange={setGrid} />
           <span className="plot-spectrum__spacer" />
           <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={zoomIn} disabled={closerRange === undefined && closest} />
@@ -633,7 +697,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
         <div className="plot-spectrum__graph-wrap">
           <div className="plot-spectrum__db-axis" ref={setDbAxisEl} aria-hidden>
             {dbTicks.map((d) => (
-              <span key={d} style={{ top: dbToY(d) }}>{d}<small>dB</small></span>
+              <span key={d} style={{ top: dbToY(d) }}>{correlation ? formatLevelTick(d) : <>{d}<small>dB</small></>}</span>
             ))}
           </div>
           <div
@@ -650,8 +714,10 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             aria-valuenow={Math.round(xToHz(hover ? hover.x : graphW / 2))}
             aria-valuetext={graphValueText}
             onKeyDown={onGraphKeyDown}
-            onBlur={() => setHover((h) => (h?.key ? null : h))}
+            onBlur={() => { keyXRef.current = null; setHover((h) => (h?.key ? null : h)); }}
             onMouseMove={(e) => {
+              // the pointer takes the cursor over; the next key starts afresh
+              keyXRef.current = null;
               const r = e.currentTarget.getBoundingClientRect();
               setHover({
                 x: Math.max(0, Math.min(graphW, ((e.clientX - r.left) / r.width) * graphW)),
@@ -744,15 +810,27 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     // holding the top-right; the crosshair and the dot mark
                     // the place, the readout holds still to be read
                   >
-                    <span className="plot-spectrum__reading" data-plot-cursor-reading data-hz={cursorReading.hz} data-db={cursorReading.db}>
+                    <span
+                      className="plot-spectrum__reading"
+                      data-plot-cursor-reading
+                      data-hz={correlation ? 1 / cursorReading.hz : cursorReading.hz}
+                      data-lag={correlation ? cursorReading.hz : undefined}
+                      data-db={cursorReading.db}
+                    >
                       <b>Cursor</b>
-                      <span>{formatHz(cursorReading.hz)} ({noteName(cursorReading.hz)})</span>
-                      <span>{cursorReading.db.toFixed(1)} dB</span>
+                      <span>{placeText(cursorReading.hz)}</span>
+                      <span>{levelText(cursorReading.db)}</span>
                     </span>
-                    <span className="plot-spectrum__reading" data-plot-peak-reading data-hz={peakNear.hz} data-db={peakNear.db}>
+                    <span
+                      className="plot-spectrum__reading"
+                      data-plot-peak-reading
+                      data-hz={correlation ? 1 / peakNear.hz : peakNear.hz}
+                      data-lag={correlation ? peakNear.hz : undefined}
+                      data-db={peakNear.db}
+                    >
                       <b>Peak</b>
-                      <span>{formatHz(peakNear.hz)} ({noteName(peakNear.hz)})</span>
-                      <span>{peakNear.db.toFixed(1)} dB</span>
+                      <span>{placeText(peakNear.hz)}</span>
+                      <span>{levelText(peakNear.db)}</span>
                     </span>
                   </div>
                 </>
@@ -761,7 +839,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           </div>
           <div className="plot-spectrum__hz-axis" aria-hidden>
             {hzTicks.map((h) => (
-              <span key={h} style={{ left: `${(hzToX(h) / graphW) * 100}%` }}>{formatHzTick(h)}<small>Hz</small></span>
+              <span key={h} style={{ left: `${(hzToX(h) / graphW) * 100}%` }}>{correlation ? <>{+h.toPrecision(6)}<small>s</small></> : <>{formatHzTick(h)}<small>Hz</small></>}</span>
             ))}
           </div>
         </div>
@@ -770,8 +848,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           <label>
             <span>Algorithm</span>
             <Dropdown
-              value="spectrum"
+              value={algorithm}
               options={SPECTRUM_ALGORITHMS.map((a) => ({ value: a.id, label: a.label, disabled: !a.built }))}
+              onChange={(v) => setAlgorithm(v as SpectrumAlgorithmId)}
             />
           </label>
           <label>
@@ -803,7 +882,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 className="plot-spectrum__row"
                 data-plot-row={p.id}
                 data-focused={selectedId === p.id ? '' : undefined}
-                data-hidden={p.hidden ? '' : undefined}
+                data-hidden={p.hidden || offGraph(p) ? '' : undefined}
+                data-other-algorithm={offGraph(p) ? '' : undefined}
                 // A CLICK SELECTS: the curve comes to the front and the readout
                 // reads it; the project is not touched. It stays selected.
                 onClick={() => focusPlot(p)}
@@ -822,6 +902,10 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     onClick={(e) => { e.stopPropagation(); togglePlotHidden(p.id); }}
                   >{p.hidden ? '\uEF54' : '\uEF53'}</button>
                   <i className="plot-spectrum__swatch" style={{ background: p.colour }} />{p.name}
+                  {/* an imported curve made with another algorithm cannot be re-plotted under this one */}
+                  {p.imported && offGraph(p) && (
+                    <small className="plot-spectrum__algorithm-note">{SPECTRUM_ALGORITHMS.find((a) => a.id === p.imported!.algorithm)?.label} only</small>
+                  )}
                 </span>
                 {(() => {
                   // an imported curve shows what its file said, a dash for what it did not

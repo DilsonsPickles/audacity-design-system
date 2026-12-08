@@ -385,3 +385,10 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
 
 .plot-spectrum__none,
 .plot-spectrum__notice { color: var(--ps-text-2); }
+
+/* an imported curve's algorithm, when it is not the one plotted */
+.plot-spectrum__algorithm-note {
+  margin-left: 6px;
+  color: var(--ps-text-2);
+  font-size: 11px;
+}

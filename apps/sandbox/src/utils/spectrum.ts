@@ -28,13 +28,20 @@ export const WINDOW_FUNCTIONS: { id: WindowFunctionId; label: string }[] = [
 export const SPECTRUM_SIZES = [128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072];
 
 /** Audacity 3's algorithms; only Spectrum is built — the others dim */
-export const SPECTRUM_ALGORITHMS: { id: string; label: string; built: boolean }[] = [
+export type SpectrumAlgorithmId = 'spectrum' | 'std-autocorrelation' | 'cuberoot-autocorrelation' | 'enhanced-autocorrelation' | 'cepstrum';
+
+export const SPECTRUM_ALGORITHMS: { id: SpectrumAlgorithmId; label: string; built: boolean }[] = [
   { id: 'spectrum', label: 'Spectrum', built: true },
-  { id: 'std-autocorrelation', label: 'Standard autocorrelation', built: false },
-  { id: 'cuberoot-autocorrelation', label: 'Cuberoot autocorrelation', built: false },
-  { id: 'enhanced-autocorrelation', label: 'Enhanced autocorrelation', built: false },
-  { id: 'cepstrum', label: 'Cepstrum', built: false },
+  { id: 'std-autocorrelation', label: 'Standard autocorrelation', built: true },
+  { id: 'cuberoot-autocorrelation', label: 'Cuberoot autocorrelation', built: true },
+  { id: 'enhanced-autocorrelation', label: 'Enhanced autocorrelation', built: true },
+  { id: 'cepstrum', label: 'Cepstrum', built: true },
 ];
+
+/** The four that are not a spectrum: plotted over LAG (seconds), on a linear level */
+export function isCorrelation(alg: SpectrumAlgorithmId): boolean {
+  return alg !== 'spectrum';
+}
 
 export function windowCoefficients(fn: WindowFunctionId, n: number): Float32Array {
   const w = new Float32Array(n);
@@ -139,6 +146,78 @@ export function computeSpectrum(samples: Float32Array, sampleRate: number, size:
     db[k] = amp > 0 ? Math.max(SPECTRUM_FLOOR_DB, 20 * Math.log10(amp)) : SPECTRUM_FLOOR_DB;
   }
   return { binHz: sampleRate / size, db };
+}
+
+/**
+ * THE OTHER FOUR ALGORITHMS (2026-12-08, the spec's AC4), Audacity 3.7.9's
+ * SpectrumAnalyst: each window of Size, half overlapped and windowed, is
+ * FFT'd; the power is then
+ *  - Standard autocorrelation: square-rooted and FFT'd again (the real part),
+ *  - Cuberoot / Enhanced autocorrelation: cube-rooted (Tolonen and
+ *    Karjalainen's recommendation) and FFT'd again,
+ *  - Cepstrum: logged (floored at 1e-20 × size²) and inverse-FFT'd,
+ * averaged over the windows. Enhanced then clips at zero, subtracts the
+ * time-doubled copy (linearly interpolated) and clips again — the peak at
+ * twice the period goes. The result is half a window of LAGS: the same
+ * `Spectrum` shape with `binHz` = seconds per lag (1 / rate) and `db` the
+ * plain values. The transforms are unnormalised, as Audacity 3's are; how
+ * its absolute values compare with these is not yet checked.
+ */
+export function computeAnalysis(samples: Float32Array, sampleRate: number, size: number, fn: WindowFunctionId, alg: SpectrumAlgorithmId): Spectrum {
+  if (alg === 'spectrum') return computeSpectrum(samples, sampleRate, size, fn);
+  const half = size / 2;
+  const sum = new Float64Array(half);
+  const win = windowCoefficients(fn, size);
+  const re = new Float64Array(size);
+  const im = new Float64Array(size);
+  const minPower = 1e-20 * size * size;
+  let windows = 0;
+  for (let start = 0; windows === 0 || start + size <= samples.length; start += half) {
+    for (let i = 0; i < size; i++) {
+      re[i] = (samples[start + i] ?? 0) * win[i];
+      im[i] = 0;
+    }
+    fft(re, im);
+    for (let i = 0; i < size; i++) {
+      const power = re[i] * re[i] + im[i] * im[i];
+      re[i] = alg === 'std-autocorrelation' ? Math.sqrt(power)
+        : alg === 'cepstrum' ? Math.log(Math.max(power, minPower))
+          : Math.cbrt(power);
+      im[i] = 0;
+    }
+    // the input is real and even, so the second transform's direction does
+    // not change its real part (an inverse would also divide by the size)
+    fft(re, im);
+    for (let i = 0; i < half; i++) sum[i] += alg === 'cepstrum' ? re[i] / size : re[i];
+    windows++;
+    if (start + size >= samples.length) break;
+  }
+  const values = new Float32Array(half);
+  for (let i = 0; i < half; i++) values[i] = sum[i] / windows;
+  if (alg === 'enhanced-autocorrelation') {
+    for (let i = 0; i < half; i++) if (values[i] < 0) values[i] = 0;
+    const clipped = Float32Array.from(values);
+    for (let i = 0; i < half; i++) {
+      values[i] -= i % 2 === 0 ? clipped[i / 2] : (clipped[(i - 1) / 2] + clipped[Math.min(half - 1, (i + 1) / 2)]) / 2;
+      if (values[i] < 0) values[i] = 0;
+    }
+  }
+  return { binHz: 1 / sampleRate, db: values };
+}
+
+/** Round steps (1, 2 or 5 × a power of ten) at least `gapPx` apart across `px`, on any stretch */
+export function linearTicks(min: number, max: number, px: number, gapPx: number): number[] {
+  if (!(max > min) || px <= 0) return [];
+  const span = max - min;
+  const raw = (span * gapPx) / px;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * pow).find((st) => st >= raw - 1e-15) ?? 10 * pow;
+  const ticks: number[] = [];
+  for (let n = Math.ceil(min / step - 1e-9); n * step <= max + 1e-12; n++) {
+    // rounded to the step's own precision, so 0.1 + 0.2 reads 0.3
+    ticks.push(Number((n * step).toPrecision(12)));
+  }
+  return ticks;
 }
 
 /** The dB at a frequency, read between the two bins either side */

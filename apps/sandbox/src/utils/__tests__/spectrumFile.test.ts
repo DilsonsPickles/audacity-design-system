@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeSpectrum } from '../spectrum';
+import { computeSpectrum, computeAnalysis } from '../spectrum';
 import { spectrumExportText, parseSpectrumFile, SPECTRUM_FILE_HEADER } from '../spectrumFile';
 
 const sine = (hz: number, amp: number, rate: number, n: number) =>
@@ -45,7 +45,7 @@ describe('spectrum export file', () => {
     expect(read.spectrum.db.length).toBe(size / 2 + 1);
     for (let k = 1; k < size / 2; k++) expect(read.spectrum.db[k]).toBeCloseTo(spectrum.db[k], 5);
     expect(read.sampleRate).toBe(rate);
-    expect(read.settings).toEqual({ size, windowFn: 'hann', linear: false });
+    expect(read.settings).toEqual({ algorithm: 'spectrum', size, windowFn: 'hann', linear: false });
     expect(read.track).toBe('Drums');
     expect(read.startTime).toBe(1);
     expect(read.endTime).toBe(3.5);
@@ -69,9 +69,34 @@ describe('spectrum export file', () => {
     expect(text).toContain('# Size: 256');
   });
 
-  it('refuses an autocorrelation export, which Plot spectrum cannot draw yet', () => {
-    const read = parseSpectrumFile('Lag (seconds)\tFrequency (Hz)\tLevel\n0.001\t1000\t0.5\n0.002\t500\t0.4');
-    expect(read).toEqual({ error: 'This file holds an autocorrelation, which Plot spectrum can’t show yet' });
+  // THE CORRELATIONS' FILE (2026-12-08): Audacity 3's other table — lag,
+  // the frequency it stands for, the level — rows 1 … size/2 − 1
+  it("writes a correlation as Audacity 3's Lag / Frequency / Level table, and reads it back", () => {
+    const corr = computeAnalysis(sine(500, 1, rate, 2048), rate, size, 'hann', 'cepstrum');
+    const text = spectrumExportText(corr, { ...meta, algorithm: 'cepstrum' });
+    const lines = text.split('\n');
+    expect(lines).toContain('# Algorithm: Cepstrum');
+    const head = lines.indexOf('Lag (seconds)\tFrequency (Hz)\tLevel');
+    expect(head).toBeGreaterThan(0);
+    const rows = lines.slice(head + 1).filter((l) => l !== '');
+    expect(rows).toHaveLength(size / 2 - 1);
+    expect(rows[0]).toBe(`${(1 / rate).toFixed(6)}\t${rate.toFixed(6)}\t${corr.db[1].toFixed(6)}`);
+    const read = parseSpectrumFile(text);
+    if ('error' in read) throw new Error(read.error);
+    expect(read.settings.algorithm).toBe('cepstrum');
+    expect(read.spectrum.db.length).toBe(size / 2);
+    expect(read.spectrum.binHz).toBeCloseTo(1 / rate, 9);
+    for (let k = 1; k < size / 2; k++) expect(read.spectrum.db[k]).toBeCloseTo(corr.db[k], 5);
+  });
+
+  it("a plain Audacity 3 correlation file, which does not say which, reads as Standard autocorrelation", () => {
+    const read = parseSpectrumFile('Lag (seconds)\tFrequency (Hz)\tLevel\n0.001000\t1000.000000\t0.5\n0.002000\t500.000000\t0.4\n0.003000\t333.333333\t0.1');
+    if ('error' in read) throw new Error(read.error);
+    expect(read.settings.algorithm).toBe('std-autocorrelation');
+    expect(read.spectrum.binHz).toBeCloseTo(0.001, 9);
+    expect(Array.from(read.spectrum.db.subarray(1))).toEqual([0.5, 0.4, 0.1].map(Math.fround));
+    // rows are lags 1 … half − 1
+    expect(read.sampleRate).toBe(1000);
   });
 
   it('refuses a file that is not a spectrum export', () => {

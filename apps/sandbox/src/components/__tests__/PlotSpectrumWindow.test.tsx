@@ -590,6 +590,21 @@ describe('the graph from the keyboard', () => {
     expect(hz()).toBeGreaterThan(21500);
   });
 
+  it('presses that arrive before the window redraws each move the cursor on from the last', () => {
+    renderWindow(A);
+    act(() => { graph().focus(); });
+    key('Home');
+    key('ArrowRight');
+    const one = hz();
+    key('Home');
+    // two presses handled in one batch, before a render
+    act(() => {
+      graph().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      graph().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    expect(hz()).toBeGreaterThan(one);
+  });
+
   it('the value text is the two readings, the cursor on the curve', () => {
     renderWindow(A);
     act(() => { graph().focus(); });
@@ -622,5 +637,93 @@ describe('the graph from the keyboard', () => {
     document.removeEventListener('keydown', outside);
     act(() => { graph().blur(); });
     expect(document.querySelector('[data-plot-readout]')).toBeNull();
+  });
+});
+
+// THE OTHER FOUR ALGORITHMS (2026-12-08, the spec's AC4): picked from the
+// Algorithm menu, remembered with the settings; a correlation is drawn over
+// LAG in seconds on a linear level, read as Audacity 3 reads it — the lag,
+// the frequency it stands for, the note, the plain value
+describe('the algorithms', () => {
+  const text = (el: Element | null) => (el?.textContent ?? '').replace(/[-]/g, '').trim();
+  const triggers = () => Array.from(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')).map(text);
+  const pick = (current: string, option: string) => {
+    const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === current) as HTMLElement;
+    fireEvent.click(trigger);
+    fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === option) as HTMLElement);
+  };
+  const graph = () => document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+  const blobText = (blob: Blob) => new Promise<string>((resolve) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.readAsText(blob);
+  });
+
+  it('every algorithm can be picked, and the choice is remembered (AC4, AC15)', () => {
+    renderWindow(A);
+    const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === 'Spectrum') as HTMLElement;
+    fireEvent.click(trigger);
+    const options = Array.from(document.body.querySelectorAll('.dropdown__option'));
+    expect(options.map(text)).toEqual(['Spectrum', 'Standard autocorrelation', 'Cuberoot autocorrelation', 'Enhanced autocorrelation', 'Cepstrum']);
+    expect(options.every((o) => o.getAttribute('aria-disabled') !== 'true')).toBe(true);
+    fireEvent.click(options[4]);
+    cleanup();
+    renderWindow(A);
+    expect(triggers()[0]).toBe('Cepstrum');
+  });
+
+  it('a correlation is drawn over lag in seconds on a plain level, and the log scale does not apply', () => {
+    renderWindow(A);
+    pick('Spectrum', 'Standard autocorrelation');
+    const hzAxis = Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent);
+    expect(hzAxis.length).toBeGreaterThan(2);
+    expect(hzAxis.every((t) => t!.endsWith('s'))).toBe(true);
+    const levels = Array.from(document.querySelectorAll('.plot-spectrum__db-axis span')).map((s) => s.textContent);
+    expect(levels.length).toBeGreaterThan(2);
+    expect(levels.some((t) => t!.includes('dB'))).toBe(false);
+    // Linear frequency scale is a spectrum's: a press does nothing
+    const linear = document.querySelector('[role="checkbox"][aria-label="Linear frequency scale"]') as HTMLElement;
+    fireEvent.click(linear);
+    expect(linear.getAttribute('aria-checked')).toBe('false');
+  });
+
+  it("the Peak is the tone's period — 1 kHz, a millisecond — read as lag, frequency and note", () => {
+    renderWindow(A);
+    pick('Spectrum', 'Standard autocorrelation');
+    graph().getBoundingClientRect = () => ({ left: 0, top: 0, right: 560, bottom: 320, width: 560, height: 320, x: 0, y: 0, toJSON: () => ({}) });
+    // the lag axis runs 0 … 511 samples at 44.1 kHz: a millisecond is about 48px in
+    fireEvent.mouseMove(graph(), { clientX: 46, clientY: 300 });
+    const peak = document.querySelector('[data-plot-peak-reading]') as HTMLElement;
+    expect(Math.abs(Number(peak.dataset.lag) - 0.001)).toBeLessThan(2 / 44100);
+    expect(peak.textContent).toMatch(/^Peak0\.0010 s \(\d+ Hz, [A-G]#?\d\)-?\d+\.\d{3}$/);
+    expect(peak.textContent).not.toContain('dB');
+  });
+
+  it("a correlation exports as Audacity 3's Lag / Frequency / Level table", async () => {
+    vi.mocked(downloadBlob).mockClear();
+    renderWindow(A);
+    pick('Spectrum', 'Enhanced autocorrelation');
+    fireEvent.click(Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Export')!);
+    const lines = (await blobText(vi.mocked(downloadBlob).mock.calls[0][0])).split('\n');
+    expect(lines).toContain('# Algorithm: Enhanced autocorrelation');
+    expect(lines).toContain('Lag (seconds)\tFrequency (Hz)\tLevel');
+    const rows = lines.filter((l) => /^\d/.test(l));
+    expect(rows).toHaveLength(511);
+    expect(rows.every((r) => r.split('\t').length === 3)).toBe(true);
+  });
+
+  it('an imported curve of another algorithm is off the graph, its row saying which it is', async () => {
+    renderWindow(A);
+    const reference = computeSpectrum(tone, 44100, 1024, 'hann');
+    const file = new File([spectrumExportText(reference, { sampleRate: 44100, size: 1024, windowFn: 'hann', linear: false })], 'reference.txt');
+    fireEvent.change(document.querySelector('[data-plot-import-input]') as HTMLInputElement, { target: { files: [file] } });
+    await waitFor(() => expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(2));
+    expect(document.querySelectorAll('[data-plot-curve]')).toHaveLength(2);
+    pick('Spectrum', 'Cepstrum');
+    // the plotted curve is re-plotted as a cepstrum; the imported spectrum cannot be
+    expect(Array.from(document.querySelectorAll('[data-plot-curve]')).map((c) => c.getAttribute('data-plot-curve'))).toEqual(['1']);
+    const row = document.querySelector('[data-plot-row="2"]') as HTMLElement;
+    expect(row.hasAttribute('data-other-algorithm')).toBe(true);
+    expect(row.textContent).toContain('Spectrum only');
   });
 });
