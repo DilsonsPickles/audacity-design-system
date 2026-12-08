@@ -766,3 +766,38 @@ describe('a reading that takes a moment', () => {
     expect(plotButton().disabled).toBe(false);
   });
 });
+
+// THE READOUT STEPS ASIDE (2026-12-08, "a lot of the time the dot is being
+// blocked by the current and peak value indicators"): pinned to the graph's
+// top-left corner, it moves to the bottom-left while the dot or the pointer
+// is under it, and back when they leave
+describe('the readout keeps out of the way', () => {
+  const rect = { left: 0, top: 0, right: 560, bottom: 320, width: 560, height: 320, x: 0, y: 0, toJSON: () => ({}) };
+  const graph = () => document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+  const readout = () => document.querySelector('[data-plot-readout]') as HTMLElement;
+
+  it('moves down when the peak dot would be under it, and stays put when it is not', () => {
+    // a low tone: its summit is near the graph's top-left corner
+    const low = Float32Array.from({ length: 8192 }, (_, i) => Math.sin((2 * Math.PI * 60 * i) / 44100));
+    renderWindow(A, low);
+    graph().getBoundingClientRect = () => rect;
+    fireEvent.mouseMove(graph(), { clientX: 120, clientY: 300 });
+    const dot = document.querySelector('[data-plot-line-dot]') as HTMLElement;
+    expect(parseFloat(dot.style.left)).toBeLessThan(40);
+    expect(parseFloat(dot.style.top)).toBeLessThan(10);
+    expect(readout().hasAttribute('data-dodged')).toBe(true);
+    cleanup();
+    // the 1 kHz tone's summit is in the middle: the readout stays in its corner
+    renderWindow(A);
+    graph().getBoundingClientRect = () => rect;
+    fireEvent.mouseMove(graph(), { clientX: 400, clientY: 300 });
+    expect(readout().hasAttribute('data-dodged')).toBe(false);
+  });
+
+  it('moves down when the pointer goes under it', () => {
+    renderWindow(A);
+    graph().getBoundingClientRect = () => rect;
+    fireEvent.mouseMove(graph(), { clientX: 60, clientY: 20 });
+    expect(readout().hasAttribute('data-dodged')).toBe(true);
+  });
+});

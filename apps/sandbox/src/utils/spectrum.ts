@@ -205,6 +205,20 @@ export function computeAnalysis(samples: Float32Array, sampleRate: number, size:
   return { binHz: 1 / sampleRate, db: values };
 }
 
+/**
+ * THE READOUT STEPS ASIDE (2026-12-08, "a lot of the time the dot is being
+ * blocked by the current and peak value indicators"): the readout is pinned
+ * 10px / 8px into the graph's top-left corner; a point (the peak dot, the
+ * pointer) within 8px of its box is under it, and the readout moves to the
+ * bottom-left corner while one is. `width` / `height` are the readout's
+ * measured size (an estimate before it is measured).
+ */
+export const READOUT_INSET = { left: 10, top: 8 };
+export function underReadout(x: number, y: number, width: number, height: number, margin = 8): boolean {
+  return x >= READOUT_INSET.left - margin && x <= READOUT_INSET.left + width + margin
+    && y >= READOUT_INSET.top - margin && y <= READOUT_INSET.top + height + margin;
+}
+
 /** Round steps (1, 2 or 5 × a power of ten) at least `gapPx` apart across `px`, on any stretch */
 export function linearTicks(min: number, max: number, px: number, gapPx: number): number[] {
   if (!(max > min) || px <= 0) return [];

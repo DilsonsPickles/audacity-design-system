@@ -232,6 +232,13 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   transform: none;
 }
 
+/* …and STEPS ASIDE to the bottom-left while the peak dot or the pointer is
+   under it (2026-12-08, "the dot is being blocked") — underReadout() */
+.plot-spectrum__readout--pinned[data-dodged] {
+  top: auto;
+  bottom: 8px;
+}
+
 .plot-spectrum__hz-axis {
   position: relative;
   grid-row: 2;

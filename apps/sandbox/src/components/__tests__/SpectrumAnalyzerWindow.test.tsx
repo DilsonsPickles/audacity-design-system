@@ -214,6 +214,34 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(document.querySelectorAll('.plot-spectrum__crosshair')).toHaveLength(0);
   });
 
+  it('the readout steps down out of the way when the dot or the pointer is under it (2026-12-08)', () => {
+    const openTap = vi.fn(() => fakeTap(60));
+    renderWindow({ isPlaying: true, openTap });
+    step(30);
+    const g = graph();
+    g.getBoundingClientRect = () => ({ left: 0, top: 0, right: 560, bottom: 320, width: 560, height: 320, x: 0, y: 0, toJSON: () => ({}) });
+    const readout = () => document.querySelector('[data-analyzer-readout]') as HTMLElement;
+    // a low tone's summit sits under the readout's corner
+    const [x0] = curveTop();
+    fireEvent.mouseMove(g, { clientX: x0 + 4, clientY: 300 });
+    step(5);
+    expect(readout().hasAttribute('data-dodged')).toBe(true);
+    cleanup();
+    // the 1 kHz tone's summit is in the middle: the readout stays in its corner…
+    renderWindow({ isPlaying: true });
+    step(30);
+    const g2 = graph();
+    g2.getBoundingClientRect = () => ({ left: 0, top: 0, right: 560, bottom: 320, width: 560, height: 320, x: 0, y: 0, toJSON: () => ({}) });
+    const [x1] = curveTop();
+    fireEvent.mouseMove(g2, { clientX: x1 + 4, clientY: 300 });
+    step(5);
+    expect(readout().hasAttribute('data-dodged')).toBe(false);
+    // …until the pointer goes under it
+    fireEvent.mouseMove(g2, { clientX: 60, clientY: 20 });
+    step(5);
+    expect(readout().hasAttribute('data-dodged')).toBe(true);
+  });
+
   it('a pinch zooms too, and never reaches the page', () => {
     renderWindow({ isPlaying: true });
     step(3);
