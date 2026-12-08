@@ -2,7 +2,7 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast } from '@audacity-ui/components';
 import {
   computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration, spectrumCsv,
-  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
 import { downloadBlob } from '../utils/downloadBlob';
@@ -336,11 +336,13 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   // the readout reads the selected curve
   const readoutPlot = selected;
-  // ONE READING (2026-11-17, "remove the peak label, we just need to show
-  // the cursor value" — the 2026-11-16 readout had Cursor AND Peak): the
-  // CURSOR is the POINTER'S place on the graph — the frequency under it
-  // and the level at its height. The LINE's value in the pointer's column
-  // is still computed for the dot the readout rides, but is not written.
+  // TWO READINGS (2026-12-08, "we want both current cursor position and
+  // peak value too (peak value is where the dot is that jumps to nearest
+  // peak)" — from 2026-11-17 the Cursor alone, "remove the peak label"):
+  // the CURSOR is the POINTER'S place on the graph — the frequency under it
+  // and the level at its height; the PEAK is the summit the DOT is on — its
+  // bin's frequency refined between bins (`refinePeak`, Audacity 3's) and
+  // the level the dot sits at.
   const readoutSpectrum = readoutPlot ? spectra.get(readoutPlot.id)! : null;
   const cursorReading = hover && readoutSpectrum
     ? { hz: xToHz(hover.x), db: dbTop - (hover.y / graphH) * range }
@@ -352,9 +354,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // summit nearest the cursor rather than wherever the line happens to be.
   // Flat steps are crossed (`climbToSummit`): zoomed in the line is a
   // staircase, and the dot rode under the pointer instead of snapping
-  const nearestPeakAt = (spectrum: Spectrum, x0: number): { x: number; db: number } => {
+  const nearestPeakAt = (spectrum: Spectrum, x0: number): { x: number; db: number; hz: number } => {
     const summit = climbToSummit((x) => columnPeak(spectrum, x).db, x0, graphW);
-    return { x: summit.x, db: summit.value };
+    return { x: summit.x, db: summit.value, hz: refinePeak(spectrum, columnPeak(spectrum, summit.x).k).hz };
   };
   const peakNear = hover && readoutSpectrum
     ? nearestPeakAt(readoutSpectrum, Math.floor(hover.x))
@@ -524,8 +526,16 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     // holding the top-right; the crosshair and the dot mark
                     // the place, the readout holds still to be read
                   >
-                    <span data-plot-cursor-reading>{formatHz(cursorReading.hz)} ({noteName(cursorReading.hz)})</span>
-                    <span>{cursorReading.db.toFixed(1)} dB</span>
+                    <span className="plot-spectrum__reading" data-plot-cursor-reading data-hz={cursorReading.hz} data-db={cursorReading.db}>
+                      <b>Cursor</b>
+                      <span>{formatHz(cursorReading.hz)} ({noteName(cursorReading.hz)})</span>
+                      <span>{cursorReading.db.toFixed(1)} dB</span>
+                    </span>
+                    <span className="plot-spectrum__reading" data-plot-peak-reading data-hz={peakNear.hz} data-db={peakNear.db}>
+                      <b>Peak</b>
+                      <span>{formatHz(peakNear.hz)} ({noteName(peakNear.hz)})</span>
+                      <span>{peakNear.db.toFixed(1)} dB</span>
+                    </span>
                   </div>
                 </>
               );

@@ -2,7 +2,7 @@ import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, useTheme } from '@audacity-ui/components';
 import {
   createLiveSpectrum, spectrumColumns, columnDb, frequencyTicks, formatHzTick, noteName, formatHz,
-  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
+  frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, columnBin, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, type WindowFunctionId,
 } from '../utils/spectrum';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
@@ -218,6 +218,10 @@ export function SpectrumAnalyzerWindow({
   const fillRef = React.useRef<SVGPathElement | null>(null);
   const peakRef = React.useRef<SVGPathElement | null>(null);
   const dotRef = React.useRef<HTMLSpanElement | null>(null);
+  // the PEAK reading changes with every frame: written here, as the dot is
+  const peakReadingRef = React.useRef<HTMLSpanElement | null>(null);
+  const peakHzRef = React.useRef<HTMLSpanElement | null>(null);
+  const peakDbRef = React.useRef<HTMLSpanElement | null>(null);
   // heard on the last frame — kept across the loop's restarts (a resize,
   // a new size), forgotten when the window closes
   const signalRef = React.useRef(false);
@@ -288,6 +292,18 @@ export function SpectrumAnalyzerWindow({
         const { x: px, value: v } = climbToSummit((x) => columnDb(live, live.db, columns, x), at.x, graphW);
         dot.style.left = `${(px / graphW) * 100}%`;
         dot.style.top = `${(yOf(v) / graphH) * 100}%`;
+        // THE PEAK READING: the summit's bin, refined between bins, at the dot's level
+        // the summit of a flat step is its middle, which may fall between columns
+        const col = Math.max(0, Math.min(graphW, Math.round(px)));
+        const k = columnBin(live.db, columns, col);
+        const hz = k >= 0 ? refinePeak(live, k).hz : columns.at[col];
+        const reading = peakReadingRef.current;
+        if (reading) {
+          reading.dataset.hz = String(hz);
+          reading.dataset.db = String(v);
+        }
+        if (peakHzRef.current) peakHzRef.current.textContent = `${formatHz(hz)} (${noteName(hz)})`;
+        if (peakDbRef.current) peakDbRef.current.textContent = `${v.toFixed(1)} dB`;
       }
     };
     const onMainFrame = (now: number) => {
@@ -412,9 +428,19 @@ export function SpectrumAnalyzerWindow({
           {cursorReading && (
             <>
               <span ref={dotRef} className="plot-spectrum__line-dot" data-analyzer-dot style={{ background: colour }} />
+              {/* TWO READINGS, Plot spectrum's (2026-12-08): the Cursor, and the
+                  Peak the dot is on — written by the frame loop */}
               <div className="plot-spectrum__readout plot-spectrum__readout--pinned" data-analyzer-readout>
-                <span>{formatHz(cursorReading.hz)} ({noteName(cursorReading.hz)})</span>
-                <span>{cursorReading.db.toFixed(1)} dB</span>
+                <span className="plot-spectrum__reading" data-analyzer-cursor-reading data-hz={cursorReading.hz} data-db={cursorReading.db}>
+                  <b>Cursor</b>
+                  <span>{formatHz(cursorReading.hz)} ({noteName(cursorReading.hz)})</span>
+                  <span>{cursorReading.db.toFixed(1)} dB</span>
+                </span>
+                <span ref={peakReadingRef} className="plot-spectrum__reading" data-analyzer-peak-reading>
+                  <b>Peak</b>
+                  <span ref={peakHzRef} />
+                  <span ref={peakDbRef} />
+                </span>
               </div>
             </>
           )}

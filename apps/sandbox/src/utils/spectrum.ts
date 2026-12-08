@@ -576,3 +576,15 @@ export function columnDb(spectrum: Spectrum, values: Float32Array, columns: Spec
   for (let k = k0 + 1; k <= k1; k++) if (values[k] > best) best = values[k];
   return best;
 }
+
+/** The bin `columnDb` draws in column `x` — the loudest of the column's
+ *  bins — or -1 for a column narrower than a bin (drawn between two). For
+ *  the PEAK reading (2026-12-08): the summit's bin, refined by `refinePeak` */
+export function columnBin(values: Float32Array, columns: SpectrumColumns, x: number): number {
+  const k0 = columns.lo[x];
+  const k1 = columns.hi[x];
+  if (k1 < k0) return -1;
+  let best = k0;
+  for (let k = k0 + 1; k <= k1; k++) if (values[k] > values[best]) best = k;
+  return best;
+}

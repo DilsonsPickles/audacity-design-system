@@ -184,6 +184,24 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(axis()).toContain('100Hz');
   });
 
+  it('the readout gives the CURSOR and the PEAK, live: the summit the dot is on (2026-12-08)', () => {
+    renderWindow({ isPlaying: true });
+    step(30);
+    const [x0] = curveTop();
+    const g = graph();
+    g.getBoundingClientRect = () => ({ left: 0, top: 0, right: 560, bottom: 320, width: 560, height: 320, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.mouseMove(g, { clientX: x0 + 6, clientY: 240 });
+    step(5);
+    const cursor = document.querySelector('[data-analyzer-cursor-reading]') as HTMLElement;
+    const peak = document.querySelector('[data-analyzer-peak-reading]') as HTMLElement;
+    expect(cursor.textContent).toMatch(/^Cursor/);
+    expect(peak.textContent).toMatch(/^Peak/);
+    // the 1 kHz sine, to within a bin (4096 at 48 kHz: 11.7 Hz)
+    expect(Math.abs(Number(peak.dataset.hz) - 1000)).toBeLessThan(12);
+    expect(Number(cursor.dataset.hz)).toBeGreaterThan(Number(peak.dataset.hz));
+    expect(Number(peak.dataset.db)).toBeGreaterThan(Number(cursor.dataset.db) + 20);
+  });
+
   it('a pinch zooms too, and never reaches the page', () => {
     renderWindow({ isPlaying: true });
     step(3);

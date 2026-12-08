@@ -175,10 +175,23 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   pointer-events: none;
   font-variant-numeric: tabular-nums;
   z-index: 2;
-  /* one reading: frequency · level (the Peak row went 2026-11-17) */
-  display: flex;
-  gap: 8px;
+  /* TWO READINGS, Cursor over Peak (2026-12-08; the Cursor alone from
+     2026-11-17): a grid, so the frequencies and the levels line up in
+     columns, the label in a quieter white */
+  display: grid;
+  grid-template-columns: auto auto auto;
+  column-gap: 8px;
+  row-gap: 1px;
 }
+
+.plot-spectrum__reading { display: contents; }
+
+.plot-spectrum__reading > b {
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.plot-spectrum__reading > span:last-child { text-align: right; }
 
 .plot-spectrum__line-dot {
   position: absolute;

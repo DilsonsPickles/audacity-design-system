@@ -301,6 +301,30 @@ describe('PlotSpectrumWindow', () => {
     expect(legend()).toEqual(['Plot 1', 'Plot 2']);
   });
 
+  it('the readout gives the CURSOR and the PEAK: where the pointer is, and the summit the dot is on (2026-12-08)', () => {
+    renderWindow(A);
+    const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+    graph.getBoundingClientRect = () => ({ left: 0, top: 0, right: 560, bottom: 320, width: 560, height: 320, x: 0, y: 0, toJSON: () => ({}) });
+    const points = () => (document.querySelector('[data-plot-curve="1"]')?.getAttribute('d') ?? '')
+      .split('L').map((p) => p.replace('M', '').split(',').map(Number) as [number, number]);
+    const tone = points().reduce((best, p) => (p[1] < best[1] ? p : best))[0];
+    // a little to the right of the 1 kHz tone, low on the graph
+    fireEvent.mouseMove(graph, { clientX: tone + 6, clientY: 240 });
+    const cursor = document.querySelector('[data-plot-cursor-reading]') as HTMLElement;
+    const peak = document.querySelector('[data-plot-peak-reading]') as HTMLElement;
+    expect(cursor.textContent).toMatch(/^Cursor/);
+    expect(peak.textContent).toMatch(/^Peak/);
+    // the peak is the tone, to within a bin (2048 at 44.1 kHz: 21.5 Hz)
+    expect(Math.abs(Number(peak.dataset.hz) - 1000)).toBeLessThan(22);
+    expect(peak.textContent).toContain('Hz');
+    // the cursor is the pointer's own place: higher than the tone, and far below its level
+    expect(Number(cursor.dataset.hz)).toBeGreaterThan(Number(peak.dataset.hz));
+    expect(Number(peak.dataset.db)).toBeGreaterThan(Number(cursor.dataset.db) + 20);
+    // the dot is where the peak reading says
+    const dotLeft = parseFloat((document.querySelector('[data-plot-line-dot]') as HTMLElement).style.left);
+    expect(Math.abs((dotLeft / 100) * 560 - tone)).toBeLessThanOrEqual(2);
+  });
+
   it('zoomed in, where the curve is a staircase, the dot still snaps to the nearest peak', () => {
     renderWindow(A);
     const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
