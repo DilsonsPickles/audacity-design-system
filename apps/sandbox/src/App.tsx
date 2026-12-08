@@ -2520,12 +2520,6 @@ function CanvasDemoContent() {
         selection={plotSpectrumSelection}
         // as heard: a stretched or pitched clip is rendered first (2026-12-08, AC18)
         readRegion={(trackIds, start, end) => audioManagerRef.current.readRegionAsHeard(state.tracks.filter((t) => trackIds.includes(t.id)), start, end)}
-        onSelectRange={(source) => {
-          // SELECT: the project's selection back to where the curve came
-          // from — the tracks by id, so a reorder since still finds them
-          const rows = source.tracks.map((t) => state.tracks.findIndex((x) => x.id === t.id)).filter((i) => i >= 0);
-          dispatch({ type: 'SET_TIME_SELECTION', payload: { startTime: source.startTime, endTime: source.endTime, tracks: rows } });
-        }}
       />
       <SpectrumAnalyzerWindow
         isOpen={spectrumAnalyzer.open}

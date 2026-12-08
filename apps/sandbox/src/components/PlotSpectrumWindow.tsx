@@ -22,8 +22,9 @@ import './PlotSpectrumWindow.css';
  * all of them, re-plotted when it changes, so a comparison stays fair.
  * ONE curve is always SELECTED — the readout reads it, it is drawn on top —
  * and a click on a row selects it (2026-12-03; the others are not dimmed) and
- * changes nothing in the project; the row's SELECT action puts the
- * project's selection back to the range it was plotted from.
+ * changes nothing in the project. (A row's SELECT action, which put the
+ * project's selection back to the range it was plotted from, was removed on
+ * 2026-12-08.)
  */
 
 export interface PlotSpectrumTrack {
@@ -50,8 +51,6 @@ export interface PlotSpectrumWindowProps {
   /** mono samples of a range on some tracks, or null when there is no audio —
    *  now or a moment later (a stretched or pitched clip is rendered first) */
   readRegion: (trackIds: (number | string)[], startTime: number, endTime: number) => RegionReading | null | Promise<RegionReading | null>;
-  /** the Select action: make this the project's selection again */
-  onSelectRange: (source: PlotSpectrumSource) => void;
   /** open as an OS window (the default); false = the in-app window */
   osWindow?: boolean;
 }
@@ -153,7 +152,7 @@ export function tracksLabel(tracks: PlotSpectrumTrack[]): string {
   return `${tracks.length} tracks`;
 }
 
-export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion, onSelectRange, osWindow = true }: PlotSpectrumWindowProps) {
+export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion, osWindow = true }: PlotSpectrumWindowProps) {
   const [popupBlocked, setPopupBlocked] = React.useState(false);
   const { theme } = useTheme();
   const [plots, setPlots] = React.useState<Plot[]>([]);
@@ -949,7 +948,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   );
                 })()}
                 <span role="cell" className="plot-spectrum__actions">
-                  <button type="button" data-plot-select={p.id} disabled={!p.source} onClick={(e) => { e.stopPropagation(); if (p.source) onSelectRange(p.source); }}>Select</button>
                   <button type="button" data-plot-remove={p.id} onClick={(e) => { e.stopPropagation(); removePlot(p.id); }}>Remove</button>
                   <button
                     type="button"

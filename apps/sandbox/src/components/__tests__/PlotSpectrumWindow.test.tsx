@@ -11,13 +11,12 @@ vi.mock('../../utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 // the window keeps its settings in the preferences (2026-12-08): each test starts from the defaults
 afterEach(() => { cleanup(); localStorage.clear(); });
 
-// Plot spectrum (2026-11-16): click-to-focus, and a Select action
+// Plot spectrum (2026-11-16): click-to-focus
 const tone = Float32Array.from({ length: 8192 }, (_, i) => Math.sin((2 * Math.PI * 1000 * i) / 44100));
 
 function renderWindow(selection: PlotSpectrumSource | null, region: Float32Array | null = tone, rates?: number[]) {
   const readRegion = vi.fn(() => (region ? { samples: region, sampleRate: 44100, rates } : null));
-  const onSelectRange = vi.fn();
-  const props = { isOpen: true, onClose: vi.fn(), selection, readRegion, onSelectRange, osWindow: false };
+  const props = { isOpen: true, onClose: vi.fn(), selection, readRegion, osWindow: false };
   const utils = render(
     <PreferencesProvider><ThemeProvider><PlotSpectrumWindow {...props} /></ThemeProvider></PreferencesProvider>,
   );
@@ -78,7 +77,7 @@ describe('PlotSpectrumWindow', () => {
   const selectedCurves = () => Array.from(document.querySelectorAll('[data-plot-curve][data-focused]')).map((r) => r.getAttribute('data-plot-curve'));
 
   it('one curve is always selected: the newest at first, then the row clicked; nothing dims and the project is not touched', () => {
-    const { plotButton, rerenderWith, props } = renderWindow(A);
+    const { plotButton, rerenderWith } = renderWindow(A);
     // a lone curve is the selected one
     expect(selectedRows()).toEqual(['1']);
     rerenderWith(B);
@@ -96,7 +95,6 @@ describe('PlotSpectrumWindow', () => {
     expect(order[order.length - 1]).toBe('1');
     // the others keep their full strength: the window is for comparing
     expect(document.querySelectorAll('[data-dimmed]')).toHaveLength(0);
-    expect(props.onSelectRange).not.toHaveBeenCalled();
     // a second click does not let go, nor do Enter and Space
     fireEvent.click(document.querySelector('[data-plot-row="1"]') as HTMLElement);
     expect(selectedRows()).toEqual(['1']);
@@ -126,15 +124,16 @@ describe('PlotSpectrumWindow', () => {
     expect(selectedRows()).toEqual(['1']);
   });
 
-  it('Select puts the project selection back to the plotted range, and leaves the selected curve alone', () => {
-    const { plotButton, rerenderWith, props } = renderWindow(A);
+  // NO SELECT ACTION (2026-12-08, "we can remove the 'Select' functionality
+  // where the User can press select to reselect the original selection"):
+  // a row's actions are Remove and its ⋯ menu
+  it("a row has no Select action: Remove and the ⋯ menu", () => {
+    renderWindow(A);
     // a single curve is filled
     expect(document.querySelector('[data-plot-fill="1"]')).not.toBeNull();
-    rerenderWith(B);
-    fireEvent.click(plotButton());
-    fireEvent.click(document.querySelector('[data-plot-select="1"]') as HTMLElement);
-    expect(props.onSelectRange).toHaveBeenCalledWith(A);
-    expect(selectedRows()).toEqual(['2']);
+    const actions = document.querySelector('[data-plot-row="1"] .plot-spectrum__actions')!;
+    expect(actions.querySelector('[data-plot-select]')).toBeNull();
+    expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Remove', 'Plot 1 options']);
   });
 
   it('Remove, and Delete on a row, take the curve away', () => {
@@ -515,8 +514,6 @@ describe('the spectrum file', () => {
     const row = document.querySelector('[data-plot-row="2"]')!;
     expect(row.textContent).toContain('reference mix');
     expect(row.textContent).toContain('Reference');
-    // an imported curve has no range in this project to select
-    expect((row.querySelector('[data-plot-select]') as HTMLButtonElement).disabled).toBe(true);
     // the imported curve is the selected one, on the graph
     expect(document.querySelector('[data-plot-curve="2"][data-focused]')).toBeTruthy();
     // the window takes the file's settings, so the curves compare fairly
@@ -755,7 +752,7 @@ describe('a reading that takes a moment', () => {
     const readRegion = vi.fn(() => new Promise<{ samples: Float32Array; sampleRate: number }>((r) => { resolve = r; }));
     render(
       <PreferencesProvider><ThemeProvider>
-        <PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} readRegion={readRegion} onSelectRange={vi.fn()} osWindow={false} />
+        <PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} readRegion={readRegion} osWindow={false} />
       </ThemeProvider></PreferencesProvider>,
     );
     const plotButton = () => Array.from(document.querySelectorAll('[data-plot-selection] button')).find((b) => b.textContent === 'Plot selection') as HTMLButtonElement;

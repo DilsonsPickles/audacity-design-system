@@ -339,7 +339,7 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
 
 .plot-spectrum__actions button:hover { text-decoration: underline; }
 
-/* an imported curve's Select: it has no range in this project */
+/* a row action the window cannot take */
 .plot-spectrum__actions button:disabled {
   color: var(--ps-text-2);
   opacity: 0.5;
