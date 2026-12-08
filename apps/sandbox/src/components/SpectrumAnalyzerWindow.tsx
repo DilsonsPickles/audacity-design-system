@@ -4,7 +4,6 @@ import {
   createLiveSpectrum, spectrumColumns, columnDb, frequencyTicks, formatHzTick, noteName, formatHz,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, columnBin, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, type WindowFunctionId,
-  underReadout,
 } from '../utils/spectrum';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
 import { SpectrumScrollbar } from './SpectrumScrollbar';
@@ -220,7 +219,6 @@ export function SpectrumAnalyzerWindow({
   const peakRef = React.useRef<SVGPathElement | null>(null);
   const dotRef = React.useRef<HTMLSpanElement | null>(null);
   const peakLineRef = React.useRef<HTMLSpanElement | null>(null);
-  const readoutRef = React.useRef<HTMLDivElement | null>(null);
   // the PEAK reading changes with every frame: written here, as the dot is
   const peakReadingRef = React.useRef<HTMLSpanElement | null>(null);
   const peakHzRef = React.useRef<HTMLSpanElement | null>(null);
@@ -295,14 +293,6 @@ export function SpectrumAnalyzerWindow({
         const { x: px, value: v } = climbToSummit((x) => columnDb(live, live.db, columns, x), at.x, graphW);
         dot.style.left = `${(px / graphW) * 100}%`;
         if (peakLineRef.current) peakLineRef.current.style.left = dot.style.left;
-        // THE READOUT STEPS ASIDE (2026-12-08): to the bottom-left while the dot or the pointer is under it
-        const readout = readoutRef.current;
-        if (readout) {
-          const w = readout.offsetWidth || 200;
-          const h = readout.offsetHeight || 40;
-          const dodged = underReadout(px, Math.max(0, Math.min(graphH, yOf(v))), w, h) || underReadout(at.x, at.y, w, h);
-          readout.toggleAttribute('data-dodged', dodged);
-        }
         dot.style.top = `${(yOf(v) / graphH) * 100}%`;
         // THE PEAK READING: the summit's bin, refined between bins, at the dot's level
         // the summit of a flat step is its middle, which may fall between columns
@@ -439,7 +429,7 @@ export function SpectrumAnalyzerWindow({
               <span ref={dotRef} className="plot-spectrum__line-dot" data-analyzer-dot style={{ background: colour }} />
               {/* TWO READINGS, Plot spectrum's (2026-12-08): the Cursor, and the
                   Peak the dot is on — written by the frame loop */}
-              <div ref={readoutRef} className="plot-spectrum__readout plot-spectrum__readout--pinned" data-analyzer-readout>
+              <div className="plot-spectrum__readout plot-spectrum__readout--pinned" data-analyzer-readout>
                 <span className="plot-spectrum__reading" data-analyzer-cursor-reading data-hz={cursorReading.hz} data-db={cursorReading.db}>
                   <b>Cursor</b>
                   <span>{formatHz(cursorReading.hz)} ({noteName(cursorReading.hz)})</span>

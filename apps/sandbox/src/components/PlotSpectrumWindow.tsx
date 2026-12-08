@@ -1,7 +1,7 @@
 import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast, usePreferences } from '@audacity-ui/components';
 import {
-  computeAnalysis, isCorrelation, linearTicks, underReadout, type SpectrumAlgorithmId, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
+  computeAnalysis, isCorrelation, linearTicks, type SpectrumAlgorithmId, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
@@ -595,18 +595,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const peakNear = hover && readoutSpectrum
     ? nearestPeakAt(readoutSpectrum, Math.floor(hover.x))
     : null;
-  // the readout's size, measured after each render (an estimate before)
-  const readoutRef = React.useRef<HTMLDivElement | null>(null);
-  const readoutSize = React.useRef({ w: 200, h: 40 });
-  React.useLayoutEffect(() => {
-    const el = readoutRef.current;
-    if (el && el.offsetWidth > 0) readoutSize.current = { w: el.offsetWidth, h: el.offsetHeight };
-  });
-  // it steps down to the bottom-left while the dot or the pointer is under it
-  const readoutDodged = !!(peakNear && hover) && (
-    underReadout(peakNear.x, Math.max(0, Math.min(graphH, dbToY(peakNear.db))), readoutSize.current.w, readoutSize.current.h)
-    || (!hover.key && underReadout(hover.x, hover.y, readoutSize.current.w, readoutSize.current.h))
-  );
 
   // THE GRAPH FROM THE KEYBOARD (2026-12-08, the spec's section 11: "Arrow
   // keys move the cursor across the graph", "the current cursor and peak
@@ -841,10 +829,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   <span className="plot-spectrum__peak-line" data-plot-peak-line style={{ left: `${(peakNear.x / graphW) * 100}%` }} />
                   <span className="plot-spectrum__line-dot" data-plot-line-dot style={{ left: `${(peakNear.x / graphW) * 100}%`, top: `${yPct(peakNear.db)}%`, background: readoutPlot.colour }} />
                   <div
-                    ref={readoutRef}
                     className="plot-spectrum__readout plot-spectrum__readout--pinned"
                     data-plot-readout
-                    data-dodged={readoutDodged ? '' : undefined}
                     // PINNED TO THE GRAPH (2026-11-17, "can we please try
                     // pinning the coordinates to the graph rather than have
                     // them follow the cursor?" — a trial, after an hour on
