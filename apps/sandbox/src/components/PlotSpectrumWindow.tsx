@@ -181,7 +181,10 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const [dbAxisEl, setDbAxisEl] = React.useState<HTMLDivElement | null>(null);
   // the graph's own top, for the wheel's handler (worked out below, each render)
   const ownTopRef = React.useRef(0);
-  const [hover, setHover] = React.useState<{ x: number; y: number } | null>(null);
+  // where the cursor is: the pointer's place, or the KEYBOARD's (`key`),
+  // which sits on the line and carries the line's level (`db`) so a level
+  // out of the view is still read true
+  const [hover, setHover] = React.useState<{ x: number; y: number; key?: boolean; db?: number } | null>(null);
   // THE GRAPH'S REAL WIDTH: the curve is drawn a column per pixel and the
   // frequency grid is chosen for it, so a wider window shows more
   const [graphW, setGraphW] = React.useState(DEFAULT_GRAPH_W);
@@ -494,7 +497,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // the level the dot sits at.
   const readoutSpectrum = readoutPlot ? spectra.get(readoutPlot.id)! : null;
   const cursorReading = hover && readoutSpectrum
-    ? { hz: xToHz(hover.x), db: dbTop - (hover.y / graphH) * range }
+    ? { hz: xToHz(hover.x), db: hover.db ?? dbTop - (hover.y / graphH) * range }
     : null;
   // THE DOT SNAPS TO THE NEAREST PEAK (2026-11-17, "the little circle
   // should snap to the nearest peak. It's how you designed it before" —
@@ -510,6 +513,47 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const peakNear = hover && readoutSpectrum
     ? nearestPeakAt(readoutSpectrum, Math.floor(hover.x))
     : null;
+
+  // THE GRAPH FROM THE KEYBOARD (2026-12-08, the spec's section 11: "Arrow
+  // keys move the cursor across the graph", "the current cursor and peak
+  // readouts are announced"): the graph is a SLIDER over frequency, a Tab
+  // stop. ← → (and ↑ ↓, the slider's keys) move the cursor a hundredth of
+  // the visible axis, Shift or Page Up / Down a tenth, Home / End to its
+  // ends; the first press puts it in the middle. It sits ON the selected
+  // curve's line, and the slider's VALUE TEXT is the two readings, which a
+  // screen reader speaks as it moves. Leaving the graph takes it away.
+  const moveKeyCursor = (x: number) => {
+    if (!readoutSpectrum) return;
+    const col = Math.max(0, Math.min(graphW - 1, Math.round(x)));
+    const db = columnPeak(readoutSpectrum, col).db;
+    setHover({ x: col, y: Math.max(0, Math.min(graphH, dbToY(db))), key: true, db });
+  };
+  const onGraphKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return;
+    const step = Math.max(1, Math.round(graphW / 100));
+    const big = Math.max(step * 5, Math.round(graphW / 10));
+    const from = hover?.key ? hover.x : null;
+    const by = (d: number) => (from === null ? graphW / 2 : from + d);
+    let to: number | null = null;
+    switch (e.key) {
+      case 'ArrowRight': case 'ArrowUp': to = by(e.shiftKey ? big : step); break;
+      case 'ArrowLeft': case 'ArrowDown': to = by(e.shiftKey ? -big : -step); break;
+      case 'PageUp': to = by(big); break;
+      case 'PageDown': to = by(-big); break;
+      case 'Home': to = 0; break;
+      case 'End': to = graphW - 1; break;
+      default: return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    moveKeyCursor(to);
+  };
+  const readingText = (r: { hz: number; db: number }) => `${formatHz(r.hz)} (${noteName(r.hz)}), ${r.db.toFixed(1)} dB`;
+  const graphValueText = !readoutPlot
+    ? 'No spectrum plotted'
+    : cursorReading && peakNear
+      ? `${shown.length > 1 ? `${readoutPlot.name}: ` : ''}Cursor ${readingText(cursorReading)}. Peak ${readingText(peakNear)}`
+      : 'Use the arrow keys to move the cursor';
 
   const drawOrder = [...shown].sort((a, b) => (a.id === selectedId ? 1 : 0) - (b.id === selectedId ? 1 : 0));
 
@@ -597,6 +641,16 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             ref={setGraphEl}
             data-plot-spectrum-graph
             data-pannable={pannable ? '' : undefined}
+            role="slider"
+            tabIndex={0}
+            aria-label="Spectrum cursor"
+            aria-orientation="horizontal"
+            aria-valuemin={Math.round(fMin)}
+            aria-valuemax={Math.round(fMax)}
+            aria-valuenow={Math.round(xToHz(hover ? hover.x : graphW / 2))}
+            aria-valuetext={graphValueText}
+            onKeyDown={onGraphKeyDown}
+            onBlur={() => setHover((h) => (h?.key ? null : h))}
             onMouseMove={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               setHover({

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
+import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import { PreferencesProvider, ThemeProvider, lightTheme } from '@audacity-ui/components';
 import { PlotSpectrumWindow, MAX_ANALYSED_SAMPLES, type PlotSpectrumSource } from '../PlotSpectrumWindow';
 import { downloadBlob } from '../../utils/downloadBlob';
@@ -544,5 +544,83 @@ describe('the spectrum file', () => {
     fireEvent.change(input, { target: { files: [new File(['not a spectrum'], 'notes.txt')] } });
     await waitFor(() => expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('isn’t a Plot spectrum export'));
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
+  });
+});
+
+// THE KEYBOARD AND THE SCREEN READER (2026-12-08, the spec's section 11:
+// "Arrow keys move the cursor across the graph"; "the current cursor and
+// peak readouts are announced"): the graph is a SLIDER over frequency — a
+// Tab stop whose value text is the two readings, which a screen reader
+// speaks as the cursor moves
+describe('the graph from the keyboard', () => {
+  const graph = () => document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+  const hz = () => Number(graph().getAttribute('aria-valuenow'));
+  const key = (k: string, extra: Record<string, unknown> = {}) => fireEvent.keyDown(graph(), { key: k, ...extra });
+
+  it('is a Tab stop, a slider named Spectrum cursor that says how to use it', () => {
+    renderWindow(A);
+    expect(graph().getAttribute('role')).toBe('slider');
+    expect(graph().tabIndex).toBe(0);
+    expect(graph().getAttribute('aria-label')).toBe('Spectrum cursor');
+    expect(graph().getAttribute('aria-valuetext')).toBe('Use the arrow keys to move the cursor');
+  });
+
+  it('the arrows move the cursor along the frequencies; Home and End go to the ends', () => {
+    renderWindow(A);
+    act(() => { graph().focus(); });
+    key('ArrowRight');
+    // the first press puts the cursor on the graph, with the readout and the crosshair
+    expect(document.querySelector('[data-plot-readout]')).toBeTruthy();
+    const first = hz();
+    key('ArrowRight');
+    expect(hz()).toBeGreaterThan(first);
+    key('ArrowLeft');
+    key('ArrowLeft');
+    expect(hz()).toBeLessThan(first);
+    // Shift takes a bigger step
+    const before = hz();
+    key('ArrowRight');
+    const small = hz() - before;
+    key('ArrowRight', { shiftKey: true });
+    expect(hz() - before - small).toBeGreaterThan(small * 3);
+    key('Home');
+    expect(hz()).toBeLessThanOrEqual(11);
+    key('End');
+    // the last column of the graph, which reaches Nyquist
+    expect(hz()).toBeGreaterThan(21500);
+  });
+
+  it('the value text is the two readings, the cursor on the curve', () => {
+    renderWindow(A);
+    act(() => { graph().focus(); });
+    key('ArrowRight');
+    const cursor = document.querySelector('[data-plot-cursor-reading]') as HTMLElement;
+    const peak = document.querySelector('[data-plot-peak-reading]') as HTMLElement;
+    const text = graph().getAttribute('aria-valuetext')!;
+    expect(text).toContain(`Cursor ${cursor.querySelectorAll('span')[0].textContent}, ${Number(cursor.dataset.db).toFixed(1)} dB`);
+    expect(text).toContain(`Peak ${peak.querySelectorAll('span')[0].textContent}, ${Number(peak.dataset.db).toFixed(1)} dB`);
+    // from the keyboard the cursor sits on the line, so its level is the curve's there
+    expect(Math.abs(Number(cursor.dataset.db) - Number(peak.dataset.db))).toBeLessThan(150);
+  });
+
+  it('with several curves the value text names the selected one', () => {
+    const { rerenderWith, plotButton } = renderWindow(A);
+    rerenderWith(B);
+    fireEvent.click(plotButton());
+    act(() => { graph().focus(); });
+    key('ArrowRight');
+    expect(graph().getAttribute('aria-valuetext')!.startsWith('Plot 2: Cursor')).toBe(true);
+  });
+
+  it('the keys stay with the graph, and leaving it takes the keyboard cursor away', () => {
+    renderWindow(A);
+    const outside = vi.fn();
+    document.addEventListener('keydown', outside);
+    act(() => { graph().focus(); });
+    key('ArrowRight');
+    expect(outside).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', outside);
+    act(() => { graph().blur(); });
+    expect(document.querySelector('[data-plot-readout]')).toBeNull();
   });
 });
