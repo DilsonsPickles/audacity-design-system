@@ -194,6 +194,22 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(axis()).not.toContain('100Hz');
   });
 
+  it('Shift + a vertical scroll moves sideways along a zoomed axis and leaves the levels alone, as on the canvas (2026-12-08)', () => {
+    renderWindow({ isPlaying: true });
+    step(30);
+    const [x0] = curveTop();
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, metaKey: true, clientX: x0 });
+    // the levels zoomed too, so they could move if the scroll were taken as up/down
+    fireEvent.wheel(graph(), { deltaY: -300, metaKey: true, altKey: true, clientX: x0, clientY: 0 });
+    step(5);
+    const before = curveTop()[0];
+    const db = dbAxis();
+    fireEvent.wheel(graph(), { deltaX: 2, deltaY: 60, shiftKey: true, clientX: x0, clientY: 160 });
+    step(5);
+    expect(curveTop()[0]).toBeLessThan(before - 40);
+    expect(dbAxis()).toEqual(db);
+  });
+
   it('a sideways scroll moves along a zoomed axis, and a double-click shows all of it again', () => {
     renderWindow({ isPlaying: true });
     step(30);

@@ -61,7 +61,8 @@ const DRAG_THRESHOLD_PX = 3;
  *   the zoom gesture zooms the levels with no Option (the ruler is the axis);
  * - a PLAIN two-finger scroll MOVES what shows, the content following the
  *   fingers: up and down the levels, sideways along a zoomed frequency
- *   axis, both at once on a diagonal (Shift turns a mouse wheel sideways);
+ *   axis, both at once on a diagonal; SHIFT locks it sideways, the larger
+ *   axis moving the frequencies, as Shift + scroll does on the canvas;
  *   Option makes no difference to it; over the dB scale it moves the levels;
  * - a DRAG moves the graph with the pointer, both axes at once (2026-12-03,
  *   "it makes sense for me to be able to pan" → a plain drag, no modifier;
@@ -140,6 +141,12 @@ export function useSpectrumZoom({
       const width = rect.width || live.current.widthPx || 1;
       const { dx, dy } = deltasOf(e, width);
       if (!isZoom(e)) {
+        // SHIFT LOCKS IT SIDEWAYS, the canvas's rule (useCanvasScrollSync): the larger axis moves the frequencies
+        if (e.shiftKey) {
+          const along = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+          if (along !== 0) change((v, whole, lin) => panFrequencyView(v, whole, lin, along / width));
+          return;
+        }
         if (dx !== 0) change((v, whole, lin) => panFrequencyView(v, whole, lin, dx / width));
         panDb(dy);
         return;
