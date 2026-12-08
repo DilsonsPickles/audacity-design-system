@@ -6,7 +6,8 @@ import React from 'react';
 import { useTheme } from '../ThemeProvider';
 import './Table.css';
 
-export interface TableProps {
+/** Any other attribute (a role, an aria-label, a data- hook) goes on the table's root. */
+export interface TableProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'className'> {
   /**
    * Table content (TableHeader and TableBody)
    */
@@ -33,6 +34,8 @@ export function Table({
   className = '',
   minBodyHeight,
   maxBodyHeight,
+  style: hostStyle,
+  ...rest
 }: TableProps) {
   const { theme } = useTheme();
 
@@ -48,10 +51,11 @@ export function Table({
     '--table-cell-secondary-text': theme.background.table.cell.textSecondary,
     ...(minBodyHeight && { '--table-body-min-height': typeof minBodyHeight === 'number' ? `${minBodyHeight}px` : minBodyHeight }),
     ...(maxBodyHeight && { '--table-body-max-height': typeof maxBodyHeight === 'number' ? `${maxBodyHeight}px` : maxBodyHeight }),
+    ...hostStyle,
   } as React.CSSProperties;
 
   return (
-    <div className={`table ${className}`} style={style}>
+    <div {...rest} className={`table ${className}`} style={style}>
       {children}
     </div>
   );

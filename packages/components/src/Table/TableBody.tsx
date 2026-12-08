@@ -5,7 +5,8 @@
 import React from 'react';
 import './Table.css';
 
-export interface TableBodyProps {
+/** Any other attribute goes on the body. */
+export interface TableBodyProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'className'> {
   /**
    * Table rows
    */
@@ -19,9 +20,9 @@ export interface TableBodyProps {
 /**
  * TableBody component
  */
-export function TableBody({ children, className = '' }: TableBodyProps) {
+export function TableBody({ children, className = '', ...rest }: TableBodyProps) {
   return (
-    <div className={`table__body ${className}`}>
+    <div {...rest} className={`table__body ${className}`}>
       {children}
     </div>
   );

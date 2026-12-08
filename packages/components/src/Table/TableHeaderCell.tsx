@@ -8,7 +8,8 @@ import './Table.css';
 
 export type SortDirection = 'asc' | 'desc' | null;
 
-export interface TableHeaderCellProps {
+/** Any other attribute goes on the cell. */
+export interface TableHeaderCellProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'className'> {
   /**
    * Cell content
    */
@@ -55,11 +56,14 @@ export function TableHeaderCell({
   flexGrow = false,
   align = 'left',
   className = '',
+  style: hostStyle,
+  ...rest
 }: TableHeaderCellProps) {
   const style: React.CSSProperties = {
     ...(width && { flex: `0 0 ${typeof width === 'number' ? `${width}px` : width}`, width: typeof width === 'number' ? `${width}px` : width }),
     ...(flexGrow && !width && { flex: 1, minWidth: 0 }),
     textAlign: align,
+    ...hostStyle,
   };
 
   const cellClasses = [
@@ -71,6 +75,7 @@ export function TableHeaderCell({
 
   return (
     <div
+      {...rest}
       className={cellClasses}
       style={style}
       onClick={sortable ? onSort : undefined}

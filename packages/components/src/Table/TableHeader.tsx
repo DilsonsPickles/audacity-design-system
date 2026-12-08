@@ -5,7 +5,8 @@
 import React from 'react';
 import './Table.css';
 
-export interface TableHeaderProps {
+/** Any other attribute goes on the header's root. */
+export interface TableHeaderProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'className'> {
   /**
    * Header cells
    */
@@ -14,15 +15,17 @@ export interface TableHeaderProps {
    * Optional className
    */
   className?: string;
+  /** Attributes for the header's row (inside the root), e.g. `{ role: 'row' }` */
+  rowProps?: React.HTMLAttributes<HTMLDivElement>;
 }
 
 /**
  * TableHeader component
  */
-export function TableHeader({ children, className = '' }: TableHeaderProps) {
+export function TableHeader({ children, className = '', rowProps, ...rest }: TableHeaderProps) {
   return (
-    <div className={`table__header ${className}`}>
-      <div className="table__header-row">
+    <div {...rest} className={`table__header ${className}`}>
+      <div {...rowProps} className="table__header-row">
         {children}
       </div>
     </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast, usePreferences } from '@audacity-ui/components';
+import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
 import {
   computeAnalysis, isCorrelation, linearTicks, type SpectrumAlgorithmId, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
@@ -110,6 +110,19 @@ function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: 
 }
 
 /** the graph's width before it has been measured */
+/** The curves' table: its columns (no width = takes the room left) and
+ *  the body's height — it hugs its rows, six (the table's 40px rows and
+ *  their 1px lines) before it scrolls ("the table is now way too tall"). */
+const PLOT_TABLE_COLUMNS: { name: string; width?: number }[] = [
+  { name: 'Curve' },
+  { name: 'Track', width: 96 },
+  { name: 'Start', width: 92 },
+  { name: 'Finish', width: 92 },
+  { name: 'Duration', width: 76 },
+  { name: 'Actions', width: 64 },
+];
+const PLOT_TABLE_MAX_BODY = 6 * 41;
+
 const DEFAULT_GRAPH_W = 560;
 /** the graph's height before it has been measured, and its least */
 const DEFAULT_GRAPH_H = 320;
@@ -645,11 +658,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     '--ps-text': theme.foreground.text.primary,
     '--ps-text-2': theme.foreground.text.secondary,
     '--ps-border': theme.border.default,
-    '--ps-table-bg': theme.background.table.background,
-    '--ps-table-head': theme.background.table.header.background,
     '--ps-table-line': theme.background.table.row.border,
-    '--ps-row-hover': theme.background.table.row.hover,
-    '--ps-row-focus': theme.background.table.row.selected,
     '--ps-link': theme.foreground.text.link,
     '--ps-well': theme.background.surface.inset,
   } as React.CSSProperties;
@@ -890,22 +899,36 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           </label>
         </div>
 
-        <div className="plot-spectrum__table" role="table" aria-label="Plotted curves" data-plot-table>
-          <div className="plot-spectrum__row plot-spectrum__row--head" role="row">
-            {['Curve', 'Track', 'Start', 'Finish', 'Duration', 'Actions'].map((h) => <span key={h} role="columnheader">{h}</span>)}
-          </div>
-          <div className="plot-spectrum__body">
+        {/* THE DESIGN SYSTEM'S TABLE, the plugin manager's (2026-12-08,
+            "There's a table in the manage plugins, can we reuse those table
+            components?") — its header, rows, cells and lines; the roles,
+            focus and data hooks passed through */}
+        <Table
+          className="plot-spectrum__table"
+          role="table"
+          aria-label="Plotted curves"
+          data-plot-table
+          maxBodyHeight={PLOT_TABLE_MAX_BODY}
+          style={{ '--list-item-bg-active': theme.background.table.row.selected } as React.CSSProperties}
+        >
+          <TableHeader role="rowgroup" rowProps={{ role: 'row' }}>
+            {PLOT_TABLE_COLUMNS.map((c) => (
+              <TableHeaderCell key={c.name} role="columnheader" width={c.width} flexGrow={!c.width}>{c.name}</TableHeaderCell>
+            ))}
+          </TableHeader>
+          <TableBody role="rowgroup">
             {plots.length === 0 && (
-              <div className="plot-spectrum__row plot-spectrum__row--empty" role="row">
-                <span role="cell">Plotted curves appear here</span>
-              </div>
+              <TableRow role="row" className="plot-spectrum__row--empty">
+                <TableCell role="cell" flexGrow secondary>Plotted curves appear here</TableCell>
+              </TableRow>
             )}
             {plots.map((p) => (
-              <div
+              <TableRow
                 key={p.id}
                 role="row"
                 tabIndex={0}
                 aria-selected={selectedId === p.id}
+                selected={selectedId === p.id}
                 className="plot-spectrum__row"
                 data-plot-row={p.id}
                 data-focused={selectedId === p.id ? '' : undefined}
@@ -920,7 +943,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); removePlot(p.id); }
                 }}
               >
-                <span role="cell">
+                <TableCell role="cell" flexGrow className="plot-spectrum__curve-cell">
                   <button
                     type="button"
                     className="plot-spectrum__eye musescore-icon"
@@ -933,21 +956,21 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   {p.imported && offGraph(p) && (
                     <small className="plot-spectrum__algorithm-note">{SPECTRUM_ALGORITHMS.find((a) => a.id === p.imported!.algorithm)?.label} only</small>
                   )}
-                </span>
+                </TableCell>
                 {(() => {
                   // an imported curve shows what its file said, a dash for what it did not
                   const start = p.source?.startTime ?? p.imported?.startTime;
                   const end = p.source?.endTime ?? p.imported?.endTime;
                   return (
                     <>
-                      <span role="cell">{p.source ? tracksLabel(p.source.tracks) : (p.imported?.track ?? '—')}</span>
-                      <span role="cell">{start !== undefined ? formatPlotTime(start) : '—'}</span>
-                      <span role="cell">{end !== undefined ? formatPlotTime(end) : '—'}</span>
-                      <span role="cell">{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</span>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[1].width}>{p.source ? tracksLabel(p.source.tracks) : (p.imported?.track ?? '—')}</TableCell>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[2].width}>{start !== undefined ? formatPlotTime(start) : '—'}</TableCell>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[3].width}>{end !== undefined ? formatPlotTime(end) : '—'}</TableCell>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[4].width}>{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</TableCell>
                     </>
                   );
                 })()}
-                <span role="cell" className="plot-spectrum__actions">
+                <TableCell role="cell" width={PLOT_TABLE_COLUMNS[5].width} className="plot-spectrum__actions">
                   <button
                     type="button"
                     className="plot-spectrum__remove-button musescore-icon"
@@ -967,11 +990,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                       setColourMenu({ id: p.id, x: r.left, y: r.bottom + 2, doc: e.currentTarget.ownerDocument });
                     }}
                   >⋯</button>
-                </span>
-              </div>
+                </TableCell>
+              </TableRow>
             ))}
-          </div>
-        </div>
+          </TableBody>
+        </Table>
 
         {/* THE ROW'S ⋯ MENU: the plot's colour (2026-11-17, "perhaps we
             also need an option to change the plot color. A menu button on

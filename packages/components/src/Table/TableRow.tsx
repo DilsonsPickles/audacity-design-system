@@ -5,7 +5,8 @@
 import React from 'react';
 import './Table.css';
 
-export interface TableRowProps {
+/** Any other attribute (a role, tabIndex, aria-selected, key handlers, data- hooks) goes on the row. */
+export interface TableRowProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'className' | 'onClick'> {
   /**
    * Row cells
    */
@@ -17,7 +18,7 @@ export interface TableRowProps {
   /**
    * Click handler
    */
-  onClick?: () => void;
+  onClick?: React.MouseEventHandler<HTMLDivElement>;
   /**
    * Optional className
    */
@@ -32,6 +33,7 @@ export function TableRow({
   selected = false,
   onClick,
   className = '',
+  ...rest
 }: TableRowProps) {
   const rowClasses = [
     'table__row',
@@ -41,7 +43,7 @@ export function TableRow({
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={rowClasses} onClick={onClick}>
+    <div {...rest} className={rowClasses} onClick={onClick}>
       {children}
     </div>
   );

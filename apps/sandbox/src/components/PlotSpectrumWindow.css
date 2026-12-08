@@ -260,31 +260,27 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   min-width: 0;
 }
 
-/* ── the table ── */
-.plot-spectrum__table {
+/* ── the table: the design system's Table (the plugin manager's); only
+   what is the window's own is here ── */
+.plot-spectrum__table.table {
+  /* the Table fills its parent's height; here it HUGS its rows, the graph
+     taking the window's spare height */
+  height: auto;
   border: 1px solid var(--ps-table-line);
   border-radius: 2px;
-  background: var(--ps-table-bg);
+  overflow: hidden;
 }
-
-.plot-spectrum__row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1.1fr 1.1fr 0.9fr 1.3fr;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 8px;
-  gap: 8px;
-  border-bottom: 1px solid var(--ps-table-line);
-  cursor: default;
-}
-
-.plot-spectrum__row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.plot-spectrum__row--head { min-height: 24px; background: var(--ps-table-head); color: var(--ps-text-2); }
-.plot-spectrum__body { max-height: 198px; overflow-y: auto; }
-/* the table HUGS its rows — one for one plot, six before it scrolls
-   ("the table is now way too tall") */
-.plot-spectrum__body .plot-spectrum__row:last-child { border-bottom: 0; }
-.plot-spectrum__row--empty { grid-template-columns: 1fr; color: var(--ps-text-2); }
+/* the body scrolls only past six rows: no empty scrollbar gutter, so the
+   header needs none either */
+.plot-spectrum__table .table__body { overflow-y: auto; }
+.plot-spectrum__table .table__header-row { padding-right: 0; }
+.plot-spectrum__table .table__row:last-child { border-bottom: 0; }
+.plot-spectrum__row { cursor: default; font-variant-numeric: tabular-nums; }
+/* the empty row is a message, not a row to point at */
+.plot-spectrum__table .table__row.plot-spectrum__row--empty:hover:not(.table__row--selected) { background-color: var(--table-row-bg); }
+/* the curve's cell holds an eye, a swatch, a name and maybe a note: its
+   name may shorten, the rest not */
+.plot-spectrum__curve-cell { gap: 0; }
 .plot-spectrum__settings,
 .plot-spectrum__table,
 .plot-spectrum__bar { flex-shrink: 0; }
@@ -295,8 +291,6 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   display: flex;
   flex-direction: column;
 }
-.plot-spectrum__body .plot-spectrum__row:hover { background: var(--ps-row-hover); }
-.plot-spectrum__body .plot-spectrum__row[data-focused] { background: var(--ps-row-focus); }
 
 .plot-spectrum__swatch {
   display: inline-block;
@@ -323,7 +317,7 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   cursor: pointer;
 }
 .plot-spectrum__eye:hover { color: var(--ps-text); }
-.plot-spectrum__row[data-hidden] > span:not(.plot-spectrum__actions) { color: var(--ps-text-2); }
+.plot-spectrum__row[data-hidden] > .table__cell:not(.plot-spectrum__actions) { color: var(--ps-text-2); }
 .plot-spectrum__row[data-hidden] .plot-spectrum__swatch { opacity: 0.35; }
 
 .plot-spectrum__actions { display: flex; gap: 12px; }

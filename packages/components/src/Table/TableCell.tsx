@@ -5,7 +5,8 @@
 import React from 'react';
 import './Table.css';
 
-export interface TableCellProps {
+/** Any other attribute goes on the cell. */
+export interface TableCellProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'className'> {
   /**
    * Cell content
    */
@@ -42,11 +43,14 @@ export function TableCell({
   align = 'left',
   secondary = false,
   className = '',
+  style: hostStyle,
+  ...rest
 }: TableCellProps) {
   const style: React.CSSProperties = {
     ...(width && { flex: `0 0 ${typeof width === 'number' ? `${width}px` : width}`, width: typeof width === 'number' ? `${width}px` : width }),
     ...(flexGrow && !width && { flex: 1, minWidth: 0 }),
     textAlign: align,
+    ...hostStyle,
   };
 
   const cellClasses = [
@@ -57,7 +61,7 @@ export function TableCell({
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={cellClasses} style={style}>
+    <div {...rest} className={cellClasses} style={style}>
       {children}
     </div>
   );

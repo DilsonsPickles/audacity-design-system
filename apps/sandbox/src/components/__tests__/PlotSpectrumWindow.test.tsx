@@ -136,6 +136,34 @@ describe('PlotSpectrumWindow', () => {
     expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Remove Plot 1', 'Plot 1 options']);
   });
 
+  it("the curves' table is the design system's Table, the plugin manager's", () => {
+    const { plotButton, rerenderWith } = renderWindow(A);
+    rerenderWith(B);
+    fireEvent.click(plotButton());
+    const table = document.querySelector('[data-plot-table]') as HTMLElement;
+    expect(table.classList.contains('table')).toBe(true);
+    expect(table.getAttribute('role')).toBe('table');
+    const head = table.querySelector('.table__header-row')!;
+    expect(head.getAttribute('role')).toBe('row');
+    expect(Array.from(head.querySelectorAll('.table__header-cell')).map((c) => [c.getAttribute('role'), c.textContent]))
+      .toEqual(['Curve', 'Track', 'Start', 'Finish', 'Duration', 'Actions'].map((h) => ['columnheader', h]));
+    const rows = Array.from(table.querySelectorAll('.table__body .table__row')) as HTMLElement[];
+    expect(rows.map((r) => r.getAttribute('data-plot-row'))).toEqual(['1', '2']);
+    rows.forEach((r) => {
+      expect(r.getAttribute('role')).toBe('row');
+      expect(r.querySelectorAll('.table__cell[role="cell"]')).toHaveLength(6);
+    });
+    // the selected curve's row wears the table's selected look
+    expect(rows[1].classList.contains('table__row--selected')).toBe(true);
+    expect(rows[0].classList.contains('table__row--selected')).toBe(false);
+  });
+
+  it("an empty table says what will appear there, in the table's own row", () => {
+    renderWindow(null);
+    const empty = document.querySelector('[data-plot-table] .table__body .table__row') as HTMLElement;
+    expect(empty.textContent).toBe('Plotted curves appear here');
+  });
+
   it("Remove is the trash icon, named for its curve", () => {
     renderWindow(A);
     const remove = document.querySelector('[data-plot-remove="1"]') as HTMLButtonElement;
