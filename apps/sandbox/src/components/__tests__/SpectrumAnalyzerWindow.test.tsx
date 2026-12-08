@@ -210,6 +210,8 @@ describe('SpectrumAnalyzerWindow', () => {
     // contrast across all track colors"): the class draws it, nothing inline
     expect(line.style.background).toBe('');
     expect(line.classList.contains('plot-spectrum__peak-line')).toBe(true);
+    // no crosshair for the mouse (2026-12-08): the pointer is the cursor's mark
+    expect(document.querySelectorAll('.plot-spectrum__crosshair')).toHaveLength(0);
   });
 
   it('a pinch zooms too, and never reaches the page', () => {

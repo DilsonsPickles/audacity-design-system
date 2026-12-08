@@ -784,11 +784,12 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   </>
                 );
               })()}
-              {hover && plots.length > 0 && (
-                <>
-                  <line className="plot-spectrum__crosshair" x1={hover.x} x2={hover.x} y1={0} y2={graphH} />
-                  <line className="plot-spectrum__crosshair" x1={0} x2={graphW} y1={hover.y} y2={hover.y} />
-                </>
+              {/* NO CROSSHAIR FOR THE MOUSE (2026-12-08, "perhaps we don't need
+                  the cross hair lines" — beside the peak line they were noise):
+                  the pointer marks the cursor. The KEYBOARD cursor has no
+                  pointer, so it keeps one faint vertical line */}
+              {hover?.key && plots.length > 0 && (
+                <line className="plot-spectrum__crosshair" x1={hover.x} x2={hover.x} y1={0} y2={graphH} />
               )}
             </svg>
             {/* zoomed in, a scrollbar for each axis that is lies over the graph's edge */}
@@ -834,7 +835,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     // pinning the coordinates to the graph rather than have
                     // them follow the cursor?" — a trial, after an hour on
                     // the cursor): the graph's top-left corner, the legend
-                    // holding the top-right; the crosshair and the dot mark
+                    // holding the top-right; the pointer (or the keyboard's line) and the dot mark
                     // the place, the readout holds still to be read
                   >
                     <span

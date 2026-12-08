@@ -400,12 +400,7 @@ export function SpectrumAnalyzerWindow({
             <path ref={fillRef} fill={colour} className="plot-spectrum__fill" data-analyzer-fill />
             {hold && <path ref={peakRef} stroke={colour} className="plot-spectrum__curve spectrum-analyzer__peak" data-analyzer-peak />}
             <path ref={lineRef} stroke={colour} className="plot-spectrum__curve" data-analyzer-curve />
-            {hover && (
-              <>
-                <line className="plot-spectrum__crosshair" x1={hover.x} x2={hover.x} y1={0} y2={graphH} />
-                <line className="plot-spectrum__crosshair" x1={0} x2={graphW} y1={hover.y} y2={hover.y} />
-              </>
-            )}
+            {/* no crosshair (2026-12-08): the pointer marks the cursor, as in Plot spectrum */}
           </svg>
           {/* zoomed in, a scrollbar for each axis that is lies over the graph's edge */}
           {zoomed && (

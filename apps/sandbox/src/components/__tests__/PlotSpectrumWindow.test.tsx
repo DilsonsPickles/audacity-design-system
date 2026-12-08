@@ -343,6 +343,9 @@ describe('PlotSpectrumWindow', () => {
     // contrast across all track colors"): the class draws it, nothing inline
     expect(peakLine.style.background).toBe('');
     expect(peakLine.classList.contains('plot-spectrum__peak-line')).toBe(true);
+    // NO CROSSHAIR FOR THE MOUSE (2026-12-08, "perhaps we don't need the
+    // cross hair lines"): the pointer is the cursor's mark
+    expect(document.querySelectorAll('.plot-spectrum__crosshair')).toHaveLength(0);
   });
 
   it('zoomed in, where the curve is a staircase, the dot still snaps to the nearest peak', () => {
@@ -579,8 +582,12 @@ describe('the graph from the keyboard', () => {
     renderWindow(A);
     act(() => { graph().focus(); });
     key('ArrowRight');
-    // the first press puts the cursor on the graph, with the readout and the crosshair
+    // the first press puts the cursor on the graph, with the readout and ONE
+    // faint vertical line — with no pointer on the graph, the cursor's only mark
     expect(document.querySelector('[data-plot-readout]')).toBeTruthy();
+    const marks = Array.from(document.querySelectorAll('.plot-spectrum__crosshair'));
+    expect(marks).toHaveLength(1);
+    expect(marks[0].getAttribute('x1')).toBe(marks[0].getAttribute('x2'));
     const first = hz();
     key('ArrowRight');
     expect(hz()).toBeGreaterThan(first);
