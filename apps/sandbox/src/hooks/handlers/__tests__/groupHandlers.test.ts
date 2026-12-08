@@ -1,4 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const toastSuccess = vi.fn();
+vi.mock('@audacity-ui/components', async (orig) => ({
+  ...(await orig<typeof import('@audacity-ui/components')>()),
+  toast: { success: (...a: unknown[]) => toastSuccess(...a) },
+}));
 import { handleGroupClips, handleUngroupClips, selectionCanGroup } from '../groupHandlers';
 import { initialState, tracksReducer, type TracksState, type TracksAction, type Clip } from '../../../contexts/TracksContext';
 
@@ -45,5 +51,38 @@ describe('⌘G / ⌘⇧G on the selected clips', () => {
   it('some of a group\'s clips (a split\'s piece selection) can become a group of their own', () => {
     const part = [clip(1, { selected: true, groupId: 'g' }), clip(2, { selected: true, groupId: 'g' }), clip(3, { groupId: 'g' })];
     expect(selectionCanGroup(stateOf(part).tracks)).toBe(true);
+  });
+});
+
+describe('grouping says so in a toast', () => {
+  beforeEach(() => toastSuccess.mockClear());
+
+  it('⌘G: "Clips grouped", how many and on how many tracks', () => {
+    run(handleGroupClips, stateOf([clip(1, { selected: true }), clip(2, { selected: true })], [clip(3, { selected: true })]));
+    expect(toastSuccess).toHaveBeenCalledWith('Clips grouped', '3 clips on 2 tracks');
+  });
+
+  it('one track reads in the singular', () => {
+    run(handleGroupClips, stateOf([clip(1, { selected: true }), clip(2, { selected: true })]));
+    expect(toastSuccess).toHaveBeenCalledWith('Clips grouped', '2 clips on 1 track');
+  });
+
+  it('⌘⇧G: "Clips ungrouped", the clips set free', () => {
+    run(handleUngroupClips, stateOf([clip(1, { selected: true, groupId: 'g' }), clip(2, { selected: true, groupId: 'g' }), clip(3, { selected: true, groupId: 'g' })]));
+    expect(toastSuccess).toHaveBeenCalledWith('Clips ungrouped', '3 clips');
+  });
+
+  it('several groups at once say how many groups', () => {
+    run(handleUngroupClips, stateOf([
+      clip(1, { selected: true, groupId: 'g' }), clip(2, { selected: true, groupId: 'g' }),
+      clip(3, { selected: true, groupId: 'h' }), clip(4, { selected: true, groupId: 'h' }),
+    ]));
+    expect(toastSuccess).toHaveBeenCalledWith('Clips ungrouped', '2 groups, 4 clips');
+  });
+
+  it('nothing to group or ungroup: no toast', () => {
+    run(handleGroupClips, stateOf([clip(1, { selected: true }), clip(2)]));
+    run(handleUngroupClips, stateOf([clip(1, { selected: true })]));
+    expect(toastSuccess).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { announce } from '@audacity-ui/components';
+import { announce, toast } from '@audacity-ui/components';
 import type { TracksState, TracksAction, Track } from '../../contexts/TracksContext';
 
 export interface GroupHandlerDeps {
@@ -7,6 +7,7 @@ export interface GroupHandlerDeps {
 }
 
 const selectedClipsOf = (tracks: Track[]) => tracks.flatMap((t) => t.clips.filter((c) => c.selected));
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 /** The groups the selected clips are in */
 export function selectedGroupIds(tracks: Track[]): string[] {
@@ -31,7 +32,10 @@ export function handleGroupClips({ state, dispatch }: GroupHandlerDeps): void {
     return;
   }
   dispatch({ type: 'GROUP_SELECTED_CLIPS' });
-  announce(`${selectedClipsOf(state.tracks).length} clips grouped.`);
+  const clips = selectedClipsOf(state.tracks).length;
+  const tracks = state.tracks.filter((t) => t.clips.some((c) => c.selected)).length;
+  // The toast is a polite live region: it is the announcement.
+  toast.success('Clips grouped', `${plural(clips, 'clip')} on ${plural(tracks, 'track')}`);
 }
 
 /** Cmd/Ctrl+Shift+G, Edit › Ungroup clips: every group in the selection. */
@@ -41,6 +45,7 @@ export function handleUngroupClips({ state, dispatch }: GroupHandlerDeps): void 
     announce('No grouped clips are selected.');
     return;
   }
+  const clips = state.tracks.reduce((n, t) => n + t.clips.filter((c) => c.groupId !== undefined && ids.includes(c.groupId)).length, 0);
   for (const groupId of ids) dispatch({ type: 'UNGROUP_CLIPS', payload: { groupId } });
-  announce('Clips ungrouped.');
+  toast.success('Clips ungrouped', ids.length > 1 ? `${plural(ids.length, 'group')}, ${plural(clips, 'clip')}` : plural(clips, 'clip'));
 }
