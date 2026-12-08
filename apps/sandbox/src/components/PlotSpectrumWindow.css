@@ -347,6 +347,19 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   text-decoration: none;
 }
 
+/* the row's trash (2026-12-08, "use the trash icon for the remove") — an
+   icon control like the eye and the ⋯, not a link */
+.plot-spectrum__actions .plot-spectrum__remove-button {
+  width: 16px;
+  height: 16px;
+  color: var(--ps-text-2);
+  /* the actions' link style sets `font: inherit`, which would take the icon font away */
+  font-family: 'MusescoreIcon', sans-serif;
+  font-size: 16px;
+  line-height: 16px;
+}
+.plot-spectrum__actions .plot-spectrum__remove-button:hover { text-decoration: none; color: var(--ps-text); }
+
 /* the row's ⋯ menu button — a control, not a link */
 .plot-spectrum__actions .plot-spectrum__menu-button {
   color: var(--ps-text-2);

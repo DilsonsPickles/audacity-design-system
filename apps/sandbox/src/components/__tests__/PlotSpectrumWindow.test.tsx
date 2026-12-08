@@ -133,7 +133,15 @@ describe('PlotSpectrumWindow', () => {
     expect(document.querySelector('[data-plot-fill="1"]')).not.toBeNull();
     const actions = document.querySelector('[data-plot-row="1"] .plot-spectrum__actions')!;
     expect(actions.querySelector('[data-plot-select]')).toBeNull();
-    expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Remove', 'Plot 1 options']);
+    expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Remove Plot 1', 'Plot 1 options']);
+  });
+
+  it("Remove is the trash icon, named for its curve", () => {
+    renderWindow(A);
+    const remove = document.querySelector('[data-plot-remove="1"]') as HTMLButtonElement;
+    expect(remove.classList.contains('musescore-icon')).toBe(true);
+    expect(remove.textContent).toBe('\uEF2C');
+    expect(remove.getAttribute('aria-label')).toBe('Remove Plot 1');
   });
 
   it('Remove, and Delete on a row, take the curve away', () => {

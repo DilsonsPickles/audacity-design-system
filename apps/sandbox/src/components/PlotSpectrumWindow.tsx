@@ -948,7 +948,13 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   );
                 })()}
                 <span role="cell" className="plot-spectrum__actions">
-                  <button type="button" data-plot-remove={p.id} onClick={(e) => { e.stopPropagation(); removePlot(p.id); }}>Remove</button>
+                  <button
+                    type="button"
+                    className="plot-spectrum__remove-button musescore-icon"
+                    data-plot-remove={p.id}
+                    aria-label={`Remove ${p.name}`}
+                    onClick={(e) => { e.stopPropagation(); removePlot(p.id); }}
+                  >{'\uEF2C'}</button>
                   <button
                     type="button"
                     className="plot-spectrum__menu-button"
