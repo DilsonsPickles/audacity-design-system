@@ -156,3 +156,24 @@ describe('the notification centre (2026-11-02, after Cakewalk\'s single panel)',
     expect(spacer().style.height).toBe('0px');
   });
 });
+
+// A NEW CARD SLIDES IN FROM THE RIGHT (Toast.css, translateX(100%)) inside a
+// stack that scrolls vertically; overflow-y: auto turns overflow-x to auto
+// too, so for the 0.3s slide the stack showed a horizontal scrollbar
+// (2026-12-09, measured: 824px of content in a 436px box). jsdom lays nothing
+// out, so the rule itself is pinned.
+declare const __dirname: string;
+
+describe('the popped-out stack never scrolls sideways', () => {
+  it('clips its horizontal overflow', async () => {
+    // vitest empties every stylesheet import (?raw included), so the file is
+    // read from disk. It runs in Node; this package carries no Node types.
+    // @ts-expect-error -- node:fs has no types in this package
+    const { readFileSync } = await import('node:fs');
+    // @ts-expect-error -- node:path has no types in this package
+    const { resolve } = await import('node:path');
+    const css: string = readFileSync(resolve(__dirname, '../ToastContainer.css'), 'utf8');
+    const block = css.match(/\.notification-panel:not\(\.notification-panel--open\)\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(block).toMatch(/overflow-x:\s*hidden/);
+  });
+});

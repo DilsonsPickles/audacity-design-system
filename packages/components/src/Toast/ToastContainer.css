@@ -275,6 +275,11 @@
   box-sizing: content-box;
   max-height: calc(var(--notification-stack-max, 100vh) - var(--notification-rest-top, 12px) - 12px);
   overflow-y: auto;
+  /* Never sideways (2026-12-09): a new card slides in from translateX(100%),
+     and with overflow-y: auto the x axis would be auto too — a horizontal
+     scrollbar for the length of every slide. Clipped, the card enters at the
+     stack's edge, which is the window's. */
+  overflow-x: hidden;
   margin: 0 -12px 0 -24px;
   padding: var(--notification-rest-top, 12px) 12px 12px 24px;
 }
