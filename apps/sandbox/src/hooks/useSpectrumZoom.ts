@@ -4,7 +4,7 @@ import { zoomFrequencyView, panFrequencyView, frequencyViewSpan, frequencyViewAt
 export interface SpectrumZoomOptions {
   /** the graph: where the wheel is taken */
   graphEl: HTMLElement | null;
-  /** the dB scale beside it: a scroll there zooms the levels */
+  /** the dB scale beside it: a scroll there moves the levels, ⌘ + scroll zooms them */
   dbAxisEl: HTMLElement | null;
   /** the whole frequency axis, in Hz */
   full: FrequencyView;
@@ -16,9 +16,9 @@ export interface SpectrumZoomOptions {
   onDbZoom: (anchor: number, factor: number) => void;
   /** a double-click: both axes back to how the graph opened (the frequency axis is this hook's own) */
   onDbReset: () => void;
-  /** a drag begins: the host notes its dB view, which `onDbPan` moves from */
+  /** a drag begins (or a scroll step): the host notes its dB view, which `onDbPan` moves from */
   onDbPanStart: () => void;
-  /** the drag's whole travel so far, as a share of the graph's height (positive = the pointer moved down) */
+  /** the drag's whole travel so far (or the scroll step's), as a share of the graph's height (positive = the content moved down) */
   onDbPan: (by: number) => void;
 }
 
@@ -44,19 +44,25 @@ const onScrollbar = (target: EventTarget | null) => target instanceof Element &&
 const DRAG_THRESHOLD_PX = 3;
 
 /**
- * SCROLL OR PINCH OVER A SPECTRUM GRAPH ZOOMS IT (2026-12-03, "add
- * pinch/scroll to zoom on the plot spectrum graph", then "what about
- * vertical zoom?") — shared by the Spectrum analyzer and Plot spectrum.
+ * A PINCH OR ⌘ + SCROLL OVER A SPECTRUM GRAPH ZOOMS IT; A PLAIN SCROLL MOVES
+ * IT (2026-12-03, "add pinch/scroll to zoom on the plot spectrum graph",
+ * "what about vertical zoom?"; 2026-12-08, "zoom should happen on pinch and
+ * modifier, not on two finger pan" — until then a plain scroll zoomed) —
+ * shared by the Spectrum analyzer and Plot spectrum.
  *
- * - a scroll up / a pinch out zooms the FREQUENCY axis in on the frequency
- *   under the pointer, the other way back out, as far as the whole axis
- *   (the canvas's direction and pace: 0.998 per pixel of wheel);
+ * - a pinch out, or ⌘ / Ctrl + scroll up, zooms the FREQUENCY axis in on
+ *   the frequency under the pointer, the other way back out, as far as the
+ *   whole axis — the canvas's zoom chord (⌘ + scroll at the canvas's pace,
+ *   0.998 per pixel; a pinch, which Chromium sends as a Ctrl + wheel, at
+ *   its own quicker one);
  * - with OPTION held the same gesture zooms the dB axis instead, on the
  *   level under the pointer — the canvas's rule, where Option turns the
- *   zoom chord into the track's height; and a scroll over the dB SCALE
- *   beside the graph does the same with no key (the ruler is the axis);
- * - a SIDEWAYS scroll moves along a zoomed frequency axis (the content
- *   follows the fingers; Shift turns a mouse wheel sideways);
+ *   zoom chord into the track's height; over the dB SCALE beside the graph
+ *   the zoom gesture zooms the levels with no Option (the ruler is the axis);
+ * - a PLAIN two-finger scroll MOVES what shows, the content following the
+ *   fingers: up and down the levels, sideways along a zoomed frequency
+ *   axis, both at once on a diagonal (Shift turns a mouse wheel sideways);
+ *   Option makes no difference to it; over the dB scale it moves the levels;
  * - a DRAG moves the graph with the pointer, both axes at once (2026-12-03,
  *   "it makes sense for me to be able to pan" → a plain drag, no modifier;
  *   the middle button too, the canvas's grab-to-pan). It is measured from
@@ -105,7 +111,7 @@ export function useSpectrumZoom({
 
   React.useEffect(() => {
     if (!graphEl) return;
-    // a pinch's deltas are a tenth of a scroll's: its own, quicker pace
+    // a pinch's deltas (Ctrl + wheel) are a tenth of a scroll's: its own, quicker pace
     const factorOf = (delta: number, pinch: boolean) => (pinch
       ? 0.99 ** -Math.max(-50, Math.min(50, delta))
       : 0.998 ** -delta);
@@ -118,32 +124,41 @@ export function useSpectrumZoom({
       const rect = graphEl.getBoundingClientRect();
       const height = rect.height || live.current.heightPx || 1;
       const anchor = Math.min(1, Math.max(0, (e.clientY - rect.top) / height));
-      live.current.onDbZoom(anchor, factorOf(delta, e.ctrlKey || e.metaKey));
+      live.current.onDbZoom(anchor, factorOf(delta, e.ctrlKey));
     };
+    // the content follows the fingers: a positive deltaY (fingers up, natural scrolling) carries the levels up
+    const panDb = (dy: number) => {
+      if (dy === 0) return;
+      const height = graphEl.getBoundingClientRect().height || live.current.heightPx || 1;
+      live.current.onDbPanStart();
+      live.current.onDbPan(-dy / height);
+    };
+    const isZoom = (e: WheelEvent) => e.ctrlKey || e.metaKey;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const rect = graphEl.getBoundingClientRect();
       const width = rect.width || live.current.widthPx || 1;
       const { dx, dy } = deltasOf(e, width);
-      const pinch = e.ctrlKey || e.metaKey;
-      if (e.altKey) {
-        zoomDb(e, dy || dx);
+      if (!isZoom(e)) {
+        if (dx !== 0) change((v, whole, lin) => panFrequencyView(v, whole, lin, dx / width));
+        panDb(dy);
         return;
       }
-      if (!pinch && Math.abs(dx) > Math.abs(dy)) {
-        change((v, whole, lin) => panFrequencyView(v, whole, lin, dx / width));
+      if (e.altKey) {
+        zoomDb(e, dy || dx);
         return;
       }
       const delta = dy || dx;
       if (delta === 0) return;
       const anchor = Math.min(1, Math.max(0, (e.clientX - rect.left) / width));
-      const factor = factorOf(delta, pinch);
+      const factor = factorOf(delta, e.ctrlKey);
       change((v, whole, lin) => zoomFrequencyView(v, whole, lin, anchor, factor));
     };
     const onScaleWheel = (e: WheelEvent) => {
       e.preventDefault();
       const { dx, dy } = deltasOf(e, live.current.widthPx || 1);
-      zoomDb(e, dy || dx);
+      if (isZoom(e)) zoomDb(e, dy || dx);
+      else panDb(dy);
     };
     const onDoubleClick = (e: MouseEvent) => {
       if (onScrollbar(e.target)) return;

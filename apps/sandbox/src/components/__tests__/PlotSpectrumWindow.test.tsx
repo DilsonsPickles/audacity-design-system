@@ -162,12 +162,12 @@ describe('PlotSpectrumWindow', () => {
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
   });
 
-  it('scrolling or pinching over the graph zooms the frequency axis; a double-click shows all of it again', () => {
+  it('⌘ + scroll or a pinch over the graph zooms the frequency axis; a double-click shows all of it again', () => {
     renderWindow(A);
     const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
     const axis = () => Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent);
     expect(axis()).toContain('10kHz');
-    for (let i = 0; i < 6; i++) fireEvent.wheel(graph, { deltaY: -100, clientX: 280 });
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph, { deltaY: -100, metaKey: true, clientX: 280 });
     expect(axis()).not.toContain('10kHz');
     expect(axis().length).toBeGreaterThanOrEqual(2);
     fireEvent.doubleClick(graph);
@@ -176,7 +176,7 @@ describe('PlotSpectrumWindow', () => {
     expect(axis()).not.toContain('10kHz');
   });
 
-  it('Option + scroll over the graph, or a scroll over the dB scale, zooms the dB axis', () => {
+  it('⌘ Option + scroll over the graph, or ⌘ + scroll over the dB scale, zooms the dB axis', () => {
     renderWindow(A);
     const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
     const scale = document.querySelector('.plot-spectrum__db-axis') as HTMLElement;
@@ -184,15 +184,30 @@ describe('PlotSpectrumWindow', () => {
     const hzAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent);
     const own = dbAxis();
     const hz = hzAxis();
-    fireEvent.wheel(graph, { deltaY: -300, altKey: true, clientX: 280, clientY: 160 });
+    fireEvent.wheel(graph, { deltaY: -300, metaKey: true, altKey: true, clientX: 280, clientY: 160 });
     const zoomed = dbAxis();
     expect(zoomed).not.toEqual(own);
     expect(zoomed).not.toContain(own[0]);
     expect(hzAxis()).toEqual(hz);
-    fireEvent.wheel(scale, { deltaY: -300, clientY: 160 });
+    fireEvent.wheel(scale, { deltaY: -300, metaKey: true, clientY: 160 });
     expect(dbAxis()).not.toEqual(zoomed);
     fireEvent.doubleClick(graph);
     expect(dbAxis()).toEqual(own);
+  });
+
+  it('a plain two-finger scroll never zooms: it moves what shows (2026-12-08, "not on two finger pan")', () => {
+    renderWindow(A);
+    const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+    const dbAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__db-axis span')).map((s) => s.textContent);
+    const hzAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent);
+    const own = dbAxis();
+    const hz = hzAxis();
+    fireEvent.wheel(graph, { deltaY: -300, clientX: 280, clientY: 160 });
+    fireEvent.wheel(graph, { deltaY: 300, clientX: 280, clientY: 160 });
+    // the frequencies are untouched; the levels moved, not zoomed: as many marks as before
+    expect(hzAxis()).toEqual(hz);
+    expect(dbAxis()).not.toEqual(own);
+    expect(dbAxis()).toHaveLength(own.length);
   });
 
   it('a drag moves a zoomed graph, and the magnifiers zoom both axes', () => {
@@ -279,7 +294,7 @@ describe('PlotSpectrumWindow', () => {
       .split('L').map((p) => p.replace('M', '').split(',').map(Number) as [number, number]);
     const tone = () => points().reduce((best, p) => (p[1] < best[1] ? p : best))[0];
     // as close as the axis goes, on the 1 kHz tone: each bin is tens of pixels wide
-    for (let i = 0; i < 40; i++) fireEvent.wheel(graph, { deltaY: -100, clientX: tone() });
+    for (let i = 0; i < 40; i++) fireEvent.wheel(graph, { deltaY: -100, metaKey: true, clientX: tone() });
     const line = points();
     const top = Math.min(...line.map((p) => p[1]));
     const flat = line.filter((p) => p[1] === top).map((p) => p[0]);

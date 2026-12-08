@@ -152,16 +152,16 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(document.querySelector('[data-analyzer-state]')?.textContent).toBe('Live');
   });
 
-  // ── scroll or pinch over the graph zooms the frequency axis (2026-12-03) ──
+  // ── ⌘ + scroll or a pinch over the graph zooms the frequency axis (2026-12-03; the modifier since 2026-12-08) ──
   const graph = () => document.querySelector('[data-analyzer-graph]') as HTMLElement;
   const axis = () => Array.from(document.querySelectorAll('[data-spectrum-analyzer] .plot-spectrum__hz-axis span')).map((s) => s.textContent);
 
-  it('scrolling over the graph zooms the frequency axis in on the pointer: the peak under it stays put', () => {
+  it('⌘ + scroll over the graph zooms the frequency axis in on the pointer: the peak under it stays put', () => {
     renderWindow({ isPlaying: true });
     step(30);
     const [x0] = curveTop();
     expect(axis()).toContain('10kHz');
-    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, clientX: x0 });
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, metaKey: true, clientX: x0 });
     step(30);
     // the 1 kHz peak is still under the pointer, and the far decades are off the axis
     expect(Math.abs(curveTop()[0] - x0)).toBeLessThanOrEqual(2);
@@ -169,7 +169,7 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(axis()).not.toContain('100Hz');
     expect(axis().length).toBeGreaterThanOrEqual(2);
     // scrolling the other way comes back out to everything
-    for (let i = 0; i < 12; i++) fireEvent.wheel(graph(), { deltaY: 100, clientX: x0 });
+    for (let i = 0; i < 12; i++) fireEvent.wheel(graph(), { deltaY: 100, metaKey: true, clientX: x0 });
     expect(axis()).toContain('10kHz');
     expect(axis()).toContain('100Hz');
   });
@@ -188,7 +188,7 @@ describe('SpectrumAnalyzerWindow', () => {
     renderWindow({ isPlaying: true });
     step(30);
     const [x0] = curveTop();
-    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, clientX: x0 });
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, metaKey: true, clientX: x0 });
     step(5);
     const before = curveTop()[0];
     // content follows the fingers: scrolling toward the right shows higher frequencies, so the peak moves left
@@ -201,18 +201,18 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(Math.abs(curveTop()[0] - x0)).toBeLessThanOrEqual(1);
   });
 
-  // ── Option + scroll, or a scroll over the dB scale, zooms the level axis (2026-12-03) ──
+  // ── ⌘ Option + scroll, or ⌘ + scroll over the dB scale, zooms the level axis (2026-12-03; the modifier since 2026-12-08) ──
   const dbAxis = () => Array.from(document.querySelectorAll('[data-spectrum-analyzer] .plot-spectrum__db-axis span')).map((s) => s.textContent);
   const dbScale = () => document.querySelector('[data-spectrum-analyzer] .plot-spectrum__db-axis') as HTMLElement;
 
-  it('Option + scroll over the graph zooms the dB axis in on the level under the pointer, and leaves the frequencies alone', () => {
+  it('⌘ Option + scroll over the graph zooms the dB axis in on the level under the pointer, and leaves the frequencies alone', () => {
     renderWindow({ isPlaying: true });
     step(30);
     expect(dbAxis()).toContain('0dB');
     expect(dbAxis()).toContain('-96dB');
     const hz = axis();
     // the pointer is half way down: -48 dB
-    fireEvent.wheel(graph(), { deltaY: -300, altKey: true, clientX: 200, clientY: 160 });
+    fireEvent.wheel(graph(), { deltaY: -300, metaKey: true, altKey: true, clientX: 200, clientY: 160 });
     step(5);
     expect(dbAxis()).toContain('-48dB');
     expect(dbAxis()).not.toContain('0dB');
@@ -220,18 +220,18 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(axis()).toEqual(hz);
     // the full-scale sine is above what shows now: its line is held at the top edge
     expect(curveTop()[1]).toBe(0);
-    // a plain scroll still zooms the frequencies, not the levels
+    // ⌘ + scroll without Option zooms the frequencies, not the levels
     const db = dbAxis();
-    fireEvent.wheel(graph(), { deltaY: -300, clientX: 200, clientY: 160 });
+    fireEvent.wheel(graph(), { deltaY: -300, metaKey: true, clientX: 200, clientY: 160 });
     expect(dbAxis()).toEqual(db);
     expect(axis()).not.toEqual(hz);
   });
 
-  it('a scroll over the dB scale zooms the levels too, and never reaches the page', () => {
+  it('⌘ + scroll over the dB scale zooms the levels too, and never reaches the page', () => {
     renderWindow({ isPlaying: true });
     step(3);
     const hz = axis();
-    const scroll = createEvent.wheel(dbScale(), { deltaY: -300, clientY: 160 });
+    const scroll = createEvent.wheel(dbScale(), { deltaY: -300, metaKey: true, clientY: 160 });
     fireEvent(dbScale(), scroll);
     expect(scroll.defaultPrevented).toBe(true);
     expect(dbAxis()).toContain('-48dB');
@@ -239,11 +239,46 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(axis()).toEqual(hz);
   });
 
+  // ── a plain two-finger scroll PANS, never zooms (2026-12-08, "zoom should happen on pinch and modifier, not on two finger pan") ──
+  it('a plain scroll up or down moves the levels with the fingers and leaves the frequencies alone', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    const hz = axis();
+    expect(dbAxis()).toContain('0dB');
+    // fingers up 80px (a positive deltaY, natural scrolling): the content goes up with them — a quarter of the 320px graph, 24 of its 96 dB
+    const scroll = createEvent.wheel(graph(), { deltaY: 80, clientX: 200, clientY: 160 });
+    fireEvent(graph(), scroll);
+    expect(scroll.defaultPrevented).toBe(true);
+    expect(dbAxis()).not.toContain('0dB');
+    expect(dbAxis()).toContain('-24dB');
+    expect(dbAxis()).toContain('-120dB');
+    expect(axis()).toEqual(hz);
+  });
+
+  it('Option with a plain scroll is still a pan, not a zoom: the levels keep their 96 dB', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    const hz = axis();
+    fireEvent.wheel(graph(), { deltaY: 80, altKey: true, clientX: 200, clientY: 160 });
+    expect(dbAxis()).toContain('-24dB');
+    expect(dbAxis()).toContain('-120dB');
+    expect(axis()).toEqual(hz);
+  });
+
+  it('a plain scroll over the dB scale moves the levels too', () => {
+    renderWindow({ isPlaying: true });
+    step(3);
+    fireEvent.wheel(dbScale(), { deltaY: 80, clientY: 160 });
+    expect(dbAxis()).not.toContain('0dB');
+    expect(dbAxis()).toContain('-24dB');
+    expect(dbAxis()).toContain('-120dB');
+  });
+
   it('the magnifiers step a zoomed dB axis, and a double-click puts both axes back', () => {
     renderWindow({ isPlaying: true });
     step(3);
-    fireEvent.wheel(graph(), { deltaY: -300, altKey: true, clientX: 200, clientY: 160 });
-    fireEvent.wheel(graph(), { deltaY: -300, clientX: 200, clientY: 160 });
+    fireEvent.wheel(graph(), { deltaY: -300, metaKey: true, altKey: true, clientX: 200, clientY: 160 });
+    fireEvent.wheel(graph(), { deltaY: -300, metaKey: true, clientX: 200, clientY: 160 });
     const zoomOut = document.querySelector('[data-spectrum-analyzer] [aria-label="Zoom out"]') as HTMLButtonElement;
     for (let i = 0; i < 6; i++) fireEvent.click(zoomOut);
     // all the way out is the whole range again, from the top
@@ -262,7 +297,7 @@ describe('SpectrumAnalyzerWindow', () => {
     renderWindow({ isPlaying: true });
     step(30);
     const [x0] = curveTop();
-    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, clientX: x0 });
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, metaKey: true, clientX: x0 });
     step(5);
     // where the 1 kHz mark sits, as a percentage of the 560px graph
     const mark = () => parseFloat((Array.from(document.querySelectorAll('[data-spectrum-analyzer] .plot-spectrum__hz-axis span'))
@@ -291,7 +326,7 @@ describe('SpectrumAnalyzerWindow', () => {
     renderWindow({ isPlaying: true });
     step(30);
     const [x0] = curveTop();
-    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, clientX: x0 });
+    for (let i = 0; i < 6; i++) fireEvent.wheel(graph(), { deltaY: -100, metaKey: true, clientX: x0 });
     const hz = axis();
     const db = dbAxis();
     fireEvent.mouseDown(graph(), { button: 0, clientX: 300, clientY: 200 });
@@ -318,7 +353,7 @@ describe('SpectrumAnalyzerWindow', () => {
     fireEvent.mouseDown(graph(), { button: 2, clientX: 300, clientY: 200 });
     expect(document.body.hasAttribute('data-spectrum-panning')).toBe(false);
     // zoomed, the graph says it can be moved
-    fireEvent.wheel(graph(), { deltaY: -300, clientX: 200, clientY: 160 });
+    fireEvent.wheel(graph(), { deltaY: -300, metaKey: true, clientX: 200, clientY: 160 });
     expect(graph().hasAttribute('data-pannable')).toBe(true);
     fireEvent.doubleClick(graph());
     expect(graph().hasAttribute('data-pannable')).toBe(false);
@@ -359,11 +394,11 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(bar('frequency')).toBeNull();
     expect(bar('level')).toBeNull();
     // the frequencies alone
-    fireEvent.wheel(graph(), { deltaY: -300, clientX: 280, clientY: 160 });
+    fireEvent.wheel(graph(), { deltaY: -300, metaKey: true, clientX: 280, clientY: 160 });
     expect(bar('frequency')?.getAttribute('role')).toBe('scrollbar');
     expect(bar('level')).toBeNull();
     // and the levels
-    fireEvent.wheel(graph(), { deltaY: -300, altKey: true, clientX: 280, clientY: 160 });
+    fireEvent.wheel(graph(), { deltaY: -300, metaKey: true, altKey: true, clientX: 280, clientY: 160 });
     expect(bar('level')?.getAttribute('aria-orientation')).toBe('vertical');
     // back as it opened: gone
     fireEvent.doubleClick(graph());
