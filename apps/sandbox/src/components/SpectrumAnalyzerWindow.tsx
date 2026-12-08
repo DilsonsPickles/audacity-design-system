@@ -76,7 +76,9 @@ export function isSpectrumAnalyzerEffect(effect: { id?: string; name?: string } 
 export const LIVE_SIZES = SPECTRUM_SIZES.filter((s) => s >= 512 && s <= 32768);
 /** 85 ms at 48 kHz: bins of 12 Hz, so the low end is not steps */
 const DEFAULT_LIVE_SIZE = 4096;
-const DEFAULT_RANGE_INDEX = 2;
+/** The graph OPENS ALL THE WAY ZOOMED OUT, the whole 144 dB (2026-12-08, "the graph
+ *  should start all the way zoomed out" — it opened at 96, Audacity 3's slider default) */
+const DEFAULT_RANGE_INDEX = 0;
 const DEFAULT_GRAPH_W = 560;
 const DEFAULT_GRAPH_H = 320;
 const LOG_MIN_HZ = 10;
@@ -95,7 +97,7 @@ export function SpectrumAnalyzerWindow({
   const [linear, setLinear] = React.useState(false);
   const [grid, setGrid] = React.useState(true);
   const [hold, setHold] = React.useState(false);
-  // what the dB axis shows: 96 dB down from full scale, until it is zoomed
+  // what the dB axis shows: all 144 dB down from full scale, until it is zoomed
   const [dbView, setDbView] = React.useState<DbView>({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] });
   const [dbAxisEl, setDbAxisEl] = React.useState<HTMLDivElement | null>(null);
   const [windowFn, setWindowFn] = React.useState<WindowFunctionId>('hann');

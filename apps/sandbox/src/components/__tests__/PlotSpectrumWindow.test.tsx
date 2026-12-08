@@ -162,6 +162,16 @@ describe('PlotSpectrumWindow', () => {
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
   });
 
+  it('opens all the way zoomed out: every frequency and the whole 144 dB (2026-12-08)', () => {
+    renderWindow(A);
+    const dbAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__db-axis span')).map((s) => s.textContent);
+    const marks = dbAxis().map((t) => parseFloat(t ?? ''));
+    expect(Math.max(...marks) - Math.min(...marks)).toBeGreaterThanOrEqual(132);
+    expect(Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent)).toContain('10kHz');
+    expect(document.querySelector('[data-spectrum-scrollbar]')).toBeNull();
+    expect((document.querySelector('[aria-label="Zoom out"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('⌘ + scroll or a pinch over the graph zooms the frequency axis; a double-click shows all of it again', () => {
     renderWindow(A);
     const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
@@ -200,14 +210,19 @@ describe('PlotSpectrumWindow', () => {
     const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
     const dbAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__db-axis span')).map((s) => s.textContent);
     const hzAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__hz-axis span')).map((s) => s.textContent);
-    const own = dbAxis();
     const hz = hzAxis();
-    fireEvent.wheel(graph, { deltaY: -300, clientX: 280, clientY: 160 });
+    // as it opens every level shows, so there is nowhere to move them: zoom the levels first, from the top edge
+    const all = dbAxis();
     fireEvent.wheel(graph, { deltaY: 300, clientX: 280, clientY: 160 });
-    // the frequencies are untouched; the levels moved, not zoomed: as many marks as before
+    expect(dbAxis()).toEqual(all);
+    fireEvent.wheel(graph, { deltaY: -300, metaKey: true, altKey: true, clientX: 280, clientY: 0 });
+    const own = dbAxis();
+    fireEvent.wheel(graph, { deltaY: 200, clientX: 280, clientY: 160 });
+    // the frequencies are untouched; the levels moved, not zoomed: the same span, give or take the round marks
     expect(hzAxis()).toEqual(hz);
     expect(dbAxis()).not.toEqual(own);
-    expect(dbAxis()).toHaveLength(own.length);
+    const span = (marks: (string | null)[]) => { const n = marks.map((t) => parseFloat(t ?? '')); return Math.max(...n) - Math.min(...n); };
+    expect(Math.abs(span(dbAxis()) - span(own))).toBeLessThanOrEqual(12);
   });
 
   it('a drag moves a zoomed graph, and the magnifiers zoom both axes', () => {

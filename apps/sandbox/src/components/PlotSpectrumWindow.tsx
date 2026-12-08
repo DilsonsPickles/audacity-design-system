@@ -76,7 +76,9 @@ export const PLOT_COLOUR_CHOICES = ['blue', 'violet', 'magenta', 'teal', 'cyan',
 
 /** The visible dB span, zoomed by the magnifiers (Audacity 3's slider zooms the same axis) */
 export const DB_RANGES = [144, 120, 96, 72, 48, 24];
-const DEFAULT_RANGE_INDEX = 2;
+/** The graph OPENS ALL THE WAY ZOOMED OUT, the whole 144 dB (2026-12-08, "the graph
+ *  should start all the way zoomed out" — it opened at 96, Audacity 3's slider default) */
+const DEFAULT_RANGE_INDEX = 0;
 
 /** Audacity 3 analyses at most this many samples of a selection */
 export const MAX_ANALYSED_SAMPLES = 10 * 1024 * 1024;
@@ -119,7 +121,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // Grid lines are ON by default (2026-11-17, "grid lines should be on
   // by default") — the checkbox turns them off
   const [grid, setGrid] = React.useState(true);
-  // what the dB axis shows: 96 dB down from the loudest curve, until it is zoomed
+  // what the dB axis shows: all 144 dB down from the loudest curve, until it is zoomed
   const [dbView, setDbView] = React.useState<DbView>({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] });
   const [dbAxisEl, setDbAxisEl] = React.useState<HTMLDivElement | null>(null);
   // the graph's own top, for the wheel's handler (worked out below, each render)
