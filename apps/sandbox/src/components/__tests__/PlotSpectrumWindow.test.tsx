@@ -331,8 +331,15 @@ describe('PlotSpectrumWindow', () => {
     const topY = Math.min(...line.map((p) => p[1]));
     const flat = line.filter((p) => p[1] === topY).map((p) => p[0]);
     const middle = (flat[0] + flat[flat.length - 1]) / 2;
-    const dotLeft = parseFloat((document.querySelector('[data-plot-line-dot]') as HTMLElement).style.left);
+    const dot = document.querySelector('[data-plot-line-dot]') as HTMLElement;
+    const dotLeft = parseFloat(dot.style.left);
     expect(Math.abs((dotLeft / 100) * 560 - middle)).toBeLessThanOrEqual(1);
+    // THE PEAK LINE (2026-12-08, the spec's AC12, "dot + line"): a thin
+    // line down the graph through the dot, in the curve's colour
+    const peakLine = document.querySelector('[data-plot-peak-line]') as HTMLElement;
+    expect(peakLine).toBeTruthy();
+    expect(peakLine.style.left).toBe(dot.style.left);
+    expect(peakLine.style.background).toBe(dot.style.background);
   });
 
   it('zoomed in, where the curve is a staircase, the dot still snaps to the nearest peak', () => {
@@ -725,5 +732,27 @@ describe('the algorithms', () => {
     const row = document.querySelector('[data-plot-row="2"]') as HTMLElement;
     expect(row.hasAttribute('data-other-algorithm')).toBe(true);
     expect(row.textContent).toContain('Spectrum only');
+  });
+});
+
+// STRETCHED OR PITCHED CLIPS ARE ANALYSED AS HEARD (2026-12-08, the spec's
+// AC18 / #5903): the host renders them first, so its reading of the range
+// can arrive a moment later — the window waits for it, and Plot selection
+// is dimmed meanwhile so one press makes one curve
+describe('a reading that takes a moment', () => {
+  it('plots when it arrives, with Plot selection dimmed until then', async () => {
+    let resolve: (v: { samples: Float32Array; sampleRate: number }) => void = () => {};
+    const readRegion = vi.fn(() => new Promise<{ samples: Float32Array; sampleRate: number }>((r) => { resolve = r; }));
+    render(
+      <PreferencesProvider><ThemeProvider>
+        <PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} readRegion={readRegion} onSelectRange={vi.fn()} osWindow={false} />
+      </ThemeProvider></PreferencesProvider>,
+    );
+    const plotButton = () => Array.from(document.querySelectorAll('[data-plot-selection] button')).find((b) => b.textContent === 'Plot selection') as HTMLButtonElement;
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
+    expect(plotButton().disabled).toBe(true);
+    await act(async () => { resolve({ samples: tone, sampleRate: 44100 }); });
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
+    expect(plotButton().disabled).toBe(false);
   });
 });

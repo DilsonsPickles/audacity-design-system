@@ -7,3 +7,4 @@ export { AudioPlaybackManager, getAudioPlaybackManager, SPECTRUM_TAP_SIZE } from
 export type { SpectrumTap, SpectrumTapSource } from './AudioPlaybackManager';
 export * from './envelopeGain';
 export * from './crossfadeGain';
+export * from './regionMix';

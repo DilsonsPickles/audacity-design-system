@@ -218,6 +218,7 @@ export function SpectrumAnalyzerWindow({
   const fillRef = React.useRef<SVGPathElement | null>(null);
   const peakRef = React.useRef<SVGPathElement | null>(null);
   const dotRef = React.useRef<HTMLSpanElement | null>(null);
+  const peakLineRef = React.useRef<HTMLSpanElement | null>(null);
   // the PEAK reading changes with every frame: written here, as the dot is
   const peakReadingRef = React.useRef<HTMLSpanElement | null>(null);
   const peakHzRef = React.useRef<HTMLSpanElement | null>(null);
@@ -291,6 +292,7 @@ export function SpectrumAnalyzerWindow({
       if (dot && at) {
         const { x: px, value: v } = climbToSummit((x) => columnDb(live, live.db, columns, x), at.x, graphW);
         dot.style.left = `${(px / graphW) * 100}%`;
+        if (peakLineRef.current) peakLineRef.current.style.left = dot.style.left;
         dot.style.top = `${(yOf(v) / graphH) * 100}%`;
         // THE PEAK READING: the summit's bin, refined between bins, at the dot's level
         // the summit of a flat step is its middle, which may fall between columns
@@ -427,6 +429,8 @@ export function SpectrumAnalyzerWindow({
           </ul>
           {cursorReading && (
             <>
+              {/* the peak line through the dot, Plot spectrum's (2026-12-08, AC12) */}
+              <span ref={peakLineRef} className="plot-spectrum__peak-line" data-analyzer-peak-line style={{ background: colour }} />
               <span ref={dotRef} className="plot-spectrum__line-dot" data-analyzer-dot style={{ background: colour }} />
               {/* TWO READINGS, Plot spectrum's (2026-12-08): the Cursor, and the
                   Peak the dot is on — written by the frame loop */}

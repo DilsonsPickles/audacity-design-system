@@ -2518,7 +2518,8 @@ function CanvasDemoContent() {
         onClose={() => setIsPlotSpectrumOpen(false)}
         os={preferences.operatingSystem}
         selection={plotSpectrumSelection}
-        readRegion={(trackIds, start, end) => audioManagerRef.current.readRegion(state.tracks.filter((t) => trackIds.includes(t.id)), start, end)}
+        // as heard: a stretched or pitched clip is rendered first (2026-12-08, AC18)
+        readRegion={(trackIds, start, end) => audioManagerRef.current.readRegionAsHeard(state.tracks.filter((t) => trackIds.includes(t.id)), start, end)}
         onSelectRange={(source) => {
           // SELECT: the project's selection back to where the curve came
           // from — the tracks by id, so a reorder since still finds them

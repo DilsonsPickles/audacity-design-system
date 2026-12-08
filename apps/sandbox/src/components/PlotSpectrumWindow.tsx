@@ -47,13 +47,16 @@ export interface PlotSpectrumWindowProps {
   os?: 'macos' | 'windows';
   /** the project's selection now, or null with none to plot */
   selection: PlotSpectrumSource | null;
-  /** mono samples of a range on some tracks, or null when there is no audio */
-  readRegion: (trackIds: (number | string)[], startTime: number, endTime: number) => { samples: Float32Array; sampleRate: number; rates?: number[] } | null;
+  /** mono samples of a range on some tracks, or null when there is no audio —
+   *  now or a moment later (a stretched or pitched clip is rendered first) */
+  readRegion: (trackIds: (number | string)[], startTime: number, endTime: number) => RegionReading | null | Promise<RegionReading | null>;
   /** the Select action: make this the project's selection again */
   onSelectRange: (source: PlotSpectrumSource) => void;
   /** open as an OS window (the default); false = the in-app window */
   osWindow?: boolean;
 }
+
+type RegionReading = { samples: Float32Array; sampleRate: number; rates?: number[] };
 
 interface Plot {
   id: number;
@@ -261,9 +264,25 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     return () => clearTimeout(t);
   }, [notice]);
 
-  const plotSelection = () => {
-    if (!selection) return;
-    const region = readRegion(selection.tracks.map((t) => t.id), selection.startTime, selection.endTime);
+  // a reading under way: Plot selection is dimmed, so one press makes one curve
+  const [reading, setReading] = React.useState(false);
+  const plotSelection = async () => {
+    if (!selection || reading) return;
+    const source = selection;
+    const pending = readRegion(source.tracks.map((t) => t.id), source.startTime, source.endTime);
+    let region: RegionReading | null;
+    if (pending instanceof Promise) {
+      setReading(true);
+      try {
+        region = await pending;
+      } catch {
+        region = null;
+      } finally {
+        setReading(false);
+      }
+    } else {
+      region = pending;
+    }
     // ONE SAMPLE RATE (the spec's AC16, Audacity 3's rule): sources of
     // different rates are not summed into one curve
     if (region?.rates && new Set(region.rates).size > 1) {
@@ -281,11 +300,14 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     const id = nextId.current++;
     // the first track's colour; the fixed set stands in for a track
     // without one, and the row's ⋯ menu changes it either way
-    const used = new Set(plots.map((p) => p.colour));
-    const colour = clipHex[selection.tracks[0]?.color ?? '']
-      ?? PLOT_COLOURS.find((c) => !used.has(c))
-      ?? PLOT_COLOURS[(id - 1) % PLOT_COLOURS.length];
-    setPlots((ps) => [...ps, { id, name: `Plot ${id}`, colour, source: selection, samples, sampleRate: region.sampleRate }]);
+    // (the range read, not the selection now: it may have moved while a render ran)
+    setPlots((ps) => {
+      const used = new Set(ps.map((p) => p.colour));
+      const colour = clipHex[source.tracks[0]?.color ?? '']
+        ?? PLOT_COLOURS.find((c) => !used.has(c))
+        ?? PLOT_COLOURS[(id - 1) % PLOT_COLOURS.length];
+      return [...ps, { id, name: `Plot ${id}`, colour, source, samples, sampleRate: region.sampleRate }];
+    });
     // a new plot takes the selection
     setFocusedId(id);
   };
@@ -335,7 +357,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       && p.source.endTime === selection.endTime
       && p.source.tracks.length === selection.tracks.length
       && p.source.tracks.every((t, i) => t.id === selection!.tracks[i].id));
-    if (!already) plotSelection();
+    if (!already) void plotSelection();
     // Only the open/close edge arms it — the selection is read at open
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -666,7 +688,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             <span className="plot-spectrum__none">None — select some audio in the project</span>
           )}
           <span className="plot-spectrum__spacer" />
-          <Button variant="secondary" size="small" disabled={!selection} onClick={plotSelection}>Plot selection</Button>
+          <Button variant="secondary" size="small" disabled={!selection || reading} onClick={() => { void plotSelection(); }}>Plot selection</Button>
       </div>
   );
 
@@ -799,6 +821,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               // the DOT marks the nearest peak of the drawn line
               return (
                 <>
+                  {/* THE PEAK LINE (2026-12-08, the spec's AC12 — Audacity 3's red
+                      line — "dot + line"): a thin line down the graph through the
+                      dot, in the curve's colour, so the peak reads against the
+                      frequency axis and still says which curve it is on */}
+                  <span className="plot-spectrum__peak-line" data-plot-peak-line style={{ left: `${(peakNear.x / graphW) * 100}%`, background: readoutPlot.colour }} />
                   <span className="plot-spectrum__line-dot" data-plot-line-dot style={{ left: `${(peakNear.x / graphW) * 100}%`, top: `${yPct(peakNear.db)}%`, background: readoutPlot.colour }} />
                   <div
                     className="plot-spectrum__readout plot-spectrum__readout--pinned"

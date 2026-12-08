@@ -200,6 +200,13 @@ describe('SpectrumAnalyzerWindow', () => {
     expect(Math.abs(Number(peak.dataset.hz) - 1000)).toBeLessThan(12);
     expect(Number(cursor.dataset.hz)).toBeGreaterThan(Number(peak.dataset.hz));
     expect(Number(peak.dataset.db)).toBeGreaterThan(Number(cursor.dataset.db) + 20);
+    // THE PEAK LINE (2026-12-08, the spec's AC12, "dot + line"): a thin
+    // line down the graph through the dot, in the curve's colour
+    const dot = document.querySelector('[data-analyzer-dot]') as HTMLElement;
+    const line = document.querySelector('[data-analyzer-peak-line]') as HTMLElement;
+    expect(line).toBeTruthy();
+    expect(line.style.left).toBe(dot.style.left);
+    expect(line.style.background).toBe(dot.style.background);
   });
 
   it('a pinch zooms too, and never reaches the page', () => {

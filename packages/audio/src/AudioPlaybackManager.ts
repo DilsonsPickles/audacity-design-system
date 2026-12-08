@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { mixRegion, clipRenderWindow, type RegionPart, type RegionSamples } from './regionMix';
 
 /**
  * A LEVEL METER OVER A STEADY WINDOW (2026-11-04, "it's SO jittery"):
@@ -1176,14 +1177,52 @@ export class AudioPlaybackManager {
    * first source's rate (2026-11-16, Plot spectrum): every clip that
    * overlaps the range contributes its visible audio (trimStart honoured,
    * a reversed clip read from its mirror), channels averaged, tracks
-   * summed. Envelope, fades, pitch and speed are NOT applied — an analyser
-   * reads the audio as recorded, as Audacity 3's Frequency Analysis does.
-   * Null when no clip in the range has a buffer. `rates` lists the sources'
-   * distinct sample rates (2026-12-08): more than one, and the host refuses
-   * to plot them as one curve, as Audacity 3 does (the spec's AC16).
+   * summed (`mixRegion`). Envelope, fades, pitch and speed are NOT applied
+   * here; `readRegionAsHeard` applies pitch and speed. Null when no clip in
+   * the range has a buffer. `rates` lists the sources' distinct sample
+   * rates (2026-12-08): more than one, and the host refuses to plot them as
+   * one curve, as Audacity 3 does (the spec's AC16).
    */
-  readRegion(tracks: any[], startTime: number, endTime: number): { samples: Float32Array; sampleRate: number; rates: number[] } | null { // justified: Track[] not imported into audio package — pending audio-package sweep
+  readRegion(tracks: any[], startTime: number, endTime: number): RegionSamples | null { // justified: Track[] not imported into audio package — pending audio-package sweep
     if (!(endTime > startTime)) return null;
+    return mixRegion(this.regionClips(tracks, startTime, endTime).map(({ clip, buffer }) => ({
+      start: clip.start, duration: clip.duration, offset: clip.trimStart || 0, buffer,
+    })), startTime, endTime);
+  }
+
+  /**
+   * The range AS IT IS HEARD (2026-12-08, the spec's AC18 / #5903 —
+   * "analyse as heard", where Audacity 3 refuses until the clip is
+   * rendered): as readRegion, but a clip with its own SPEED or PITCH is
+   * first rendered through its player (`makePlayer`, not live, so the
+   * playback speed is not applied) for the part inside the range, at its
+   * source's rate. Envelope and fades stay unapplied: an analyser reads the
+   * audio, not the mix.
+   */
+  async readRegionAsHeard(tracks: any[], startTime: number, endTime: number): Promise<RegionSamples | null> { // justified: Track[] not imported into audio package — pending audio-package sweep
+    if (!(endTime > startTime)) return null;
+    const parts: RegionPart[] = [];
+    for (const { clip, buffer } of this.regionClips(tracks, startTime, endTime)) {
+      const w = clipRenderWindow(clip, startTime, endTime);
+      if (!w.render) {
+        parts.push({ start: clip.start, duration: clip.duration, offset: clip.trimStart || 0, buffer });
+        continue;
+      }
+      if (!(w.to > w.from)) continue;
+      await Tone.start();
+      const channels = Math.min(buffer.numberOfChannels, 2);
+      const toneBuffer = Tone.ToneAudioBuffer.fromArray(Array.from({ length: channels }, (_, ch) => buffer.getChannelData(ch)));
+      const rendered = await Tone.Offline(() => {
+        const player = this.makePlayer(toneBuffer, clip, undefined, false);
+        player.start(0, w.sourceOffset, w.to - w.from);
+      }, w.to - w.from, channels, buffer.sampleRate);
+      parts.push({ start: w.from, duration: w.to - w.from, offset: 0, buffer: rendered.get() as AudioBuffer });
+    }
+    return mixRegion(parts, startTime, endTime);
+  }
+
+  /** The clips overlapping a range that have audio, each with its playable buffer */
+  private regionClips(tracks: any[], startTime: number, endTime: number): { clip: any; buffer: AudioBuffer }[] { // justified: the host's track and clip shapes — pending audio-package sweep
     const parts: { clip: any; buffer: AudioBuffer }[] = []; // justified: the host's clip shape
     for (const track of tracks) {
       const clips = track?.clips ?? [];
@@ -1195,28 +1234,7 @@ export class AudioPlaybackManager {
         parts.push({ clip, buffer: this.playableBuffer(clip, source, String(clip.sourceClipId ?? clip.id)).buffer });
       }
     }
-    if (parts.length === 0) return null;
-    const sampleRate = parts[0].buffer.sampleRate;
-    const rates = [...new Set(parts.map((p) => p.buffer.sampleRate))];
-    const length = Math.max(1, Math.round((endTime - startTime) * sampleRate));
-    const out = new Float32Array(length);
-    for (const { clip, buffer } of parts) {
-      const channels = Array.from({ length: buffer.numberOfChannels }, (_, ch) => buffer.getChannelData(ch));
-      const from = Math.max(startTime, clip.start);
-      const to = Math.min(endTime, clip.start + clip.duration);
-      const i0 = Math.max(0, Math.round((from - startTime) * sampleRate));
-      const i1 = Math.min(length, Math.round((to - startTime) * sampleRate));
-      const trim = clip.trimStart || 0;
-      for (let i = i0; i < i1; i++) {
-        const t = startTime + i / sampleRate - clip.start + trim;
-        const j = Math.round(t * buffer.sampleRate);
-        if (j < 0 || j >= buffer.length) continue;
-        let s = 0;
-        for (const data of channels) s += data[j];
-        out[i] += s / channels.length;
-      }
-    }
-    return { samples: out, sampleRate, rates };
+    return parts;
   }
 
   /**
