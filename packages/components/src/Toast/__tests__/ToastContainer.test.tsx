@@ -177,3 +177,29 @@ describe('the popped-out stack never scrolls sideways', () => {
     expect(block).toMatch(/overflow-x:\s*hidden/);
   });
 });
+
+describe('a bottom stack takes its foot from the host (2026-12-09)', () => {
+  it('`bottom` places the stack that far above the viewport\'s foot', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <ToastContainer position="bottom-right" right={12} bottom={45} />
+      </ThemeProvider>,
+    );
+    act(() => { toast.success('Clips grouped', '2 clips on 1 track'); });
+    const stack = container.querySelector('.toast-container') as HTMLElement;
+    expect(stack.style.bottom).toBe('45px');
+    expect(stack.style.right).toBe('12px');
+  });
+
+  it('while hovered it still holds its top edge instead', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <ToastContainer position="bottom-right" bottom={45} />
+      </ThemeProvider>,
+    );
+    act(() => { toast.success('Clips grouped', '2 clips on 1 track'); });
+    const stack = container.querySelector('.toast-container') as HTMLElement;
+    fireEvent.mouseEnter(stack);
+    expect(stack.style.bottom).toBe('auto');
+  });
+});

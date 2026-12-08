@@ -112,6 +112,25 @@ describe('App boot', () => {
     });
   });
 
+  it('the cards rest 12px above the bottom toolbar: the stack\'s foot is its measured height', async () => {
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('data-toolbar-dock') === 'bottom') return { x: 0, y: 723, top: 723, left: 0, right: 800, bottom: 768, width: 800, height: 45, toJSON: () => ({}) } as DOMRect;
+      return real.call(this);
+    });
+    try {
+      const { container, findByLabelText } = renderApp();
+      fireEvent.click(container.querySelector('[data-project-tab-new]') as HTMLElement);
+      await findByLabelText('Play');
+      act(() => { toast.success('Clips grouped', '2 clips on 1 track'); });
+      await waitFor(() => {
+        expect((document.querySelector('.toast-container') as HTMLElement).style.bottom).toBe('45px');
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('notifications sit in the bottom-right corner (2026-12-09)', () => {
     renderApp();
     act(() => { toast.success('Clips grouped', '2 clips on 1 track'); });

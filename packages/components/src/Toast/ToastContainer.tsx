@@ -61,6 +61,11 @@ export interface ToastContainerProps {
    *  host — wins over `100vh - top - bottomInset`, which a shell whose 100vh
    *  is not its window's height gets wrong (the Electron shell, 2026-11-02) */
   maxHeight?: number;
+  /** For a BOTTOM position: the stack's bottom edge in px from the
+   *  viewport's foot (the host measures what sits under it — the status
+   *  bar); the cards rest 12px above it, the stack's own padding. Unset =
+   *  the stylesheet's 56px. */
+  bottom?: number;
   /** For a TOP position: where the cards start at rest, in px down from
    *  the frame's top (default 12) — a frame taller than its resting place,
    *  so scrolled cards can slide up past it (2026-11-02) */
@@ -271,6 +276,7 @@ export function ToastContainer({
   top,
   right,
   bottomInset = 16,
+  bottom,
   maxHeight,
   restTop,
 }: ToastContainerProps) {
@@ -431,7 +437,7 @@ export function ToastContainer({
   const pinTop = bottomAnchored && !panelOpen && pinnedTop !== null;
   const style: React.CSSProperties = {
     ...(bottomAnchored
-      ? (pinTop ? { top: pinnedTop, bottom: 'auto' } : {})
+      ? (pinTop ? { top: pinnedTop, bottom: 'auto' } : bottom !== undefined ? { bottom } : {})
       : (top !== undefined ? { top } : {})),
     ...(right !== undefined && position.endsWith('right') ? { right } : {}),
     ...(restTop !== undefined ? { ['--notification-rest-top' as string]: `${restTop}px` } : {}),

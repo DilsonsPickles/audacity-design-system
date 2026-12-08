@@ -155,6 +155,24 @@ function CanvasDemoContent() {
   const [scrollY, setScrollY] = React.useState(0);
   const welcomeDialog = useWelcomeDialog();
   const [activeMenuItem, setActiveMenuItem] = React.useState<'home' | 'project' | 'export' | 'debug'>('home');
+  // THE CARDS REST 12PX ABOVE THE BOTTOM TOOLBAR (2026-12-09, "Yes, 12px" —
+  // the stylesheet's 56px left 23px over the 45px status bar): the stack's
+  // foot is the window's foot less where the bottom dock starts, measured on
+  // resize and as the dock changes; an empty dock (or none, on Home) is 0, and
+  // the stack's own 12px padding is the gap.
+  const [toastBottom, setToastBottom] = React.useState(0);
+  React.useLayoutEffect(() => {
+    const dock = document.querySelector<HTMLElement>('[data-toolbar-dock="bottom"]');
+    const measure = () => {
+      const r = dock?.getBoundingClientRect();
+      setToastBottom(r && r.height > 0 ? Math.max(0, Math.round(window.innerHeight - r.top)) : 0);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    const ro = dock && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (dock) ro?.observe(dock);
+    return () => { window.removeEventListener('resize', measure); ro?.disconnect(); };
+  }, [activeMenuItem]);
   const [homeTabKey, setHomeTabKey] = React.useState(0);
   const [currentProjectId, setCurrentProjectId] = React.useState<string | null>(null);
   const [indexedDBProjects, setIndexedDBProjects] = React.useState<StoredProject[]>([]);
@@ -2577,9 +2595,9 @@ function CanvasDemoContent() {
       {/* The window's full height is the container — measured */}
       {/* NOTIFICATIONS ARE BACK IN THE BOTTOM-RIGHT CORNER (2026-12-09, "let's
           put them back down in the bottom right"): 12px from the window's
-          right edge and 12px above the 44px status bar (the component's
-          bottom-right rest); the stack holds its top edge while hovered. */}
-      <ToastContainer position="bottom-right" right={12} />
+          right edge and 12px above the bottom toolbar (`toastBottom`); the
+          stack holds its top edge while hovered. */}
+      <ToastContainer position="bottom-right" right={12} bottom={toastBottom} />
 
       <Dialog
         isOpen={cloudLoadProgress !== null}
