@@ -28,7 +28,7 @@
  * the one in use checked — then a divider, "Preserve pitch" and "Enter
  * value…" (one divider since the same day, "remove the divider");
  * 100% is a speed there, so there is no "Reset to 100%". "Speed" is a name,
- * a section of its own before the number. NO LAMP (2026-12-07, "I don't want
+ * in the number's section (no seam between them). NO LAMP (2026-12-07, "I don't want
  * Speed to change colour when it's live"): "Speed" keeps the unit colour
  * whatever the speed; `data-varispeed-active` stays as a marker only.
  */
@@ -148,13 +148,14 @@ export function VarispeedTimecode({ speed, enabled, onChange, preservePitch, onP
       onContextMenu={valueMenu.onContextMenu}
     >
       {valueMenu.menu}
-      {/* "Speed" is the control's NAME, a section of its own before the
-          number (2026-12-08); never the 100% toggle (2026-12-07, "remove
-          Speed click functionality"; the 0 key does that) */}
-      <span className="varispeed-timecode__label" data-varispeed-label>
-        <TimeCodeUnit unit="speed" className="varispeed-timecode__name" />
-      </span>
       <div className="bpm-stepper__display" data-varispeed-display onDoubleClick={(e) => { e.preventDefault(); beginEdit(); }}>
+        {/* "Speed" is the control's NAME, in the number's section — no seam
+            between them, only before the chevron (2026-12-08, "divider still
+            there"; for an hour it was a section of its own). Never the 100%
+            toggle (2026-12-07; the 0 key does that) */}
+        <span className="varispeed-timecode__label" data-varispeed-label>
+          <TimeCodeUnit unit="speed" className="varispeed-timecode__name" />
+        </span>
         {editing ? (
           <TimeCodeNumberField
             className="bpm-stepper__input"

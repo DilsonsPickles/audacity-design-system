@@ -61,17 +61,15 @@
   box-sizing: border-box;
 }
 
-/* "SPEED" IS A NAME, A SECTION OF ITS OWN (2026-12-08): the stepper's 1px
-   seam after it, as before the number's chevron. No pointer and no hover,
-   which the timecode's unit labels otherwise take. (For a day "Speed ▾" was
-   the menu button; the chevron is on the right now.) */
+/* "SPEED" IS A NAME, IN THE NUMBER'S SECTION (2026-12-08, "divider still
+   there" — for an hour it was a section of its own, a seam before the
+   number): no pointer and no hover, which the timecode's unit labels
+   otherwise take; a little room before the digits, as a unit has */
 .varispeed-timecode__label {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  height: 28px;
-  padding: 0 4px;
-  background: var(--timecode-unit-bg);
+  padding-right: 4px;
 }
 
 .varispeed-timecode__label .timecode-unit,

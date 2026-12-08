@@ -117,14 +117,16 @@ describe('VarispeedTimecode — a CHEVRON ON THE RIGHT opens the menu (2026-12-0
     expect(root.querySelectorAll('[data-varispeed-menu-button]')).toHaveLength(1);
   });
 
-  it('"Speed" is a name again, its own section before the number, with no caret', () => {
+  it('"Speed" is a name again, in the number\'s section — no seam between them, only before the chevron (2026-12-08, "divider still there")', () => {
     const { root } = withPitch();
     const label = root.querySelector('[data-varispeed-label]') as HTMLElement;
     const display = root.querySelector('[data-varispeed-display]') as HTMLElement;
     expect(label.tagName).not.toBe('BUTTON');
     expect(label.querySelector('[data-varispeed-caret]')).toBeNull();
-    expect(label.parentElement).toBe(root);
-    expect(label.nextElementSibling).toBe(display);
+    expect(label.parentElement).toBe(display);
+    expect(display.firstElementChild).toBe(label);
+    const sections = [...root.children].filter((el) => !el.classList.contains('value-context-menu'));
+    expect(sections).toHaveLength(2);
   });
 
   it('a press opens the same menu the right-click does', () => {
