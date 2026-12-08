@@ -111,7 +111,19 @@ function selectTracks(params: Record<string, string>, ctx: MacroActionContext): 
   return { selectedTrackIndices: selected };
 }
 
+/** The window event the Plot spectrum step fires; App opens the window on
+ *  it (usePlotSpectrumListener) — the `close-mixer-panel` bridge, since the
+ *  runner reaches only the tracks reducer. */
+export const OPEN_PLOT_SPECTRUM_EVENT = 'open-plot-spectrum';
+
 const ACTIONS: MacroAction[] = [
+  {
+    // THE SPEC'S AC1 (2026-12-08): opens the window, which plots the
+    // selection an earlier step made (it plots the selection it opens on)
+    command: 'Plot spectrum',
+    description: 'Open the Plot spectrum window on the selection',
+    run: () => { window.dispatchEvent(new CustomEvent(OPEN_PLOT_SPECTRUM_EVENT)); },
+  },
   {
     command: 'Select Time',
     description: 'Set the time selection (Start/End, relative to an anchor)',
@@ -162,6 +174,8 @@ const registry = new Map(ACTIONS.map((a) => [a.command, a]));
 // exported macros keep running.
 registry.set('Select all', registry.get('Select All')!);
 registry.set('Clear selection', registry.get('Select None')!);
+// Audacity 3's scripting id, so an imported AU3 macro opens the window too
+registry.set('PlotSpectrum', registry.get('Plot spectrum')!);
 
 export const macroActionRegistry: ReadonlyMap<string, MacroAction> = registry;
 

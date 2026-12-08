@@ -96,6 +96,12 @@ export interface DialogProps {
    */
   minHeight?: number | string;
   /**
+   * A resize never takes the window below the size it opened at (the size
+   * it had when first resized), as an OS window with that minimum would.
+   * Off, the floor is 400 x 300.
+   */
+  minSizeIsOpeningSize?: boolean;
+  /**
    * Use custom layout (no body wrapper, footer rendered as children)
    * Use this for completely custom dialog layouts like two-column designs
    * @default false
@@ -144,6 +150,7 @@ export function Dialog({
   os = 'macos',
   style: externalStyle,
   minHeight,
+  minSizeIsOpeningSize = false,
   customLayout = false,
   nonModal = false,
   loopTab = false,
@@ -152,6 +159,12 @@ export function Dialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   const [isMaximized, setIsMaximized] = useState(false);
   const [dialogSize, setDialogSize] = useState({ width: 0, height: 0 });
+  // the size the window opened at, taken at its first resize (it is sized
+  // by its content until then); the floor when minSizeIsOpeningSize
+  const openingSizeRef = useRef<{ width: number; height: number } | null>(null);
+  const minSizeIsOpeningSizeRef = useRef(minSizeIsOpeningSize);
+  useEffect(() => { minSizeIsOpeningSizeRef.current = minSizeIsOpeningSize; }, [minSizeIsOpeningSize]);
+  useEffect(() => { if (!isOpen) openingSizeRef.current = null; }, [isOpen]);
   const [dialogPosition, setDialogPosition] = useState({ x: 0, y: 0 });
   const [isResizing, setIsResizing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -357,6 +370,8 @@ export function Dialog({
     const rect = dialogRef.current?.getBoundingClientRect();
     if (!rect) return;
 
+    if (!openingSizeRef.current) openingSizeRef.current = { width: rect.width, height: rect.height };
+
     resizeStateRef.current = {
       startX: e.clientX,
       startY: e.clientY,
@@ -417,8 +432,11 @@ export function Dialog({
       let newTop = startTop;
       const maxWidth = window.innerWidth - 32;
       const maxHeight = window.innerHeight - 32;
-      const clampWidth = (w: number) => Math.min(Math.max(400, w), Math.max(400, maxWidth));
-      const clampHeight = (h: number) => Math.min(Math.max(300, h), Math.max(300, maxHeight));
+      const opening = minSizeIsOpeningSizeRef.current ? openingSizeRef.current : null;
+      const minW = Math.max(400, opening?.width ?? 0);
+      const minH = Math.max(300, opening?.height ?? 0);
+      const clampWidth = (w: number) => Math.min(Math.max(minW, w), Math.max(minW, maxWidth));
+      const clampHeight = (h: number) => Math.min(Math.max(minH, h), Math.max(minH, maxHeight));
 
       if (edge.includes('right')) {
         newWidth = clampWidth(startWidth + deltaX);

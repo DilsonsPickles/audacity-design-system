@@ -139,6 +139,8 @@ export const SHORTCUT_ROWS: ReadonlyArray<ShortcutRow> = [
     { id: '58b', action: 'Playback speed: 100% / the last speed', shortcut: '0' },
     { id: '59', action: 'Phaser', shortcut: '' },
     { id: '60', action: 'Play / Stop', shortcut: 'Space' },
+    { id: '60a', action: 'Plot spectrum', shortcut: '' },
+    { id: '60b', action: 'Spectrum analyzer', shortcut: '' },
     { id: '61a', action: 'Go to… (move the playhead to a typed position; Edit menu or the command palette)', shortcut: '' },
     { id: '61d', action: 'Timer record… (schedule a recording; Record menu or the command palette)', shortcut: '' },
     { id: '61b', action: 'Command palette (every command by name, with its shortcut)', shortcut: '⌘P' },

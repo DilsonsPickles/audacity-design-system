@@ -105,6 +105,7 @@ import { useFocusDebugger } from './hooks/useFocusDebugger';
 import { HandleHintProvider, useHandleHint } from './contexts/HandleHintContext';
 import { handleHintText } from './utils/handleHints';
 import { useMixerPanelListener } from './hooks/useMixerPanelListener';
+import { usePlotSpectrumListener } from './hooks/usePlotSpectrumListener';
 import { useTimeCodeFormats } from './hooks/useTimeCodeFormats';
 import { useLocalStorageBackedState } from './hooks/useLocalStorageBackedState';
 import { useInitialTrackSelection } from './hooks/useInitialTrackSelection';
@@ -1450,7 +1451,8 @@ function CanvasDemoContent() {
   const [slowMediaSeconds, setSlowMediaSeconds] = React.useState(6);
   const [copyingSince, setCopyingSince] = React.useState<number | null>(null);
   // PLOT SPECTRUM (2026-11-16): a non-modal window; its plots live in it
-  const [isPlotSpectrumOpen, setIsPlotSpectrumOpen] = React.useState(false);
+  // open from Analyze, the palette, or a macro's Plot spectrum step
+  const { isPlotSpectrumOpen, setIsPlotSpectrumOpen } = usePlotSpectrumListener();
   const isAudioTrack = (t: { type?: string }) => !t.type || t.type === 'audio';
   const plotSpectrumSelection = React.useMemo<PlotSpectrumSource | null>(() => {
     const ts = state.timeSelection;

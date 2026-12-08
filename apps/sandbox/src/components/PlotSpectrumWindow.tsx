@@ -1054,6 +1054,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       className="plot-spectrum-window"
       width={640}
       minHeight={0}
+      // AC9: never smaller than it opened, as the OS window (main.cjs)
+      minSizeIsOpeningSize
       headerContent={selectionBar}
       footer={footer}
     >

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { runMacroSteps, getProjectEnd, macroActionRegistry } from '../macroActions';
+import { runMacroSteps, getProjectEnd, macroActionRegistry, OPEN_PLOT_SPECTRUM_EVENT } from '../macroActions';
 import { initialState, type TracksState, type Track } from '../../contexts/TracksContext';
 
 function makeState(overrides: Partial<TracksState> = {}): TracksState {
@@ -14,6 +14,20 @@ function makeState(overrides: Partial<TracksState> = {}): TracksState {
 const step = (command: string, parameters = '') => ({ command, parameters });
 
 describe('macroActions', () => {
+  it('Plot spectrum opens the Plot spectrum window, under its Audacity 3 name too (AC1)', () => {
+    for (const name of ['Plot spectrum', 'PlotSpectrum']) {
+      const opened = vi.fn();
+      window.addEventListener(OPEN_PLOT_SPECTRUM_EVENT, opened);
+      const dispatch = vi.fn();
+      const result = runMacroSteps({ steps: [step('Select Time', 'Start="1", End="4"'), step(name)] }, makeState(), dispatch);
+      window.removeEventListener(OPEN_PLOT_SPECTRUM_EVENT, opened);
+      expect(result.applied).toEqual(['Select Time', name]);
+      expect(result.simulated).toEqual([]);
+      expect(opened).toHaveBeenCalledTimes(1);
+    }
+  });
+
+
   it('registers the starter selection actions', () => {
     for (const name of ['Select Time', 'Select Tracks', 'Select', 'Select All', 'Select None']) {
       expect(macroActionRegistry.has(name)).toBe(true);

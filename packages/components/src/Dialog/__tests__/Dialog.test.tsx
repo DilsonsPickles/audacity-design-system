@@ -82,6 +82,57 @@ describe('Dialog resize anchoring', () => {
   });
 });
 
+describe('Dialog — no smaller than it opened (minSizeIsOpeningSize)', () => {
+  function renderFloored() {
+    return render(
+      <ThemeProvider>
+        <Dialog isOpen title="Test dialog" width={600} minSizeIsOpeningSize>
+          <div>content</div>
+        </Dialog>
+      </ThemeProvider>,
+    );
+  }
+
+  it('cannot be dragged smaller than its opening size, on either axis', () => {
+    const { container } = renderFloored();
+    const dialog = mockDialogRect(container); // opens 600 x 400
+    fireEvent.mouseDown(container.querySelector<HTMLElement>('.dialog__resize-handle--right')!, { clientX: 800, clientY: 300 });
+    fireEvent.mouseMove(document, { clientX: 500, clientY: 300 });
+    fireEvent.mouseUp(document);
+    expect(dialog.style.width).toBe('600px');
+    fireEvent.mouseDown(container.querySelector<HTMLElement>('.dialog__resize-handle--top')!, { clientX: 500, clientY: 100 });
+    fireEvent.mouseMove(document, { clientX: 500, clientY: 250 });
+    fireEvent.mouseUp(document);
+    expect(dialog.style.height).toBe('400px');
+    expect(dialog.style.top).toBe('100px');
+  });
+
+  it('grown, it shrinks back only as far as its opening size', () => {
+    const { container } = renderFloored();
+    const dialog = mockDialogRect(container);
+    const right = container.querySelector<HTMLElement>('.dialog__resize-handle--right')!;
+    fireEvent.mouseDown(right, { clientX: 800, clientY: 300 });
+    fireEvent.mouseMove(document, { clientX: 1000, clientY: 300 });
+    fireEvent.mouseUp(document);
+    expect(dialog.style.width).toBe('800px');
+    // now 800 wide: drag back past where it opened
+    dialog.getBoundingClientRect = () => ({ top: 100, bottom: 500, left: 200, right: 1000, width: 800, height: 400, x: 200, y: 100, toJSON: () => ({}) });
+    fireEvent.mouseDown(right, { clientX: 1000, clientY: 300 });
+    fireEvent.mouseMove(document, { clientX: 600, clientY: 300 });
+    fireEvent.mouseUp(document);
+    expect(dialog.style.width).toBe('600px');
+  });
+
+  it('without it, the old 400 x 300 floor stands', () => {
+    const { container } = renderDialog();
+    const dialog = mockDialogRect(container);
+    fireEvent.mouseDown(container.querySelector<HTMLElement>('.dialog__resize-handle--right')!, { clientX: 800, clientY: 300 });
+    fireEvent.mouseMove(document, { clientX: 500, clientY: 300 });
+    fireEvent.mouseUp(document);
+    expect(dialog.style.width).toBe('400px');
+  });
+});
+
 describe('Dialog — a non-modal window and the keyboard', () => {
   function renderWindow(props: Partial<React.ComponentProps<typeof Dialog>> = {}) {
     const utils = render(

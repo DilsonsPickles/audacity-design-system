@@ -136,6 +136,20 @@ describe('PlotSpectrumWindow', () => {
     expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Remove Plot 1', 'Plot 1 options']);
   });
 
+  it("can't be made smaller than it opened (AC9)", () => {
+    renderWindow(A);
+    const dialog = document.querySelector('.plot-spectrum-window') as HTMLElement;
+    dialog.getBoundingClientRect = () => ({ top: 50, bottom: 810, left: 100, right: 740, width: 640, height: 760, x: 100, y: 50, toJSON: () => ({}) });
+    fireEvent.mouseDown(dialog.querySelector('.dialog__resize-handle--right')!, { clientX: 740, clientY: 300 });
+    fireEvent.mouseMove(document, { clientX: 600, clientY: 300 });
+    fireEvent.mouseUp(document);
+    expect(dialog.style.width).toBe('640px');
+    fireEvent.mouseDown(dialog.querySelector('.dialog__resize-handle--bottom')!, { clientX: 400, clientY: 810 });
+    fireEvent.mouseMove(document, { clientX: 400, clientY: 600 });
+    fireEvent.mouseUp(document);
+    expect(dialog.style.height).toBe('760px');
+  });
+
   it("the curves' table is the design system's Table, the plugin manager's", () => {
     const { plotButton, rerenderWith } = renderWindow(A);
     rerenderWith(B);

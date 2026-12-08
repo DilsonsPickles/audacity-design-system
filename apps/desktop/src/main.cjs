@@ -203,7 +203,9 @@ function createWindow(url) {
   // normal handoff to the user's default browser.
   /** Minimum sizes for popouts whose content needs more than a panel's */
   const POPOUT_MIN_SIZES = {
-    'audacity-panel-popout-Plot-spectrum': { minWidth: 560, minHeight: 480 },
+    // Plot spectrum can't be made smaller than it opens (its spec's AC9;
+    // PlotSpectrumWindow's PopoutPanel opens 672 x 760)
+    'audacity-panel-popout-Plot-spectrum': { minWidth: 672, minHeight: 760 },
     'audacity-panel-popout-Spectrum-analyzer': { minWidth: 480, minHeight: 400 },
   };
   win.webContents.setWindowOpenHandler(({ url: target, frameName }) => {

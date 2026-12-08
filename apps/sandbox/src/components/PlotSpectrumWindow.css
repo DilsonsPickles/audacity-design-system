@@ -1,9 +1,10 @@
 /* Plot spectrum (2026-11-16) — the graph is the Filter curve EQ's dark
    plot ("1.0 - Existing graphs"), dark in both themes */
 
-/* A SENSIBLE MINIMUM (2026-11-16): 560px fits the selection line, the three
-   settings side by side and the table's six columns with their times whole;
-   the OS window's floor is main.cjs's POPOUT_MIN_SIZES */
+/* NO SMALLER THAN IT OPENED (2026-12-08, the spec's AC9 — it was a 560px
+   floor from 2026-11-16): the in-app window takes Dialog's
+   minSizeIsOpeningSize, the OS window main.cjs's POPOUT_MIN_SIZES (its
+   opening 672 x 760); this keeps the in-app one whole before any resize */
 .plot-spectrum-window.dialog { min-width: 560px; }
 
 .plot-spectrum {
@@ -194,18 +195,15 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
 .plot-spectrum__reading > span:last-child { text-align: right; }
 
 /* THE PEAK LINE (2026-12-08, AC12): the graph's full height through the
-   dot, in ITS OWN COLOUR (the same day, "something with good contrast across
-   all track colors"): no hue can — the nine track colours go round the whole
-   wheel — so it is the focus frame's pair, solid WHITE edged in black, which
-   reads on the dark graph, the tinted fills and every curve alike; the
-   crosshair stays the fainter 45% white */
+   dot. RED, Audacity 3's (the same day, "Let's try a red line...", after an
+   hour of solid white edged in black — no hue contrasts with all nine track
+   colours, and a red curve's line will be hard to tell from it) */
 .plot-spectrum__peak-line {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 1px;
-  background: #fff;
-  box-shadow: -1px 0 0 rgba(0, 0, 0, 0.6), 1px 0 0 rgba(0, 0, 0, 0.6);
+  background: #ff0000;
   transform: translateX(-50%);
   pointer-events: none;
 }
