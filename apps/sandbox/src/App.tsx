@@ -155,21 +155,6 @@ function CanvasDemoContent() {
   const [scrollY, setScrollY] = React.useState(0);
   const welcomeDialog = useWelcomeDialog();
   const [activeMenuItem, setActiveMenuItem] = React.useState<'home' | 'project' | 'export' | 'debug'>('home');
-  // THE WHOLE WINDOW'S HEIGHT IS THE NOTIFICATIONS' CONTAINER (2026-11-02,
-  // "I asked you to use full height as container" — a first cut kept the
-  // cards resting under the transport toolbar): the cards rest 12px from the
-  // window's top and run down to 12px above its foot, over every toolbar,
-  // the bell included, scrolling past that; 12px from the window's right
-  // edge, over the vertical rulers ("notifications can overlay the ruler to
-  // the right"). The height measured in px on window resize — never 100vh,
-  // which the Electron shell got wrong ("nope, it's off by 12px")
-  const [toastAnchor, setToastAnchor] = React.useState<{ top: number; right: number; bottomInset: number; maxHeight?: number; restTop: number }>({ top: 0, right: 12, bottomInset: 0, restTop: 12 });
-  React.useLayoutEffect(() => {
-    const measure = () => setToastAnchor({ top: 0, right: 12, bottomInset: 0, maxHeight: Math.round(window.innerHeight), restTop: 12 });
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, []);
   const [homeTabKey, setHomeTabKey] = React.useState(0);
   const [currentProjectId, setCurrentProjectId] = React.useState<string | null>(null);
   const [indexedDBProjects, setIndexedDBProjects] = React.useState<StoredProject[]>([]);
@@ -2590,7 +2575,11 @@ function CanvasDemoContent() {
         os={preferences.operatingSystem}
       />
       {/* The window's full height is the container — measured */}
-      <ToastContainer position="top-right" top={toastAnchor.top} right={toastAnchor.right} bottomInset={toastAnchor.bottomInset} maxHeight={toastAnchor.maxHeight} restTop={toastAnchor.restTop} />
+      {/* NOTIFICATIONS ARE BACK IN THE BOTTOM-RIGHT CORNER (2026-12-09, "let's
+          put them back down in the bottom right"): 12px from the window's
+          right edge and 12px above the 44px status bar (the component's
+          bottom-right rest); the stack holds its top edge while hovered. */}
+      <ToastContainer position="bottom-right" right={12} />
 
       <Dialog
         isOpen={cloudLoadProgress !== null}

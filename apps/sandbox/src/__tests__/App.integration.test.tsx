@@ -11,6 +11,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 // avoids.
 import { audioMockFactory } from './audioMock';
 import { renderApp } from './integrationHarness';
+import { toast } from '@audacity-ui/components';
 
 vi.mock('@audacity-ui/audio', () => audioMockFactory());
 
@@ -109,6 +110,13 @@ describe('App boot', () => {
     await waitFor(() => {
       expect(container.querySelector('.timeline-ruler')).toBeTruthy();
     });
+  });
+
+  it('notifications sit in the bottom-right corner (2026-12-09)', () => {
+    renderApp();
+    act(() => { toast.success('Clips grouped', '2 clips on 1 track'); });
+    const stack = document.querySelector('.toast-container');
+    expect(stack?.classList.contains('toast-container--bottom-right')).toBe(true);
   });
 });
 
