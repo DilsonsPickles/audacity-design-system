@@ -6,7 +6,7 @@ import {
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
 import { downloadBlob } from '../utils/downloadBlob';
-import { spectrumExportText, parseSpectrumFile, type SpectrumFileMeta } from '../utils/spectrumFile';
+import { spectrumExportText, parseSpectrumFile, type SpectrumFileMeta, type SpectrumFileRead } from '../utils/spectrumFile';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
 import { SpectrumScrollbar } from './SpectrumScrollbar';
 import { PopoutPanel } from './editor/PopoutPanel';
@@ -111,6 +111,29 @@ const DEFAULT_GRAPH_W = 560;
 /** the graph's height before it has been measured, and its least */
 const DEFAULT_GRAPH_H = 320;
 const LOG_MIN_HZ = 10;
+
+/** A curve's file name: its name, with what a file system refuses turned to hyphens */
+export function curveFileName(name: string): string {
+  const clean = name.replace(/[\\/:*?"<>|]/g, '-').trim();
+  return `${clean || 'spectrum'}.txt`;
+}
+
+/** `name`, or "name (2).txt" and on when it is taken; records it as taken */
+function uniqueFileName(name: string, taken: Set<string>): string {
+  let out = name;
+  for (let n = 2; taken.has(out.toLowerCase()); n++) out = name.replace(/\.txt$/, ` (${n}).txt`);
+  taken.add(out.toLowerCase());
+  return out;
+}
+
+function readFileText(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => resolve('');
+    reader.readAsText(file);
+  });
+}
 
 export function tracksLabel(tracks: PlotSpectrumTrack[]): string {
   if (tracks.length === 0) return 'No track';
@@ -294,75 +317,97 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // EXPORT WRITES THE SELECTED CURVE (2026-12-08, the spec's AC14): one
-  // curve to a file, in Audacity 3.7.9's text format — so a file is one
-  // curve that Import brings back — with the settings it was plotted with
-  // in '#' lines above the table (utils/spectrumFile.ts). It wrote every
-  // curve into one CSV until then.
-  const exportSelected = () => {
-    const p = selected ?? plots[plots.length - 1];
-    if (!p) return;
-    const spectrum = spectra.get(p.id)!;
-    const meta: SpectrumFileMeta = p.imported
-      ? {
-        sampleRate: p.sampleRate,
-        size: p.imported.size ?? 2 * (spectrum.db.length - 1),
-        windowFn: p.imported.windowFn,
-        linear,
-        track: p.imported.track,
-        startTime: p.imported.startTime,
-        endTime: p.imported.endTime,
-      }
-      : {
-        sampleRate: p.sampleRate,
-        size,
-        windowFn,
-        linear,
-        track: p.source!.tracks.map((t) => t.name).join(', '),
-        startTime: p.source!.startTime,
-        endTime: p.source!.endTime,
-      };
-    downloadBlob(new Blob([spectrumExportText(spectrum, meta)], { type: 'text/plain' }), 'spectrum.txt');
-    toast.success('Spectrum exported', 'Downloads/spectrum.txt');
+  // EXPORT SAVES EACH VISIBLE CURVE AS ITS OWN FILE (2026-12-08, the
+  // spec's AC14, then "perhaps the export button only exports visible
+  // curves?"): one curve to a file, in Audacity 3.7.9's text format — so a
+  // file is one curve that Import brings back — with the settings it was
+  // plotted with in '#' lines above the table (utils/spectrumFile.ts), named
+  // after the curve. A curve hidden by its eye is left out, and with every
+  // curve hidden Export is dimmed. It wrote every curve into one CSV until then.
+  const exportVisible = () => {
+    const taken = new Set<string>();
+    const names: string[] = [];
+    for (const p of shown) {
+      const spectrum = spectra.get(p.id)!;
+      const meta: SpectrumFileMeta = p.imported
+        ? {
+          sampleRate: p.sampleRate,
+          size: p.imported.size ?? 2 * (spectrum.db.length - 1),
+          windowFn: p.imported.windowFn,
+          linear,
+          track: p.imported.track,
+          startTime: p.imported.startTime,
+          endTime: p.imported.endTime,
+        }
+        : {
+          sampleRate: p.sampleRate,
+          size,
+          windowFn,
+          linear,
+          track: p.source!.tracks.map((t) => t.name).join(', '),
+          startTime: p.source!.startTime,
+          endTime: p.source!.endTime,
+        };
+      const name = uniqueFileName(curveFileName(p.name), taken);
+      names.push(name);
+      downloadBlob(new Blob([spectrumExportText(spectrum, meta)], { type: 'text/plain' }), name);
+    }
+    if (names.length === 0) return;
+    toast.success(
+      names.length === 1 ? 'Spectrum exported' : 'Spectra exported',
+      names.length === 1 ? `Downloads/${names[0]}` : `Downloads/${names[0]} and ${names.length - 1} more`,
+    );
   };
 
-  // IMPORT BRINGS A CURVE BACK (2026-12-08, the spec's "save a spectrum and
-  // compare it later" row): a file Export wrote, or a plain Audacity 3 one,
-  // becomes a curve in the table, named after the file and selected. Its
-  // levels are fixed — there is no audio to re-plot — so the WINDOW TAKES
-  // THE FILE'S SETTINGS (size, function, axis), so what is plotted next
-  // compares fairly with it, and the bar says so.
+  // IMPORT BRINGS CURVES BACK (2026-12-08, the spec's "save a spectrum and
+  // compare it later" row): each file chosen — several at once, so a set
+  // Export saved comes back together — a file Export wrote or a plain
+  // Audacity 3 one, becomes a curve in the table, named after the file; the
+  // last is selected. Its levels are fixed — there is no audio to re-plot —
+  // so the WINDOW TAKES THE FILE'S SETTINGS (size, function, axis; the first
+  // file that names any), so what is plotted next compares fairly with it,
+  // and the bar says so. A file that cannot be read is named in the bar and
+  // the others still come in.
   const importInputRef = React.useRef<HTMLInputElement>(null);
-  const importFile = (file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const read = parseSpectrumFile(String(reader.result));
+  const importFiles = async (files: File[]) => {
+    const texts = await Promise.all(files.map(readFileText));
+    const used = new Set(plots.map((p) => p.colour));
+    const added: Plot[] = [];
+    let error: string | null = null;
+    let change: SpectrumFileRead['settings'] | null = null;
+    texts.forEach((text, i) => {
+      const read = parseSpectrumFile(text);
       if ('error' in read) {
-        setNotice(read.error);
+        error ??= files.length > 1 ? `${files[i].name}: ${read.error}` : read.error;
         return;
       }
+      if (!change && Object.keys(read.settings).length > 0) change = read.settings;
       const id = nextId.current++;
-      const used = new Set(plots.map((p) => p.colour));
       const colour = PLOT_COLOURS.find((c) => !used.has(c)) ?? PLOT_COLOURS[(id - 1) % PLOT_COLOURS.length];
-      const name = file.name.replace(/\.[^.]+$/, '') || `Plot ${id}`;
-      setPlots((ps) => [...ps, {
-        id, name, colour, source: null, sampleRate: read.sampleRate,
+      used.add(colour);
+      added.push({
+        id,
+        name: files[i].name.replace(/\.[^.]+$/, '') || `Plot ${id}`,
+        colour,
+        source: null,
+        sampleRate: read.sampleRate,
         imported: { spectrum: read.spectrum, size: read.settings.size, windowFn: read.settings.windowFn, track: read.track, startTime: read.startTime, endTime: read.endTime },
-      }]);
-      setFocusedId(id);
-      // the bar names only what changed
-      const change = read.settings;
-      const parts = [
-        change.windowFn !== undefined && change.windowFn !== windowFn && WINDOW_FUNCTIONS.find((w) => w.id === change.windowFn)?.label,
-        change.size !== undefined && change.size !== size && `size ${change.size}`,
-        change.linear !== undefined && change.linear !== linear && (change.linear ? 'linear frequency' : 'log frequency'),
-      ].filter(Boolean);
-      if (parts.length > 0) {
-        setSettings(change);
-        setNotice(`Settings set to the file's: ${parts.join(', ')}`);
-      }
-    };
-    reader.readAsText(file);
+      });
+    });
+    if (added.length > 0) {
+      setPlots((ps) => [...ps, ...added]);
+      setFocusedId(added[added.length - 1].id);
+    }
+    // the bar names only what changed
+    const c: SpectrumFileRead['settings'] = change ?? {};
+    const parts = [
+      c.windowFn !== undefined && c.windowFn !== windowFn && WINDOW_FUNCTIONS.find((w) => w.id === c.windowFn)?.label,
+      c.size !== undefined && c.size !== size && `size ${c.size}`,
+      c.linear !== undefined && c.linear !== linear && (c.linear ? 'linear frequency' : 'log frequency'),
+    ].filter(Boolean);
+    if (parts.length > 0) setSettings(c);
+    if (error) setNotice(error);
+    else if (parts.length > 0) setNotice(`Settings set to the file's: ${parts.join(', ')}`);
   };
 
   // ── axes ──
@@ -487,9 +532,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       secondaryText="Export"
       tertiaryText="Import…"
       onPrimaryClick={onClose}
-      onSecondaryClick={exportSelected}
+      onSecondaryClick={exportVisible}
       onTertiaryClick={() => importInputRef.current?.click()}
-      secondaryDisabled={plots.length === 0}
+      secondaryDisabled={shown.length === 0}
     />
   );
 
@@ -524,12 +569,13 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           ref={importInputRef}
           type="file"
           accept=".txt,.csv,text/plain"
+          multiple
           hidden
           data-plot-import-input
           onChange={(e) => {
-            const file = e.currentTarget.files?.[0];
+            const files = Array.from(e.currentTarget.files ?? []);
             e.currentTarget.value = '';
-            if (file) importFile(file);
+            if (files.length > 0) void importFiles(files);
           }}
         />
         <div className="plot-spectrum__bar">

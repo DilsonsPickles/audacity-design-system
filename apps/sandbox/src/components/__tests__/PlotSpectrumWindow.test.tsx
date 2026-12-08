@@ -445,24 +445,50 @@ describe('the spectrum file', () => {
     r.readAsText(blob);
   });
 
-  it("Export downloads the SELECTED curve as spectrum.txt, in Audacity 3's format under its settings", async () => {
+  it("Export saves EACH VISIBLE CURVE as its own file, named after it, in Audacity 3's format under its settings", async () => {
     vi.mocked(downloadBlob).mockClear();
     const { rerenderWith, plotButton } = renderWindow(A);
     rerenderWith(B);
     fireEvent.click(plotButton());
-    // select the first curve again
-    fireEvent.click(document.querySelector('[data-plot-row="1"]')!);
     fireEvent.click(footerButton('Export'));
-    expect(downloadBlob).toHaveBeenCalledTimes(1);
-    const [blob, name] = vi.mocked(downloadBlob).mock.calls[0];
-    expect(name).toBe('spectrum.txt');
-    const lines = (await blobText(blob)).split('\n');
+    expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Plot 1.txt', 'Plot 2.txt']);
+    const lines = (await blobText(vi.mocked(downloadBlob).mock.calls[0][0])).split('\n');
     expect(lines).toContain('# Track: Track 1');
     expect(lines).toContain('# Start (s): 300.000000');
     expect(lines).toContain('# Size: 1024');
     expect(lines).toContain('Frequency (Hz)\tLevel (dB)');
     // bins 1 … 511 of a 1024 window
     expect(lines.filter((l) => /^\d/.test(l))).toHaveLength(511);
+    // the second file is the second curve
+    expect((await blobText(vi.mocked(downloadBlob).mock.calls[1][0])).split('\n')).toContain('# Track: Track 1, Track 2');
+  });
+
+  it('a hidden curve is not exported; with every curve hidden, Export is dimmed', () => {
+    vi.mocked(downloadBlob).mockClear();
+    const { rerenderWith, plotButton } = renderWindow(A);
+    rerenderWith(B);
+    fireEvent.click(plotButton());
+    fireEvent.click(document.querySelector('[data-plot-eye="1"]')!);
+    fireEvent.click(footerButton('Export'));
+    expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Plot 2.txt']);
+    fireEvent.click(document.querySelector('[data-plot-eye="2"]')!);
+    expect(footerButton('Export').disabled).toBe(true);
+  });
+
+  it('two curves of one name get files of different names', () => {
+    vi.mocked(downloadBlob).mockClear();
+    renderWindow(A);
+    const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
+    expect(input.multiple).toBe(true);
+    return (async () => {
+      const spectrum = computeSpectrum(tone, 44100, 1024, 'hann');
+      const body = spectrumExportText(spectrum, { sampleRate: 44100, size: 1024, windowFn: 'hann', linear: false });
+      fireEvent.change(input, { target: { files: [new File([body], 'Plot 1.txt'), new File([body], 'mix: final.txt')] } });
+      await waitFor(() => expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(3));
+      fireEvent.click(footerButton('Export'));
+      // a name a file system refuses has its characters replaced
+      expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Plot 1.txt', 'Plot 1 (2).txt', 'mix- final.txt']);
+    })();
   });
 
   it("Import adds the file's curve, named after the file, and sets the window to the file's settings", async () => {
@@ -486,6 +512,30 @@ describe('the spectrum file', () => {
     expect(document.querySelector('[role="checkbox"][aria-label="Linear frequency scale"]')?.getAttribute('aria-checked')).toBe('true');
     // and the bar names what changed
     expect(document.querySelector('[data-plot-selection]')?.textContent).toContain("Settings set to the file's: Blackman window, size 4096, linear frequency");
+  });
+
+  it('Import takes several files at once, adding a curve for each', async () => {
+    renderWindow(A);
+    const spectrum = computeSpectrum(tone, 44100, 1024, 'hann');
+    const body = spectrumExportText(spectrum, { sampleRate: 44100, size: 1024, windowFn: 'hann', linear: false });
+    const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([body], 'left.txt'), new File([body], 'right.txt')] } });
+    await waitFor(() => expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(3));
+    const rows = Array.from(document.querySelectorAll('[data-plot-row]')).map(text);
+    expect(rows[1]).toContain('left');
+    expect(rows[2]).toContain('right');
+    // the last one is selected
+    expect(document.querySelector('[data-plot-curve="3"][data-focused]')).toBeTruthy();
+  });
+
+  it('a file that cannot be read among several is named; the others still come in', async () => {
+    renderWindow(A);
+    const spectrum = computeSpectrum(tone, 44100, 1024, 'hann');
+    const body = spectrumExportText(spectrum, { sampleRate: 44100, size: 1024, windowFn: 'hann', linear: false });
+    const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([body], 'good.txt'), new File(['nope'], 'notes.txt')] } });
+    await waitFor(() => expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(2));
+    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('notes.txt: This file isn’t a Plot spectrum export');
   });
 
   it('an unreadable file adds nothing and says why', async () => {
