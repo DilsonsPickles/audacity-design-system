@@ -3,7 +3,8 @@ import { Icon, IconName } from '../Icon';
 import { useTheme } from '../ThemeProvider';
 import './ToolButton.css';
 
-export interface ToolButtonProps {
+/** Any other attribute (a data- hook, aria-haspopup, aria-expanded) goes on the button. */
+export interface ToolButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'disabled' | 'className' | 'children' | 'type'> {
   /**
    * Icon name from MusescoreIcon font
    */
@@ -21,7 +22,7 @@ export interface ToolButtonProps {
   /**
    * Click handler
    */
-  onClick?: () => void;
+  onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   /**
    * Whether the button is disabled
    */
@@ -52,6 +53,8 @@ export function ToolButton({
   disabled = false,
   ariaLabel,
   className = '',
+  style: hostStyle,
+  ...rest
 }: ToolButtonProps) {
   const { theme } = useTheme();
   const [internalState, setInternalState] = React.useState<'idle' | 'hover' | 'pressed'>('idle');
@@ -63,6 +66,7 @@ export function ToolButton({
     '--tool-btn-hover': theme.background.control.button.secondary.hover,
     '--tool-btn-pressed': theme.background.control.button.secondary.active,
     '--tool-icon-color': theme.foreground.icon.primary,
+    ...hostStyle,
   } as React.CSSProperties;
 
   const handleMouseEnter = () => {
@@ -89,9 +93,9 @@ export function ToolButton({
     }
   };
 
-  const handleClick = () => {
+  const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (!disabled && onClick) {
-      onClick();
+      onClick(event);
     }
   };
 
@@ -99,6 +103,7 @@ export function ToolButton({
 
   return (
     <button
+      {...rest}
       className={`tool-button tool-button--${size} tool-button--${currentState} ${className}`}
       onClick={handleClick}
       onMouseEnter={handleMouseEnter}

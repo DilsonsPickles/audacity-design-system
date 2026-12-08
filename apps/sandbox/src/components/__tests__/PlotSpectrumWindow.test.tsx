@@ -167,9 +167,24 @@ describe('PlotSpectrumWindow', () => {
   it("Remove is the trash icon, named for its curve", () => {
     renderWindow(A);
     const remove = document.querySelector('[data-plot-remove="1"]') as HTMLButtonElement;
-    expect(remove.classList.contains('musescore-icon')).toBe(true);
     expect(remove.textContent).toBe('\uEF2C');
     expect(remove.getAttribute('aria-label')).toBe('Remove Plot 1');
+  });
+
+  it("the row's trash and ⋯ are filled buttons, the toolbar's ToolButton", () => {
+    renderWindow(A);
+    const remove = document.querySelector('[data-plot-remove="1"]') as HTMLButtonElement;
+    const menu = document.querySelector('[data-plot-menu="1"]') as HTMLButtonElement;
+    [remove, menu].forEach((b) => {
+      expect(b.tagName).toBe('BUTTON');
+      expect(b.classList.contains('tool-button')).toBe(true);
+    });
+    expect(menu.getAttribute('aria-haspopup')).toBe('menu');
+    // a press on either is the button's, not the row's
+    fireEvent.click(menu);
+    expect(document.querySelector('.plot-spectrum__colour-menu')).not.toBeNull();
+    fireEvent.click(remove);
+    expect(document.querySelector('[data-plot-row="1"]')).toBeNull();
   });
 
   it('Remove, and Delete on a row, take the curve away', () => {

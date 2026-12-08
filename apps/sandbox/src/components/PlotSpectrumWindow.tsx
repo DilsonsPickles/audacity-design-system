@@ -119,7 +119,7 @@ const PLOT_TABLE_COLUMNS: { name: string; width?: number }[] = [
   { name: 'Start', width: 92 },
   { name: 'Finish', width: 92 },
   { name: 'Duration', width: 76 },
-  { name: 'Actions', width: 64 },
+  { name: 'Actions', width: 76 }, // two 28px buttons, 4px apart, the cell's 8px either side
 ];
 const PLOT_TABLE_MAX_BODY = 6 * 41;
 
@@ -659,7 +659,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     '--ps-text-2': theme.foreground.text.secondary,
     '--ps-border': theme.border.default,
     '--ps-table-line': theme.background.table.row.border,
-    '--ps-link': theme.foreground.text.link,
     '--ps-well': theme.background.surface.inset,
   } as React.CSSProperties;
 
@@ -971,25 +970,27 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   );
                 })()}
                 <TableCell role="cell" width={PLOT_TABLE_COLUMNS[5].width} className="plot-spectrum__actions">
-                  <button
-                    type="button"
-                    className="plot-spectrum__remove-button musescore-icon"
+                  {/* FILLED BUTTONS, the toolbar's ToolButton (2026-12-08,
+                      "make the delete and options button actual buttons
+                      with bgs") */}
+                  <ToolButton
+                    icon="trash"
                     data-plot-remove={p.id}
-                    aria-label={`Remove ${p.name}`}
+                    ariaLabel={`Remove ${p.name}`}
                     onClick={(e) => { e.stopPropagation(); removePlot(p.id); }}
-                  >{'\uEF2C'}</button>
-                  <button
-                    type="button"
-                    className="plot-spectrum__menu-button"
+                  />
+                  <ToolButton
+                    icon="menu"
                     data-plot-menu={p.id}
-                    aria-label={`${p.name} options`}
+                    ariaLabel={`${p.name} options`}
                     aria-haspopup="menu"
+                    aria-expanded={colourMenu?.id === p.id}
                     onClick={(e) => {
                       e.stopPropagation();
                       const r = e.currentTarget.getBoundingClientRect();
                       setColourMenu({ id: p.id, x: r.left, y: r.bottom + 2, doc: e.currentTarget.ownerDocument });
                     }}
-                  >⋯</button>
+                  />
                 </TableCell>
               </TableRow>
             ))}

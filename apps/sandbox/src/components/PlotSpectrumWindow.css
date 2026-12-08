@@ -320,47 +320,10 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
 .plot-spectrum__row[data-hidden] > .table__cell:not(.plot-spectrum__actions) { color: var(--ps-text-2); }
 .plot-spectrum__row[data-hidden] .plot-spectrum__swatch { opacity: 0.35; }
 
-.plot-spectrum__actions { display: flex; gap: 12px; }
-
-.plot-spectrum__actions button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ps-link);
-  font: inherit;
-  cursor: pointer;
-}
-
-.plot-spectrum__actions button:hover { text-decoration: underline; }
-
-/* a row action the window cannot take */
-.plot-spectrum__actions button:disabled {
-  color: var(--ps-text-2);
-  opacity: 0.5;
-  cursor: default;
-  text-decoration: none;
-}
-
-/* the row's trash (2026-12-08, "use the trash icon for the remove") — an
-   icon control like the eye and the ⋯, not a link */
-.plot-spectrum__actions .plot-spectrum__remove-button {
-  width: 16px;
-  height: 16px;
-  color: var(--ps-text-2);
-  /* the actions' link style sets `font: inherit`, which would take the icon font away */
-  font-family: 'MusescoreIcon', sans-serif;
-  font-size: 16px;
-  line-height: 16px;
-}
-.plot-spectrum__actions .plot-spectrum__remove-button:hover { text-decoration: none; color: var(--ps-text); }
-
-/* the row's ⋯ menu button — a control, not a link */
-.plot-spectrum__actions .plot-spectrum__menu-button {
-  color: var(--ps-text-2);
-  font-weight: 700;
-  line-height: 1;
-}
-.plot-spectrum__actions .plot-spectrum__menu-button:hover { text-decoration: none; color: var(--ps-text); }
+/* the row's actions: the trash and the ⋯, the toolbar's filled 28px
+   ToolButtons, 4px apart as icon buttons are in a toolbar */
+.plot-spectrum__actions { gap: 4px; }
+.plot-spectrum__actions .tool-button { flex-shrink: 0; }
 
 /* the colour menu's swatch, in the icon slot */
 .plot-spectrum__menu-swatch {
