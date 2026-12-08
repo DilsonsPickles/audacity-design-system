@@ -1178,9 +1178,11 @@ export class AudioPlaybackManager {
    * a reversed clip read from its mirror), channels averaged, tracks
    * summed. Envelope, fades, pitch and speed are NOT applied — an analyser
    * reads the audio as recorded, as Audacity 3's Frequency Analysis does.
-   * Null when no clip in the range has a buffer.
+   * Null when no clip in the range has a buffer. `rates` lists the sources'
+   * distinct sample rates (2026-12-08): more than one, and the host refuses
+   * to plot them as one curve, as Audacity 3 does (the spec's AC16).
    */
-  readRegion(tracks: any[], startTime: number, endTime: number): { samples: Float32Array; sampleRate: number } | null { // justified: Track[] not imported into audio package — pending audio-package sweep
+  readRegion(tracks: any[], startTime: number, endTime: number): { samples: Float32Array; sampleRate: number; rates: number[] } | null { // justified: Track[] not imported into audio package — pending audio-package sweep
     if (!(endTime > startTime)) return null;
     const parts: { clip: any; buffer: AudioBuffer }[] = []; // justified: the host's clip shape
     for (const track of tracks) {
@@ -1195,6 +1197,7 @@ export class AudioPlaybackManager {
     }
     if (parts.length === 0) return null;
     const sampleRate = parts[0].buffer.sampleRate;
+    const rates = [...new Set(parts.map((p) => p.buffer.sampleRate))];
     const length = Math.max(1, Math.round((endTime - startTime) * sampleRate));
     const out = new Float32Array(length);
     for (const { clip, buffer } of parts) {
@@ -1213,7 +1216,7 @@ export class AudioPlaybackManager {
         out[i] += s / channels.length;
       }
     }
-    return { samples: out, sampleRate };
+    return { samples: out, sampleRate, rates };
   }
 
   /**

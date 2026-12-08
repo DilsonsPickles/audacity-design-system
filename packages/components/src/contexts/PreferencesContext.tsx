@@ -167,6 +167,12 @@ export interface PreferencesState {
   /** The starred folders, each as its trail from its place down, in the order starred */
   fileBrowserFavourites: Array<Array<{ id: string; name: string }>>;
 
+  /** Plot spectrum's settings, remembered between sessions (2026-12-08, the
+   *  Plot Spectrum spec's AC15). `windowFn` is the sandbox's WindowFunctionId;
+   *  the window checks every field and falls back to the default for one it
+   *  does not know */
+  plotSpectrumSettings: { size: number; windowFn: string; linear: boolean; grid: boolean };
+
   // Spectral Display
   enableSpectralSelection: boolean;
   spectralScale: string;
@@ -271,6 +277,9 @@ const defaultPreferences: PreferencesState = {
   fileBrowserTrailRoot: 0,
   fileBrowserColumnWidths: [],
   fileBrowserFavourites: [],
+
+  // Plot spectrum: Audacity 3's defaults (size 1,024, Hann, log axis, grid lines on)
+  plotSpectrumSettings: { size: 1024, windowFn: 'hann', linear: false, grid: true },
 
   // Spectral Display
   enableSpectralSelection: true,

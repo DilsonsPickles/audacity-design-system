@@ -6,9 +6,11 @@
  */
 
 export type WindowFunctionId =
-  | 'rectangular' | 'bartlett' | 'hamming' | 'hann' | 'blackman' | 'blackman-harris' | 'welch';
+  | 'rectangular' | 'bartlett' | 'hamming' | 'hann' | 'blackman' | 'blackman-harris' | 'welch'
+  | 'gaussian-2.5' | 'gaussian-3.5' | 'gaussian-4.5';
 
-/** Audacity 3's window list (the Gaussians left out), in its order */
+/** Audacity 3's window list, in its order — the three Gaussians since
+ *  2026-12-08 (the Plot Spectrum spec, AC5; left out until then) */
 export const WINDOW_FUNCTIONS: { id: WindowFunctionId; label: string }[] = [
   { id: 'rectangular', label: 'Rectangular window' },
   { id: 'bartlett', label: 'Bartlett window' },
@@ -17,10 +19,13 @@ export const WINDOW_FUNCTIONS: { id: WindowFunctionId; label: string }[] = [
   { id: 'blackman', label: 'Blackman window' },
   { id: 'blackman-harris', label: 'Blackman-Harris window' },
   { id: 'welch', label: 'Welch window' },
+  { id: 'gaussian-2.5', label: 'Gaussian window (a=2.5)' },
+  { id: 'gaussian-3.5', label: 'Gaussian window (a=3.5)' },
+  { id: 'gaussian-4.5', label: 'Gaussian window (a=4.5)' },
 ];
 
-/** Audacity 3's sizes, 128 to 65536 */
-export const SPECTRUM_SIZES = [128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536];
+/** Audacity 3's sizes, 128 to 131,072 (the spec's AC6, 2026-12-08; 65,536 was the top until then) */
+export const SPECTRUM_SIZES = [128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072];
 
 /** Audacity 3's algorithms; only Spectrum is built — the others dim */
 export const SPECTRUM_ALGORITHMS: { id: string; label: string; built: boolean }[] = [
@@ -46,6 +51,10 @@ export function windowCoefficients(fn: WindowFunctionId, n: number): Float32Arra
         w[i] = 0.35875 - 0.48829 * Math.cos(2 * Math.PI * x) + 0.14128 * Math.cos(4 * Math.PI * x) - 0.01168 * Math.cos(6 * Math.PI * x);
         break;
       case 'welch': w[i] = 1 - (2 * x - 1) ** 2; break;
+      // Audacity 3's Gaussian: exp(-2a² (x − ½)²) — 1 in the middle, exp(-a²/2) at the ends
+      case 'gaussian-2.5': w[i] = Math.exp(-2 * 2.5 * 2.5 * (x - 0.5) ** 2); break;
+      case 'gaussian-3.5': w[i] = Math.exp(-2 * 3.5 * 3.5 * (x - 0.5) ** 2); break;
+      case 'gaussian-4.5': w[i] = Math.exp(-2 * 4.5 * 4.5 * (x - 0.5) ** 2); break;
     }
   }
   return w;

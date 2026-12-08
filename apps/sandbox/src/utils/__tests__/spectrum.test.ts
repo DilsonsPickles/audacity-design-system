@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB,
   zoomFrequencyView, panFrequencyView, frequencyToAxis, axisToFrequency, MAX_FREQUENCY_ZOOM,
   zoomDbView, rangeDbView, panDbView, dbAxisTicks, DB_MIN_RANGE, DB_MAX_RANGE, frequencyViewShare, climbToSummit,
-  frequencyViewSpan, frequencyViewAt, dbViewSpan, scrollDbView } from '../spectrum';
+  frequencyViewSpan, frequencyViewAt, dbViewSpan, scrollDbView, SPECTRUM_SIZES, WINDOW_FUNCTIONS, windowCoefficients, type WindowFunctionId } from '../spectrum';
 
 // Plot spectrum's maths (2026-11-16)
 const sine = (hz: number, amp: number, rate: number, n: number) =>
@@ -20,6 +20,39 @@ describe('spectrum', () => {
     for (const fn of ['hann', 'rectangular', 'blackman'] as const) {
       const rate = 48000;
       const s = computeSpectrum(sine(1500, 1, rate, rate), rate, 2048, fn);
+      let peak = 1;
+      for (let k = 1; k < s.db.length; k++) if (s.db[k] > s.db[peak]) peak = k;
+      expect(Math.abs(peak * s.binHz - 1500)).toBeLessThan(s.binHz);
+      expect(s.db[peak]).toBeGreaterThan(-2);
+      expect(s.db[peak]).toBeLessThan(0.5);
+    }
+  });
+
+  // ── parity with Audacity 3.7.9 (2026-12-08, the Plot Spectrum spec, AC5 / AC6) ──
+  it('offers the eleven sizes from 128 to 131,072', () => {
+    expect(SPECTRUM_SIZES).toEqual([128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072]);
+  });
+
+  it('offers all ten window functions, the three Gaussians last, in Audacity 3\'s order', () => {
+    expect(WINDOW_FUNCTIONS.map((w) => w.id)).toEqual([
+      'rectangular', 'bartlett', 'hamming', 'hann', 'blackman', 'blackman-harris', 'welch', 'gaussian-2.5', 'gaussian-3.5', 'gaussian-4.5',
+    ]);
+    expect(WINDOW_FUNCTIONS.slice(7).map((w) => w.label)).toEqual(['Gaussian window (a=2.5)', 'Gaussian window (a=3.5)', 'Gaussian window (a=4.5)']);
+  });
+
+  it('a Gaussian window is 1 in the middle and exp(-a²/2) at its ends; a larger a is narrower', () => {
+    for (const a of [2.5, 3.5, 4.5]) {
+      const w = windowCoefficients(`gaussian-${a}` as WindowFunctionId, 1025);
+      expect(w[512]).toBeCloseTo(1, 6);
+      expect(w[0]).toBeCloseTo(Math.exp(-(a * a) / 2), 6);
+      expect(w[1024]).toBeCloseTo(w[0], 6);
+    }
+    expect(windowCoefficients('gaussian-4.5', 1025)[256]).toBeLessThan(windowCoefficients('gaussian-2.5', 1025)[256]);
+  });
+
+  it('a full-scale sine reads about 0 dB through a Gaussian window too', () => {
+    for (const fn of ['gaussian-2.5', 'gaussian-3.5', 'gaussian-4.5'] as const) {
+      const s = computeSpectrum(sine(1500, 1, 48000, 48000), 48000, 2048, fn);
       let peak = 1;
       for (let k = 1; k < s.db.length; k++) if (s.db[k] > s.db[peak]) peak = k;
       expect(Math.abs(peak * s.binHz - 1500)).toBeLessThan(s.binHz);

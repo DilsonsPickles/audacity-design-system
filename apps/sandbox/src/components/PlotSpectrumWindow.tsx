@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast } from '@audacity-ui/components';
+import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast, usePreferences } from '@audacity-ui/components';
 import {
   computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration, spectrumCsv,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
@@ -47,7 +47,7 @@ export interface PlotSpectrumWindowProps {
   /** the project's selection now, or null with none to plot */
   selection: PlotSpectrumSource | null;
   /** mono samples of a range on some tracks, or null when there is no audio */
-  readRegion: (trackIds: (number | string)[], startTime: number, endTime: number) => { samples: Float32Array; sampleRate: number } | null;
+  readRegion: (trackIds: (number | string)[], startTime: number, endTime: number) => { samples: Float32Array; sampleRate: number; rates?: number[] } | null;
   /** the Select action: make this the project's selection again */
   onSelectRange: (source: PlotSpectrumSource) => void;
   /** open as an OS window (the default); false = the in-app window */
@@ -80,8 +80,25 @@ export const DB_RANGES = [144, 120, 96, 72, 48, 24];
  *  should start all the way zoomed out" — it opened at 96, Audacity 3's slider default) */
 const DEFAULT_RANGE_INDEX = 0;
 
-/** Audacity 3 analyses at most this many samples of a selection */
+/** At most this many samples of a selection are analysed — the START of a
+ *  longer one, with a warning (the spec's AC17). Audacity 3.7.9's cutoff is
+ *  134,217,728 (about 46 minutes at 48 kHz); the prototype keeps ten million
+ *  (3.5 minutes at 48 kHz), since half a gigabyte of samples is too much for a
+ *  browser (2026-12-08, my call) */
 export const MAX_ANALYSED_SAMPLES = 10 * 1024 * 1024;
+
+type PlotSpectrumSettings = { size: number; windowFn: WindowFunctionId; linear: boolean; grid: boolean };
+const DEFAULT_SETTINGS: PlotSpectrumSettings = { size: 1024, windowFn: 'hann', linear: false, grid: true };
+/** The stored settings, each field checked: one the window does not know is the default */
+function readSettings(stored: { size?: unknown; windowFn?: unknown; linear?: unknown; grid?: unknown } | undefined): PlotSpectrumSettings {
+  const s = stored ?? {};
+  return {
+    size: typeof s.size === 'number' && SPECTRUM_SIZES.includes(s.size) ? s.size : DEFAULT_SETTINGS.size,
+    windowFn: WINDOW_FUNCTIONS.find((w) => w.id === s.windowFn)?.id ?? DEFAULT_SETTINGS.windowFn,
+    linear: typeof s.linear === 'boolean' ? s.linear : DEFAULT_SETTINGS.linear,
+    grid: typeof s.grid === 'boolean' ? s.grid : DEFAULT_SETTINGS.grid,
+  };
+}
 
 /** the graph's width before it has been measured */
 const DEFAULT_GRAPH_W = 560;
@@ -117,17 +134,24 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     const i = shown.findIndex((p) => p.id === id);
     return (shown[i + 1] ?? shown[i - 1])?.id ?? null;
   };
-  const [linear, setLinear] = React.useState(false);
-  // Grid lines are ON by default (2026-11-17, "grid lines should be on
-  // by default") — the checkbox turns them off
-  const [grid, setGrid] = React.useState(true);
+  // THE SETTINGS ARE REMEMBERED BETWEEN SESSIONS (2026-12-08, the spec's
+  // AC15): size, window function, axis and grid lines live in the
+  // preferences, Audacity 3's defaults until changed (size 1,024 — it was
+  // 2,048 — Hann, log, grid lines on: "grid lines should be on by default",
+  // 2026-11-17)
+  const { preferences, updatePreference } = usePreferences();
+  const settings = readSettings(preferences.plotSpectrumSettings);
+  const { linear, grid, windowFn, size } = settings;
+  const setSettings = (change: Partial<PlotSpectrumSettings>) => updatePreference('plotSpectrumSettings', { ...settings, ...change });
+  const setLinear = (on: boolean) => setSettings({ linear: on });
+  const setGrid = (on: boolean) => setSettings({ grid: on });
+  const setWindowFn = (fn: WindowFunctionId) => setSettings({ windowFn: fn });
+  const setSize = (n: number) => setSettings({ size: n });
   // what the dB axis shows: all 144 dB down from the loudest curve, until it is zoomed
   const [dbView, setDbView] = React.useState<DbView>({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] });
   const [dbAxisEl, setDbAxisEl] = React.useState<HTMLDivElement | null>(null);
   // the graph's own top, for the wheel's handler (worked out below, each render)
   const ownTopRef = React.useRef(0);
-  const [windowFn, setWindowFn] = React.useState<WindowFunctionId>('hann');
-  const [size, setSize] = React.useState(2048);
   const [hover, setHover] = React.useState<{ x: number; y: number } | null>(null);
   // THE GRAPH'S REAL WIDTH: the curve is drawn a column per pixel and the
   // frequency grid is chosen for it, so a wider window shows more
@@ -188,11 +212,20 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const plotSelection = () => {
     if (!selection) return;
     const region = readRegion(selection.tracks.map((t) => t.id), selection.startTime, selection.endTime);
+    // ONE SAMPLE RATE (the spec's AC16, Audacity 3's rule): sources of
+    // different rates are not summed into one curve
+    if (region?.rates && new Set(region.rates).size > 1) {
+      setNotice('To plot the spectrum, all selected tracks must have the same sample rate');
+      return;
+    }
     if (!region || !region.samples.some((s) => s !== 0)) {
       setNotice('No audio in the selection to plot');
       return;
     }
-    const samples = region.samples.length > MAX_ANALYSED_SAMPLES ? region.samples.slice(0, MAX_ANALYSED_SAMPLES) : region.samples;
+    // TOO LONG: the start is analysed, and the window says so (AC17, Audacity 3's message)
+    const cut = region.samples.length > MAX_ANALYSED_SAMPLES;
+    const samples = cut ? region.samples.slice(0, MAX_ANALYSED_SAMPLES) : region.samples;
+    if (cut) setNotice(`Too much audio was selected. Only the first ${(MAX_ANALYSED_SAMPLES / region.sampleRate).toFixed(1)} seconds will be analysed`);
     const id = nextId.current++;
     // the first track's colour; the fixed set stands in for a track
     // without one, and the row's ⋯ menu changes it either way

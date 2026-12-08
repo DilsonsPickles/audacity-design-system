@@ -1,15 +1,16 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { PreferencesProvider, ThemeProvider, lightTheme } from '@audacity-ui/components';
-import { PlotSpectrumWindow, type PlotSpectrumSource } from '../PlotSpectrumWindow';
+import { PlotSpectrumWindow, MAX_ANALYSED_SAMPLES, type PlotSpectrumSource } from '../PlotSpectrumWindow';
 
-afterEach(cleanup);
+// the window keeps its settings in the preferences (2026-12-08): each test starts from the defaults
+afterEach(() => { cleanup(); localStorage.clear(); });
 
 // Plot spectrum (2026-11-16): click-to-focus, and a Select action
 const tone = Float32Array.from({ length: 8192 }, (_, i) => Math.sin((2 * Math.PI * 1000 * i) / 44100));
 
-function renderWindow(selection: PlotSpectrumSource | null, region: Float32Array | null = tone) {
-  const readRegion = vi.fn(() => (region ? { samples: region, sampleRate: 44100 } : null));
+function renderWindow(selection: PlotSpectrumSource | null, region: Float32Array | null = tone, rates?: number[]) {
+  const readRegion = vi.fn(() => (region ? { samples: region, sampleRate: 44100, rates } : null));
   const onSelectRange = vi.fn();
   const props = { isOpen: true, onClose: vi.fn(), selection, readRegion, onSelectRange, osWindow: false };
   const utils = render(
@@ -314,15 +315,19 @@ describe('PlotSpectrumWindow', () => {
     const peak = document.querySelector('[data-plot-peak-reading]') as HTMLElement;
     expect(cursor.textContent).toMatch(/^Cursor/);
     expect(peak.textContent).toMatch(/^Peak/);
-    // the peak is the tone, to within a bin (2048 at 44.1 kHz: 21.5 Hz)
+    // the peak is the tone, to within half a bin (1,024 at 44.1 kHz: 43 Hz)
     expect(Math.abs(Number(peak.dataset.hz) - 1000)).toBeLessThan(22);
     expect(peak.textContent).toContain('Hz');
     // the cursor is the pointer's own place: higher than the tone, and far below its level
     expect(Number(cursor.dataset.hz)).toBeGreaterThan(Number(peak.dataset.hz));
     expect(Number(peak.dataset.db)).toBeGreaterThan(Number(cursor.dataset.db) + 20);
-    // the dot is where the peak reading says
+    // the dot is on the tone's summit: the middle of its flat top, a bin a few pixels wide
+    const line = points();
+    const topY = Math.min(...line.map((p) => p[1]));
+    const flat = line.filter((p) => p[1] === topY).map((p) => p[0]);
+    const middle = (flat[0] + flat[flat.length - 1]) / 2;
     const dotLeft = parseFloat((document.querySelector('[data-plot-line-dot]') as HTMLElement).style.left);
-    expect(Math.abs((dotLeft / 100) * 560 - tone)).toBeLessThanOrEqual(2);
+    expect(Math.abs((dotLeft / 100) * 560 - middle)).toBeLessThanOrEqual(1);
   });
 
   it('zoomed in, where the curve is a staircase, the dot still snaps to the nearest peak', () => {
@@ -374,3 +379,54 @@ describe('PlotSpectrumWindow', () => {
     expect(bar('level')).toBeNull();
   });
 });
+
+// ── parity with Audacity 3.7.9 (2026-12-08, the Plot Spectrum spec) ──
+describe('PlotSpectrumWindow — the spec\'s settings', () => {
+  // a trigger's text ends in its caret, an icon-font character: read without it
+  const text = (el: Element) => (el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
+  const triggers = () => Array.from(document.querySelectorAll('.dropdown__trigger')).map(text);
+  const pick = (current: string, option: string) => {
+    const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === current) as HTMLElement;
+    fireEvent.click(trigger);
+    fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === option) as HTMLElement);
+  };
+  const checked = (label: string) => document.querySelector(`[role="checkbox"][aria-label="${label}"]`)?.getAttribute('aria-checked') === 'true';
+
+  it('opens at size 1,024 and offers sizes up to 131,072 (AC6)', () => {
+    renderWindow(A);
+    expect(triggers()).toContain('1024');
+    const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === '1024') as HTMLElement;
+    fireEvent.click(trigger);
+    expect(Array.from(document.body.querySelectorAll('.dropdown__option')).map(text)).toContain('131072');
+  });
+
+  it('remembers size, window function, axis and grid lines between sessions (AC15)', () => {
+    renderWindow(A);
+    pick('1024', '4096');
+    pick('Hann window', 'Gaussian window (a=2.5)');
+    fireEvent.click(document.querySelector('[role="checkbox"][aria-label="Linear frequency scale"]') as HTMLElement);
+    fireEvent.click(document.querySelector('[role="checkbox"][aria-label="Grid lines"]') as HTMLElement);
+    cleanup();
+    renderWindow(A);
+    expect(triggers()).toContain('4096');
+    expect(triggers()).toContain('Gaussian window (a=2.5)');
+    expect(checked('Linear frequency scale')).toBe(true);
+    expect(checked('Grid lines')).toBe(false);
+  });
+
+  it('tracks of different sample rates are not plotted together, and the window says why (AC16)', () => {
+    renderWindow(A, tone, [44100, 48000]);
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
+    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('the same sample rate');
+  });
+
+  it('a selection too long to analyse is cut to its start, and the window says so (AC17)', () => {
+    const long = new Float32Array(MAX_ANALYSED_SAMPLES + 44100);
+    long[0] = 1;
+    renderWindow(A, long);
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
+    const seconds = (MAX_ANALYSED_SAMPLES / 44100).toFixed(1);
+    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain(`Only the first ${seconds} seconds`);
+  });
+});
+
