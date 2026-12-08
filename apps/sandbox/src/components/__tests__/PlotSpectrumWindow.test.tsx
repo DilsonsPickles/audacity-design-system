@@ -1,7 +1,12 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, cleanup, fireEvent } from '@testing-library/react';
+import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { PreferencesProvider, ThemeProvider, lightTheme } from '@audacity-ui/components';
 import { PlotSpectrumWindow, MAX_ANALYSED_SAMPLES, type PlotSpectrumSource } from '../PlotSpectrumWindow';
+import { downloadBlob } from '../../utils/downloadBlob';
+import { computeSpectrum } from '../../utils/spectrum';
+import { spectrumExportText } from '../../utils/spectrumFile';
+
+vi.mock('../../utils/downloadBlob', () => ({ downloadBlob: vi.fn() }));
 
 // the window keeps its settings in the preferences (2026-12-08): each test starts from the defaults
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -430,3 +435,64 @@ describe('PlotSpectrumWindow — the spec\'s settings', () => {
   });
 });
 
+// EXPORT AND IMPORT (2026-12-08, the spec's AC14 and its import row)
+describe('the spectrum file', () => {
+  const footerButton = (label: string) => Array.from(document.querySelectorAll('button')).find((b) => b.textContent === label) as HTMLButtonElement;
+  const text = (el: Element | null) => (el?.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
+  const blobText = (blob: Blob) => new Promise<string>((resolve) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.readAsText(blob);
+  });
+
+  it("Export downloads the SELECTED curve as spectrum.txt, in Audacity 3's format under its settings", async () => {
+    vi.mocked(downloadBlob).mockClear();
+    const { rerenderWith, plotButton } = renderWindow(A);
+    rerenderWith(B);
+    fireEvent.click(plotButton());
+    // select the first curve again
+    fireEvent.click(document.querySelector('[data-plot-row="1"]')!);
+    fireEvent.click(footerButton('Export'));
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    const [blob, name] = vi.mocked(downloadBlob).mock.calls[0];
+    expect(name).toBe('spectrum.txt');
+    const lines = (await blobText(blob)).split('\n');
+    expect(lines).toContain('# Track: Track 1');
+    expect(lines).toContain('# Start (s): 300.000000');
+    expect(lines).toContain('# Size: 1024');
+    expect(lines).toContain('Frequency (Hz)\tLevel (dB)');
+    // bins 1 … 511 of a 1024 window
+    expect(lines.filter((l) => /^\d/.test(l))).toHaveLength(511);
+  });
+
+  it("Import adds the file's curve, named after the file, and sets the window to the file's settings", async () => {
+    renderWindow(A);
+    const spectrum = computeSpectrum(tone, 44100, 4096, 'blackman');
+    const file = new File([spectrumExportText(spectrum, { sampleRate: 44100, size: 4096, windowFn: 'blackman', linear: true, track: 'Reference', startTime: 2, endTime: 4 })], 'reference mix.txt', { type: 'text/plain' });
+    expect(footerButton('Import…')).toBeTruthy();
+    const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(2));
+    const row = document.querySelector('[data-plot-row="2"]')!;
+    expect(row.textContent).toContain('reference mix');
+    expect(row.textContent).toContain('Reference');
+    // an imported curve has no range in this project to select
+    expect((row.querySelector('[data-plot-select]') as HTMLButtonElement).disabled).toBe(true);
+    // the imported curve is the selected one, on the graph
+    expect(document.querySelector('[data-plot-curve="2"][data-focused]')).toBeTruthy();
+    // the window takes the file's settings, so the curves compare fairly
+    const triggers = Array.from(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')).map(text);
+    expect(triggers).toEqual(['Spectrum', 'Blackman window', '4096']);
+    expect(document.querySelector('[role="checkbox"][aria-label="Linear frequency scale"]')?.getAttribute('aria-checked')).toBe('true');
+    // and the bar names what changed
+    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain("Settings set to the file's: Blackman window, size 4096, linear frequency");
+  });
+
+  it('an unreadable file adds nothing and says why', async () => {
+    renderWindow(A);
+    const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['not a spectrum'], 'notes.txt')] } });
+    await waitFor(() => expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('isn’t a Plot spectrum export'));
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
+  });
+});

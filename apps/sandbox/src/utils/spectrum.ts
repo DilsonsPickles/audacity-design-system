@@ -450,22 +450,6 @@ export function formatPlotDuration(seconds: number): string {
 }
 
 /**
- * The CSV Export writes: one row per frequency bin of the first curve,
- * one dB column per curve (each read at that frequency), so curves of
- * different sample rates still line up.
- */
-export function spectrumCsv(curves: { name: string; spectrum: Spectrum }[]): string {
-  if (curves.length === 0) return '';
-  const base = curves[0].spectrum;
-  const lines = [['Frequency (Hz)', ...curves.map((c) => `${c.name} (dB)`)].join(',')];
-  for (let k = 1; k < base.db.length; k++) {
-    const hz = k * base.binHz;
-    lines.push([hz.toFixed(3), ...curves.map((c) => spectrumDbAt(c.spectrum, hz).toFixed(3))].join(','));
-  }
-  return lines.join('\n');
-}
-
-/**
  * THE LIVE SPECTRUM (2026-12-03, the real-time spectrum analyzer): Plot
  * spectrum's maths one window at a time — the newest `size` samples,
  * windowed and FFT'd on every frame, scaled the same (a full-scale sine

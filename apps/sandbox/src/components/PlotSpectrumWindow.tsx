@@ -1,11 +1,12 @@
 import React from 'react';
 import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast, usePreferences } from '@audacity-ui/components';
 import {
-  computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration, spectrumCsv,
+  computeSpectrum, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
 import { downloadBlob } from '../utils/downloadBlob';
+import { spectrumExportText, parseSpectrumFile, type SpectrumFileMeta } from '../utils/spectrumFile';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
 import { SpectrumScrollbar } from './SpectrumScrollbar';
 import { PopoutPanel } from './editor/PopoutPanel';
@@ -58,9 +59,14 @@ interface Plot {
   id: number;
   name: string;
   colour: string;
-  source: PlotSpectrumSource;
-  samples: Float32Array;
+  /** the project range it was plotted from; null for an IMPORTED curve */
+  source: PlotSpectrumSource | null;
+  /** the audio it was plotted from, re-plotted when the settings change; absent for an imported curve */
+  samples?: Float32Array;
   sampleRate: number;
+  /** an IMPORTED curve (2026-12-08): its levels as the file gave them, fixed
+   *  whatever the window's settings, and what the file said about itself */
+  imported?: { spectrum: Spectrum; size?: number; windowFn?: WindowFunctionId; track?: string; startTime?: number; endTime?: number };
   /** off the graph, still in the table (the row's eye) */
   hidden?: boolean;
 }
@@ -199,7 +205,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // Every curve re-plotted with the current settings
   const spectra = React.useMemo(() => {
     const map = new Map<number, Spectrum>();
-    for (const p of plots) map.set(p.id, computeSpectrum(p.samples, p.sampleRate, size, windowFn));
+    for (const p of plots) map.set(p.id, p.imported ? p.imported.spectrum : computeSpectrum(p.samples!, p.sampleRate, size, windowFn));
     return map;
   }, [plots, size, windowFn]);
 
@@ -245,7 +251,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   // THE ROW'S EYE (2026-12-03, "show/hide would be really nice on the curve
   // table entries"): a hidden curve is off the graph and its legend, and
-  // stays in the table, the axes and the CSV — the axes hold still, so two
+  // stays in the table and the axes, and can still be exported — the axes hold still, so two
   // curves are compared by flicking one off and on. Hiding the selected
   // curve hands the selection to the next row; a hidden curve cannot be
   // selected, and shown again it does not take the selection back.
@@ -278,20 +284,85 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     if (!autoPlotArmedRef.current) return;
     autoPlotArmedRef.current = false;
     if (!selection) return;
-    const already = plots.some((p) =>
-      p.source.startTime === selection.startTime
+    const already = plots.some((p) => p.source !== null
+      && p.source.startTime === selection.startTime
       && p.source.endTime === selection.endTime
       && p.source.tracks.length === selection.tracks.length
-      && p.source.tracks.every((t, i) => t.id === selection.tracks[i].id));
+      && p.source.tracks.every((t, i) => t.id === selection!.tracks[i].id));
     if (!already) plotSelection();
     // Only the open/close edge arms it — the selection is read at open
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  const exportCsv = () => {
-    const curves = plots.map((p) => ({ name: p.name, spectrum: spectra.get(p.id)! }));
-    downloadBlob(new Blob([spectrumCsv(curves)], { type: 'text/csv' }), 'spectrum.csv');
-    toast.success('Spectrum exported', 'Downloads/spectrum.csv');
+  // EXPORT WRITES THE SELECTED CURVE (2026-12-08, the spec's AC14): one
+  // curve to a file, in Audacity 3.7.9's text format — so a file is one
+  // curve that Import brings back — with the settings it was plotted with
+  // in '#' lines above the table (utils/spectrumFile.ts). It wrote every
+  // curve into one CSV until then.
+  const exportSelected = () => {
+    const p = selected ?? plots[plots.length - 1];
+    if (!p) return;
+    const spectrum = spectra.get(p.id)!;
+    const meta: SpectrumFileMeta = p.imported
+      ? {
+        sampleRate: p.sampleRate,
+        size: p.imported.size ?? 2 * (spectrum.db.length - 1),
+        windowFn: p.imported.windowFn,
+        linear,
+        track: p.imported.track,
+        startTime: p.imported.startTime,
+        endTime: p.imported.endTime,
+      }
+      : {
+        sampleRate: p.sampleRate,
+        size,
+        windowFn,
+        linear,
+        track: p.source!.tracks.map((t) => t.name).join(', '),
+        startTime: p.source!.startTime,
+        endTime: p.source!.endTime,
+      };
+    downloadBlob(new Blob([spectrumExportText(spectrum, meta)], { type: 'text/plain' }), 'spectrum.txt');
+    toast.success('Spectrum exported', 'Downloads/spectrum.txt');
+  };
+
+  // IMPORT BRINGS A CURVE BACK (2026-12-08, the spec's "save a spectrum and
+  // compare it later" row): a file Export wrote, or a plain Audacity 3 one,
+  // becomes a curve in the table, named after the file and selected. Its
+  // levels are fixed — there is no audio to re-plot — so the WINDOW TAKES
+  // THE FILE'S SETTINGS (size, function, axis), so what is plotted next
+  // compares fairly with it, and the bar says so.
+  const importInputRef = React.useRef<HTMLInputElement>(null);
+  const importFile = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const read = parseSpectrumFile(String(reader.result));
+      if ('error' in read) {
+        setNotice(read.error);
+        return;
+      }
+      const id = nextId.current++;
+      const used = new Set(plots.map((p) => p.colour));
+      const colour = PLOT_COLOURS.find((c) => !used.has(c)) ?? PLOT_COLOURS[(id - 1) % PLOT_COLOURS.length];
+      const name = file.name.replace(/\.[^.]+$/, '') || `Plot ${id}`;
+      setPlots((ps) => [...ps, {
+        id, name, colour, source: null, sampleRate: read.sampleRate,
+        imported: { spectrum: read.spectrum, size: read.settings.size, windowFn: read.settings.windowFn, track: read.track, startTime: read.startTime, endTime: read.endTime },
+      }]);
+      setFocusedId(id);
+      // the bar names only what changed
+      const change = read.settings;
+      const parts = [
+        change.windowFn !== undefined && change.windowFn !== windowFn && WINDOW_FUNCTIONS.find((w) => w.id === change.windowFn)?.label,
+        change.size !== undefined && change.size !== size && `size ${change.size}`,
+        change.linear !== undefined && change.linear !== linear && (change.linear ? 'linear frequency' : 'log frequency'),
+      ].filter(Boolean);
+      if (parts.length > 0) {
+        setSettings(change);
+        setNotice(`Settings set to the file's: ${parts.join(', ')}`);
+      }
+    };
+    reader.readAsText(file);
   };
 
   // ── axes ──
@@ -414,8 +485,10 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     <DialogFooter
       primaryText="Done"
       secondaryText="Export"
+      tertiaryText="Import…"
       onPrimaryClick={onClose}
-      onSecondaryClick={exportCsv}
+      onSecondaryClick={exportSelected}
+      onTertiaryClick={() => importInputRef.current?.click()}
       secondaryDisabled={plots.length === 0}
     />
   );
@@ -447,6 +520,18 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   const body = (
       <div className="plot-spectrum" data-plot-spectrum style={style}>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept=".txt,.csv,text/plain"
+          hidden
+          data-plot-import-input
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = '';
+            if (file) importFile(file);
+          }}
+        />
         <div className="plot-spectrum__bar">
           <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} />
           <LabeledCheckbox label="Grid lines" checked={grid} onChange={setGrid} />
@@ -638,12 +723,21 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   >{p.hidden ? '\uEF54' : '\uEF53'}</button>
                   <i className="plot-spectrum__swatch" style={{ background: p.colour }} />{p.name}
                 </span>
-                <span role="cell">{tracksLabel(p.source.tracks)}</span>
-                <span role="cell">{formatPlotTime(p.source.startTime)}</span>
-                <span role="cell">{formatPlotTime(p.source.endTime)}</span>
-                <span role="cell">{formatPlotDuration(p.source.endTime - p.source.startTime)}</span>
+                {(() => {
+                  // an imported curve shows what its file said, a dash for what it did not
+                  const start = p.source?.startTime ?? p.imported?.startTime;
+                  const end = p.source?.endTime ?? p.imported?.endTime;
+                  return (
+                    <>
+                      <span role="cell">{p.source ? tracksLabel(p.source.tracks) : (p.imported?.track ?? '—')}</span>
+                      <span role="cell">{start !== undefined ? formatPlotTime(start) : '—'}</span>
+                      <span role="cell">{end !== undefined ? formatPlotTime(end) : '—'}</span>
+                      <span role="cell">{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</span>
+                    </>
+                  );
+                })()}
                 <span role="cell" className="plot-spectrum__actions">
-                  <button type="button" data-plot-select={p.id} onClick={(e) => { e.stopPropagation(); onSelectRange(p.source); }}>Select</button>
+                  <button type="button" data-plot-select={p.id} disabled={!p.source} onClick={(e) => { e.stopPropagation(); if (p.source) onSelectRange(p.source); }}>Select</button>
                   <button type="button" data-plot-remove={p.id} onClick={(e) => { e.stopPropagation(); removePlot(p.id); }}>Remove</button>
                   <button
                     type="button"

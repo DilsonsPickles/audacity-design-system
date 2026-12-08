@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, spectrumCsv, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB,
+import { computeSpectrum, spectrumDbAt, noteName, formatPlotTime, fft, refinePeak, frequencyTicks, formatHzTick, createLiveSpectrum, spectrumColumns, columnDb, SPECTRUM_FLOOR_DB,
   zoomFrequencyView, panFrequencyView, frequencyToAxis, axisToFrequency, MAX_FREQUENCY_ZOOM,
   zoomDbView, rangeDbView, panDbView, dbAxisTicks, DB_MIN_RANGE, DB_MAX_RANGE, frequencyViewShare, climbToSummit,
   frequencyViewSpan, frequencyViewAt, dbViewSpan, scrollDbView, SPECTRUM_SIZES, WINDOW_FUNCTIONS, windowCoefficients, type WindowFunctionId } from '../spectrum';
@@ -78,15 +78,6 @@ describe('spectrum', () => {
     expect(noteName(261.63)).toBe('C4');
     expect(formatPlotTime(300)).toBe('0:05:00.00');
     expect(formatPlotTime(3661.5)).toBe('1:01:01.50');
-  });
-
-  it('the CSV has one frequency column and one dB column per curve', () => {
-    const rate = 8000;
-    const a = computeSpectrum(sine(500, 1, rate, 1024), rate, 256, 'hann');
-    const csv = spectrumCsv([{ name: 'Plot 1', spectrum: a }, { name: 'Plot 2', spectrum: a }]).split('\n');
-    expect(csv[0]).toBe('Frequency (Hz),Plot 1 (dB),Plot 2 (dB)');
-    expect(csv.length).toBe(129);
-    expect(csv[1].split(',').length).toBe(3);
   });
 
   it('the Peak reading is refined between bins: a 1012 Hz tone reads within a few Hz, not the bin grid', () => {
