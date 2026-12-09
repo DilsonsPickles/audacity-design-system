@@ -95,10 +95,10 @@ const DEFAULT_RANGE_INDEX = 0;
  *  browser (2026-12-08, my call) */
 export const MAX_ANALYSED_SAMPLES = 10 * 1024 * 1024;
 
-type PlotSpectrumSettings = { algorithm: SpectrumAlgorithmId; size: number; windowFn: WindowFunctionId; linear: boolean; grid: boolean };
-const DEFAULT_SETTINGS: PlotSpectrumSettings = { algorithm: 'spectrum', size: 1024, windowFn: 'hann', linear: false, grid: true };
+type PlotSpectrumSettings = { algorithm: SpectrumAlgorithmId; size: number; windowFn: WindowFunctionId; linear: boolean; grid: boolean; mixTracks: boolean };
+const DEFAULT_SETTINGS: PlotSpectrumSettings = { algorithm: 'spectrum', size: 1024, windowFn: 'hann', linear: false, grid: true, mixTracks: false };
 /** The stored settings, each field checked: one the window does not know is the default */
-function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: unknown; linear?: unknown; grid?: unknown } | undefined): PlotSpectrumSettings {
+function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: unknown; linear?: unknown; grid?: unknown; mixTracks?: unknown } | undefined): PlotSpectrumSettings {
   const s = stored ?? {};
   return {
     algorithm: SPECTRUM_ALGORITHMS.find((a) => a.id === s.algorithm)?.id ?? DEFAULT_SETTINGS.algorithm,
@@ -106,6 +106,7 @@ function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: 
     windowFn: WINDOW_FUNCTIONS.find((w) => w.id === s.windowFn)?.id ?? DEFAULT_SETTINGS.windowFn,
     linear: typeof s.linear === 'boolean' ? s.linear : DEFAULT_SETTINGS.linear,
     grid: typeof s.grid === 'boolean' ? s.grid : DEFAULT_SETTINGS.grid,
+    mixTracks: typeof s.mixTracks === 'boolean' ? s.mixTracks : DEFAULT_SETTINGS.mixTracks,
   };
 }
 
@@ -288,50 +289,69 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   // a reading under way: Plot selection is dimmed, so one press makes one curve
   const [reading, setReading] = React.useState(false);
+  // ONE CURVE PER TRACK (2026-12-09, "I think I'd rather have them added
+  // as separate curves" — reversing the 2026-12-08 sum, the spec's AC16): a
+  // selection across tracks is read a track at a time, each a curve in its
+  // own colour at its own sample rate, so tracks are compared side by side.
+  // The tool row's ⋯ "Mix selected tracks into one curve" (`mixTracks`,
+  // remembered) sums them into one as before — Audacity 3's behaviour.
+  const sourcesOf = (sel: PlotSpectrumSource): PlotSpectrumSource[] => (
+    settings.mixTracks || sel.tracks.length <= 1
+      ? [sel]
+      : sel.tracks.map((t) => ({ startTime: sel.startTime, endTime: sel.endTime, tracks: [t] }))
+  );
   const plotSelection = async () => {
     if (!selection || reading) return;
-    const source = selection;
-    const pending = readRegion(source.tracks.map((t) => t.id), source.startTime, source.endTime);
-    let region: RegionReading | null;
-    if (pending instanceof Promise) {
-      setReading(true);
-      try {
-        region = await pending;
-      } catch {
-        region = null;
-      } finally {
-        setReading(false);
+    const sources = sourcesOf(selection);
+    // read every source first, so one press adds its curves together
+    const readings: { source: PlotSpectrumSource; region: RegionReading | null }[] = [];
+    let waiting = false;
+    for (const source of sources) {
+      const pending = readRegion(source.tracks.map((t) => t.id), source.startTime, source.endTime);
+      if (pending instanceof Promise) {
+        if (!waiting) { waiting = true; setReading(true); }
+        readings.push({ source, region: await pending.catch(() => null) });
+      } else {
+        readings.push({ source, region: pending });
       }
-    } else {
-      region = pending;
     }
-    // ONE SAMPLE RATE (the spec's AC16, Audacity 3's rule): sources of
-    // different rates are not summed into one curve
-    if (region?.rates && new Set(region.rates).size > 1) {
-      setNotice('To plot the spectrum, all selected tracks must have the same sample rate');
+    if (waiting) setReading(false);
+    const notes: string[] = [];
+    // ONE SAMPLE RATE within a curve (the spec's AC16, Audacity 3's rule):
+    // sources of different rates are not summed into one — mixing only
+    const mixed = readings.filter((r) => r.region?.rates && new Set(r.region.rates).size > 1);
+    if (mixed.length > 0) notes.push('To plot the spectrum, all selected tracks must have the same sample rate');
+    const silent = readings.filter((r) => !r.region || !r.region.samples.some((v) => v !== 0));
+    const usable = readings.filter((r) => !mixed.includes(r) && !silent.includes(r));
+    if (usable.length === 0) {
+      setNotice(notes[0] ?? 'No audio in the selection to plot');
       return;
     }
-    if (!region || !region.samples.some((s) => s !== 0)) {
-      setNotice('No audio in the selection to plot');
-      return;
+    if (silent.length > 0) notes.push(`No audio on ${silent.map((r) => tracksLabel(r.source.tracks)).join(', ')}`);
+    const added: Plot[] = [];
+    for (const { source, region } of usable) {
+      // TOO LONG: the start is analysed, and the window says so (AC17, Audacity 3's message)
+      const cut = region!.samples.length > MAX_ANALYSED_SAMPLES;
+      const samples = cut ? region!.samples.slice(0, MAX_ANALYSED_SAMPLES) : region!.samples;
+      if (cut && !notes.some((n) => n.startsWith('Too much'))) notes.push(`Too much audio was selected. Only the first ${(MAX_ANALYSED_SAMPLES / region!.sampleRate).toFixed(1)} seconds will be analysed`);
+      added.push({ id: nextId.current++, name: '', colour: '', source, samples, sampleRate: region!.sampleRate });
     }
-    // TOO LONG: the start is analysed, and the window says so (AC17, Audacity 3's message)
-    const cut = region.samples.length > MAX_ANALYSED_SAMPLES;
-    const samples = cut ? region.samples.slice(0, MAX_ANALYSED_SAMPLES) : region.samples;
-    if (cut) setNotice(`Too much audio was selected. Only the first ${(MAX_ANALYSED_SAMPLES / region.sampleRate).toFixed(1)} seconds will be analysed`);
-    const id = nextId.current++;
-    // the first track's colour; the fixed set stands in for a track
-    // without one, and the row's ⋯ menu changes it either way
-    // (the range read, not the selection now: it may have moved while a render ran)
+    if (notes.length > 0) setNotice(notes.join('. '));
+    // each curve wears its track's colour; the fixed set stands in for a track
+    // without one, and the row's ⋯ menu changes it either way (the range read,
+    // not the selection now: it may have moved while a render ran)
     setPlots((ps) => {
       const used = new Set(ps.map((p) => p.colour));
-      const colour = clipHex[source.tracks[0]?.color ?? '']
-        ?? PLOT_COLOURS.find((c) => !used.has(c))
-        ?? PLOT_COLOURS[(id - 1) % PLOT_COLOURS.length];
-      return [...ps, { id, name: `Curve ${id}`, colour, source, samples, sampleRate: region.sampleRate }];
+      return [...ps, ...added.map((p) => {
+        const colour = clipHex[p.source!.tracks[0]?.color ?? '']
+          ?? PLOT_COLOURS.find((c) => !used.has(c))
+          ?? PLOT_COLOURS[(p.id - 1) % PLOT_COLOURS.length];
+        used.add(colour);
+        return { ...p, name: `Curve ${p.id}`, colour };
+      })];
     });
-    // a new plot takes the selection
-    setFocusedId(id);
+    // the last new curve takes the selection
+    setFocusedId(added[added.length - 1].id);
   };
 
   const removePlot = (id: number) => {
@@ -374,11 +394,12 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     if (!autoPlotArmedRef.current) return;
     autoPlotArmedRef.current = false;
     if (!selection) return;
-    const already = plots.some((p) => p.source !== null
-      && p.source.startTime === selection.startTime
-      && p.source.endTime === selection.endTime
-      && p.source.tracks.length === selection.tracks.length
-      && p.source.tracks.every((t, i) => t.id === selection!.tracks[i].id));
+    // every curve the selection would make is already there
+    const already = sourcesOf(selection).every((src) => plots.some((p) => p.source !== null
+      && p.source.startTime === src.startTime
+      && p.source.endTime === src.endTime
+      && p.source.tracks.length === src.tracks.length
+      && p.source.tracks.every((t, i) => t.id === src.tracks[i].id)));
     if (!already) void plotSelection();
     // Only the open/close edge arms it — the selection is read at open
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -970,7 +991,10 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   {/* a line in the curve's colour on the graph's dark, the v2 design's swatch */}
                   <span className="plot-spectrum__swatch"><i style={{ background: p.colour }} /></span>
                   {/* a plotted curve is its number under the Curve heading; an imported one, its file's name */}
-                  {p.imported ? p.name : String(p.id)}
+                  {/* "3 · Drums": the curve's number and its track (2026-12-09 — the
+                      v2 frame shows the number alone; with a curve per track the
+                      name says which is which) */}
+                  {p.imported ? p.name : <>{p.id}<span className="plot-spectrum__curve-track"> · {tracksLabel(p.source!.tracks)}</span></>}
                   {/* an imported curve made with another algorithm cannot be re-plotted under this one */}
                   {p.imported && offGraph(p) && (
                     <small className="plot-spectrum__algorithm-note">{SPECTRUM_ALGORITHMS.find((a) => a.id === p.imported!.algorithm)?.label} only</small>
@@ -1053,6 +1077,13 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           const close = () => setMoreMenu(null);
           return (
             <ContextMenu isOpen onClose={close} x={moreMenu.x} y={moreMenu.y} portalTo={moreMenu.doc.body} className="plot-spectrum__more-menu">
+              <ContextMenuItem
+                label="Mix selected tracks into one curve"
+                checked={settings.mixTracks}
+                onClick={() => setSettings({ mixTracks: !settings.mixTracks })}
+                onClose={close}
+              />
+              <div className="context-menu-separator" role="separator" />
               <ContextMenuItem label="Reset zoom" disabled={!pannable} onClick={resetZoom} onClose={close} />
               <ContextMenuItem
                 label="Show all curves"

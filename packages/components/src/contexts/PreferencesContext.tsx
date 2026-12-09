@@ -171,7 +171,11 @@ export interface PreferencesState {
    *  Plot Spectrum spec's AC15). `windowFn` is the sandbox's WindowFunctionId;
    *  the window checks every field and falls back to the default for one it
    *  does not know */
-  plotSpectrumSettings: { algorithm?: string; size: number; windowFn: string; linear: boolean; grid: boolean };
+  plotSpectrumSettings: {
+    algorithm?: string; size: number; windowFn: string; linear: boolean; grid: boolean;
+    /** a selection across tracks summed into ONE curve (2026-12-09; absent = off: a curve per track) */
+    mixTracks?: boolean;
+  };
 
   // Spectral Display
   enableSpectralSelection: boolean;

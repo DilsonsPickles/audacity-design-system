@@ -374,3 +374,11 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   color: var(--ps-text-2);
   font-size: 11px;
 }
+
+/* the curve's track beside its number, "3 · Drums" (2026-12-09) */
+.plot-spectrum__curve-track {
+  color: var(--ps-text-2);
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

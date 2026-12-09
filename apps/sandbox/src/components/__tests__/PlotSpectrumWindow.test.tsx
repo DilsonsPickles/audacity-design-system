@@ -27,7 +27,9 @@ function renderWindow(selection: PlotSpectrumSource | null, region: Float32Array
 }
 
 const A: PlotSpectrumSource = { startTime: 300, endTime: 330, tracks: [{ id: 1, name: 'Track 1' }] };
-const B: PlotSpectrumSource = { startTime: 600, endTime: 616, tracks: [{ id: 1, name: 'Track 1' }, { id: 2, name: 'Track 2' }] };
+const B: PlotSpectrumSource = { startTime: 600, endTime: 616, tracks: [{ id: 2, name: 'Track 2' }] };
+// three tracks at once: one curve each, unless they are mixed (2026-12-09)
+const ABC: PlotSpectrumSource = { startTime: 10, endTime: 20, tracks: [{ id: 1, name: 'Drums', color: 'blue' }, { id: 2, name: 'Bass', color: 'violet' }, { id: 3, name: 'Vox', color: 'red' }] };
 
 describe('PlotSpectrumWindow', () => {
   it('with no selection there is nothing to plot', () => {
@@ -62,14 +64,14 @@ describe('PlotSpectrumWindow', () => {
     // the open auto-plotted A; a new selection is plotted by the button
     rerenderWith(B);
     fireEvent.click(plotButton());
-    expect(props.readRegion).toHaveBeenLastCalledWith([1, 2], 600, 616);
+    expect(props.readRegion).toHaveBeenLastCalledWith([2], 600, 616);
     const rows = document.querySelectorAll('[data-plot-row]');
     expect(rows).toHaveLength(2);
     // two curves: both filled, the fills fainter
     expect(document.querySelectorAll('[data-plot-fill][data-several]')).toHaveLength(2);
     expect(rows[0].textContent).toContain('0:05:00.00');
-    // the rows name no track (the v2 design): the selection bar does
-    expect(rows[1].textContent).not.toContain('2 tracks');
+    // the row names its curve's track
+    expect(rows[1].textContent).toContain('Track 2');
     expect(document.querySelectorAll('[data-plot-curve]')).toHaveLength(2);
   });
 
@@ -539,7 +541,7 @@ describe('the spectrum file', () => {
     // bins 1 … 511 of a 1024 window
     expect(lines.filter((l) => /^\d/.test(l))).toHaveLength(511);
     // the second file is the second curve
-    expect((await blobText(vi.mocked(downloadBlob).mock.calls[1][0])).split('\n')).toContain('# Track: Track 1, Track 2');
+    expect((await blobText(vi.mocked(downloadBlob).mock.calls[1][0])).split('\n')).toContain('# Track: Track 2');
   });
 
   it('a hidden curve is not exported; with every curve hidden, Export is dimmed', () => {
@@ -880,7 +882,7 @@ describe('the v2 layout', () => {
     const item = (label: string) => Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
       .find((i) => i.textContent?.includes(label)) as HTMLElement;
     expect(Array.from(document.querySelectorAll('.plot-spectrum__more-menu .context-menu-item-label')).map((l) => l.textContent))
-      .toEqual(['Reset zoom', 'Show all curves', 'Remove all curves']);
+      .toEqual(['Mix selected tracks into one curve', 'Reset zoom', 'Show all curves', 'Remove all curves']);
     fireEvent.click(item('Show all curves'));
     expect(document.querySelector('[data-plot-curve="1"]')).not.toBeNull();
     fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
@@ -916,10 +918,10 @@ describe('the v2 layout', () => {
     expect(document.querySelector('.plot-spectrum__legend')).toBeNull();
   });
 
-  it("a plotted curve's row shows its number beside a line swatch", () => {
+  it("a plotted curve's row shows its number and its track beside a line swatch", () => {
     renderWindow(A);
     const cell = document.querySelector('[data-plot-row="1"] .plot-spectrum__curve-cell') as HTMLElement;
-    expect(cell.textContent?.replace(/[-]/g, '')).toBe('1');
+    expect(cell.textContent?.replace(/[-]/g, '')).toBe('1 · Track 1');
     expect(cell.querySelector('.plot-spectrum__swatch i')).not.toBeNull();
   });
 
@@ -946,5 +948,62 @@ describe('the v2 layout', () => {
     renderWindow(A);
     const table = document.querySelector('[data-plot-table]') as HTMLElement;
     expect(table.style.getPropertyValue('--table-body-max-height')).toBe(`${4 * 41}px`);
+  });
+});
+
+// ONE CURVE PER TRACK (2026-12-09, "I think I'd rather have them added as
+// separate curves" — reversing the 2026-12-08 sum): a selection across
+// tracks plots each on its own, in its own colour; the tool row's ⋯ has
+// "Mix selected tracks into one curve" for the sum, remembered
+describe('several tracks', () => {
+  const rowText = (id: number) => (document.querySelector(`[data-plot-row="${id}"] .plot-spectrum__curve-cell`)?.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '');
+  const mixItem = () => Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
+    .find((i) => i.textContent?.includes('Mix selected tracks into one curve')) as HTMLElement;
+
+  it('a selection across three tracks plots three curves, each read alone, in its own colour and named after its track', () => {
+    const { props } = renderWindow(ABC);
+    expect(props.readRegion).toHaveBeenCalledWith([1], 10, 20);
+    expect(props.readRegion).toHaveBeenCalledWith([2], 10, 20);
+    expect(props.readRegion).toHaveBeenCalledWith([3], 10, 20);
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(3);
+    expect([1, 2, 3].map(rowText)).toEqual(['1 · Drums', '2 · Bass', '3 · Vox']);
+    expect(document.querySelector('[data-plot-curve="2"]')?.getAttribute('stroke')).toBe(lightTheme.audio.clip.violet.header);
+    expect(document.querySelector('[data-plot-curve="3"]')?.getAttribute('stroke')).toBe(lightTheme.audio.clip.red.header);
+    // the last is the selected one
+    expect(document.querySelector('[data-plot-row="3"][data-focused]')).not.toBeNull();
+  });
+
+  it('a reopen with the same selection adds no duplicates', () => {
+    const { rerenderWith } = renderWindow(ABC);
+    rerenderWith(ABC, false);
+    rerenderWith(ABC, true);
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(3);
+  });
+
+  it('with "Mix selected tracks into one curve" on, the tracks are summed into one curve, and the choice is remembered', () => {
+    renderWindow(A);
+    fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
+    fireEvent.click(mixItem());
+    expect(JSON.parse(localStorage.getItem('audacity-preferences')!).plotSpectrumSettings.mixTracks).toBe(true);
+    cleanup();
+    const again = renderWindow(ABC);
+    expect(again.props.readRegion).toHaveBeenCalledWith([1, 2, 3], 10, 20);
+    expect(again.props.readRegion).toHaveBeenCalledTimes(1);
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
+    expect(rowText(1)).toBe('1 · 3 tracks');
+  });
+
+  it('a track with no audio among several is named; the others are plotted', () => {
+    const readRegion = vi.fn((ids: (number | string)[]) => (ids[0] === 2 ? null : { samples: tone, sampleRate: 44100 }));
+    render(<PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={ABC} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>);
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(2);
+    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('No audio on Bass');
+  });
+
+  it('tracks of different sample rates plot side by side, each at its own rate', () => {
+    const readRegion = vi.fn((ids: (number | string)[]) => ({ samples: tone, sampleRate: ids[0] === 1 ? 44100 : 48000, rates: [ids[0] === 1 ? 44100 : 48000] }));
+    render(<PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={ABC} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>);
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(3);
+    expect(document.querySelector('[data-plot-selection]')?.textContent).not.toContain('same sample rate');
   });
 });
