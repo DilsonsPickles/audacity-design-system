@@ -218,6 +218,26 @@ export interface TransportToolsContextValue {
   hidden: boolean;
 }
 
+/**
+ * THE TOOLBAR'S MIC METERS READ THE MIC THEMSELVES (2026-12-09): the level is
+ * polled every animation frame, and the poll's state must live in the meter —
+ * held in TransportTools it re-rendered every dock, every frame, whenever the
+ * recording meter sat on a toolbar. One mic, so both rows read it; the tick is
+ * the recent peak (`useInputLevel`).
+ */
+type MicLevelSource = { getLevelDb?: () => number | null };
+type MicMeterLevels = 'levelLeft' | 'levelRight' | 'clippedLeft' | 'clippedRight' | 'recentPeakLeft' | 'recentPeakRight';
+
+function MicMeter({ getLevelDb, ...rest }: MicLevelSource & Omit<React.ComponentProps<typeof MasterMeter>, MicMeterLevels>) {
+  const { level, peak } = useInputLevel(getLevelDb, true);
+  return <MasterMeter {...rest} levelLeft={level} levelRight={level} clippedLeft={level >= 0} clippedRight={level >= 0} recentPeakLeft={peak} recentPeakRight={peak} />;
+}
+
+function MicMeterVertical({ getLevelDb, ...rest }: MicLevelSource & Omit<React.ComponentProps<typeof MasterMeterVertical>, MicMeterLevels>) {
+  const { level, peak } = useInputLevel(getLevelDb, true);
+  return <MasterMeterVertical {...rest} levelLeft={level} levelRight={level} clippedLeft={level >= 0} clippedRight={level >= 0} recentPeakLeft={peak} recentPeakRight={peak} />;
+}
+
 const TransportToolsContext = React.createContext<TransportToolsContextValue | null>(null);
 
 /** Which tools have a VERTICAL form (a left / right dock stacks them as
@@ -428,12 +448,10 @@ export function TransportTools({
   // menu — the volume button's pair for the input
   const [micMenu, setMicMenu] = React.useState<{ x: number; y: number } | null>(null);
   const closeMicMenu = React.useCallback(() => setMicMenu(null), []);
-  // The toolbar's own recording meter (orientation 'horizontal') reads the
-  // input a frame at a time, like the flyout and the vertical dock do.
-  const { level: micLevel, peak: micPeak } = useInputLevel(
-    getMicrophoneLevelDb,
-    recordingMeterOrientation !== 'flyout',
-  );
+  // The toolbar's own recording meter reads the input a frame at a time IN
+  // THE METER (MicMeter / MicMeterVertical below), never here: this
+  // component's context is read by every dock, so a per-frame state here
+  // re-rendered every toolbar on every frame (2026-12-09).
   // (`rect`: the docked vertical meter's own head button, which opens it)
   const toggleMicFlyout = (rect?: DOMRect) => {
     if (micFlyout) { setMicFlyout(null); return; }
@@ -715,17 +733,12 @@ export function TransportTools({
         if (orientation === 'vertical' && recordingMeterOrientation !== 'flyout') {
           return (
             <span ref={liveRef(micButtonRef)} style={VERTICAL_METER_SLOT_STYLE} data-docked-meter="recording">
-              <MasterMeterVertical
+              <MicMeterVertical
+                getLevelDb={getMicrophoneLevelDb}
                 size={verticalMeterSize}
                 icon="microphone"
                 settingsAriaLabel="Microphone level"
                 sliderAriaLabel="Microphone level"
-                levelLeft={micLevel}
-                levelRight={micLevel}
-                clippedLeft={micLevel >= 0}
-                clippedRight={micLevel >= 0}
-                recentPeakLeft={micPeak}
-                recentPeakRight={micPeak}
                 volume={microphoneGain}
                 onVolumeChange={onMicrophoneGainChange}
                 onSettingsMenu={(x, y, rect) => {
@@ -755,14 +768,9 @@ export function TransportTools({
                 slider is the input gain, the flyout's knob, so the two
                 move one value. */}
             {recordingMeterOrientation !== 'flyout' && (
-              <div style={METER_SLOT_STYLE}><MasterMeter
+              <div style={METER_SLOT_STYLE}><MicMeter
+                getLevelDb={getMicrophoneLevelDb}
                 resizable={false}
-                levelLeft={micLevel}
-                levelRight={micLevel}
-                clippedLeft={micLevel >= 0}
-                clippedRight={micLevel >= 0}
-                recentPeakLeft={micPeak}
-                recentPeakRight={micPeak}
                 volume={microphoneGain}
                 onVolumeChange={onMicrophoneGainChange}
                 ariaLabel="Microphone meter"

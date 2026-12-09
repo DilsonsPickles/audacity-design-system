@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, cleanup, fireEvent } from '@testing-library/react';
+import { render, cleanup, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { TransportToolbar, TransportTools, useTransportTools, transportToolMeta, type TransportToolbarProps, type Workspace } from '../TransportToolbar';
 import { ToolbarDock } from '../../ToolbarDock';
@@ -196,4 +196,40 @@ describe('the volume button opens the Playback meter flyout (2026-11-04)', () =>
     fireEvent.click(vertical);
     expect(onMeterOrientationChange).toHaveBeenCalledWith('vertical');
   });
+});
+
+describe('THE TOOLBAR\'S MIC METER READS THE MIC ITSELF (2026-12-09)', () => {
+  // The level was polled every frame at the top of TransportTools, whose
+  // context every dock reads — so with the recording meter on a toolbar,
+  // every toolbar re-rendered every frame, for as long as the app was open.
+  for (const region of ['top', 'left'] as const) {
+    it(`a reading re-draws the meter, not the docks (${region} dock)`, async () => {
+      let db = -50;
+      const getMicrophoneLevelDb = vi.fn(() => { db = db >= -10 ? -50 : db + 1; return db; });
+      let dockRenders = 0;
+      function Dock() {
+        const { renderTool, toolMeta } = useTransportTools();
+        dockRenders++;
+        return <ToolbarDock region={region} rows={[[{ id: 'meters', tools: ['microphone-levels'] }]]} renderTool={renderTool} toolMeta={toolMeta} />;
+      }
+      const { container } = render(
+        <ThemeProvider>
+          <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+            <TransportTools {...propsFor('classic', [])} recordingMeterOrientation="horizontal" getMicrophoneLevelDb={getMicrophoneLevelDb}><Dock /></TransportTools>
+          </AccessibilityProfileProvider>
+        </ThemeProvider>,
+      );
+      const fill = () => container.querySelector<HTMLElement>(region === 'top' ? '.master-meter__fill' : '.master-meter-vertical__bar-fill');
+      await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+      const rendersBefore = dockRenders;
+      const callsBefore = getMicrophoneLevelDb.mock.calls.length;
+      const styleBefore = fill()?.getAttribute('style');
+      await act(async () => { await new Promise((r) => setTimeout(r, 200)); });
+      // the mic was read, frame after frame, and the meter followed it …
+      expect(getMicrophoneLevelDb.mock.calls.length).toBeGreaterThan(callsBefore + 3);
+      expect(fill()?.getAttribute('style')).not.toBe(styleBefore);
+      // … and no dock re-rendered for it
+      expect(dockRenders).toBe(rendersBefore);
+    });
+  }
 });
