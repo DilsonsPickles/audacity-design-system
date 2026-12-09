@@ -2,6 +2,10 @@ import { useCallback } from 'react';
 import { TracksState, TracksAction } from '../contexts/TracksContext';
 import { saveProject, getProject, getProjects } from '../utils/projectDatabase';
 import { projectFilesApi, writeProjectFile, displayPath, untitledName } from '../utils/projectFileStore';
+import { settleWithin } from '../utils/settleWithin';
+
+/** How long a save waits for the Home thumbnail before going on without it */
+const THUMBNAIL_LIMIT_MS = 1500;
 import { toast } from '@audacity-ui/components';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 import { downloadProjectFile, readProjectFile, projectFileName } from '../lib/projectFile';
@@ -92,21 +96,21 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
   // + a thumbnail JPG into a single ZIP and triggers a browser download.
   // Also mirrors the latest state into IndexedDB so the home tab thumbnail
   // stays current.
-  // A thumbnail of the canvas for Home (best-effort)
-  const captureThumbnail = useCallback(async (): Promise<string | undefined> => {
-    if (!scrollContainerRef.current) return undefined;
-    try {
+  // A thumbnail of the canvas for Home — optional, and never waited on for
+  // long: the library that draws it does not finish in a hidden window
+  const captureThumbnail = useCallback((): Promise<string | undefined> => {
+    const element = scrollContainerRef.current;
+    if (!element) return Promise.resolve(undefined);
+    return settleWithin((async () => {
       const domtoimage = (await import('dom-to-image-more')).default;
-      return await domtoimage.toJpeg(scrollContainerRef.current, {
+      return domtoimage.toJpeg(element, {
         quality: 0.8,
         bgcolor: '#F5F5F7',
         width: 448,
         height: 252,
         style: { transform: 'scale(1)', transformOrigin: 'top left' },
       });
-    } catch {
-      return undefined;
-    }
+    })(), THUMBNAIL_LIMIT_MS);
   }, [scrollContainerRef]);
 
   // PROJECTS ARE FILES IN THE DESKTOP APP (2026-12-09): ⌘S writes the
