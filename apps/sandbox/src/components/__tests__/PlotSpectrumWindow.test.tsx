@@ -20,7 +20,7 @@ function renderWindow(selection: PlotSpectrumSource | null, region: Float32Array
   const utils = render(
     <PreferencesProvider><ThemeProvider><PlotSpectrumWindow {...props} /></ThemeProvider></PreferencesProvider>,
   );
-  const plotButton = () => Array.from(document.querySelectorAll('[data-plot-selection] button')).find((b) => b.textContent === 'Plot selection') as HTMLButtonElement;
+  const plotButton = () => Array.from(document.querySelectorAll('[data-plot-selection] button')).find((b) => b.textContent === 'Plot spectrum') as HTMLButtonElement;
   return { ...utils, props, plotButton, rerenderWith: (sel: PlotSpectrumSource | null, open = true) => utils.rerender(
     <PreferencesProvider><ThemeProvider><PlotSpectrumWindow {...props} selection={sel} isOpen={open} /></ThemeProvider></PreferencesProvider>,
   ) };
@@ -53,7 +53,7 @@ describe('PlotSpectrumWindow', () => {
 
   it('grid lines are on by default', () => {
     renderWindow(A);
-    const grid = document.querySelector('[role="checkbox"][aria-label="Grid lines"]');
+    const grid = document.querySelector('[role="checkbox"][aria-label="Show grid"]');
     expect(grid?.getAttribute('aria-checked')).toBe('true');
   });
 
@@ -68,7 +68,8 @@ describe('PlotSpectrumWindow', () => {
     // two curves: both filled, the fills fainter
     expect(document.querySelectorAll('[data-plot-fill][data-several]')).toHaveLength(2);
     expect(rows[0].textContent).toContain('0:05:00.00');
-    expect(rows[1].textContent).toContain('2 tracks');
+    // the rows name no track (the v2 design): the selection bar does
+    expect(rows[1].textContent).not.toContain('2 tracks');
     expect(document.querySelectorAll('[data-plot-curve]')).toHaveLength(2);
   });
 
@@ -127,23 +128,23 @@ describe('PlotSpectrumWindow', () => {
   // NO SELECT ACTION (2026-12-08, "we can remove the 'Select' functionality
   // where the User can press select to reselect the original selection"):
   // a row's actions are Remove and its ⋯ menu
-  it("a row has no Select action: Remove and the ⋯ menu", () => {
+  it("a row has no Select action: Remove, Export and the ⋯ menu", () => {
     renderWindow(A);
     // a single curve is filled
     expect(document.querySelector('[data-plot-fill="1"]')).not.toBeNull();
     const actions = document.querySelector('[data-plot-row="1"] .plot-spectrum__actions')!;
     expect(actions.querySelector('[data-plot-select]')).toBeNull();
-    expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Remove Plot 1', 'Plot 1 options']);
+    expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Remove Curve 1', 'Export Curve 1', 'Curve 1 options']);
   });
 
   it("can't be made smaller than it opened (AC9)", () => {
     renderWindow(A);
     const dialog = document.querySelector('.plot-spectrum-window') as HTMLElement;
-    dialog.getBoundingClientRect = () => ({ top: 50, bottom: 810, left: 100, right: 740, width: 640, height: 760, x: 100, y: 50, toJSON: () => ({}) });
-    fireEvent.mouseDown(dialog.querySelector('.dialog__resize-handle--right')!, { clientX: 740, clientY: 300 });
-    fireEvent.mouseMove(document, { clientX: 600, clientY: 300 });
+    dialog.getBoundingClientRect = () => ({ top: 50, bottom: 810, left: 100, right: 900, width: 800, height: 760, x: 100, y: 50, toJSON: () => ({}) });
+    fireEvent.mouseDown(dialog.querySelector('.dialog__resize-handle--right')!, { clientX: 900, clientY: 300 });
+    fireEvent.mouseMove(document, { clientX: 700, clientY: 300 });
     fireEvent.mouseUp(document);
-    expect(dialog.style.width).toBe('640px');
+    expect(dialog.style.width).toBe('800px');
     fireEvent.mouseDown(dialog.querySelector('.dialog__resize-handle--bottom')!, { clientX: 400, clientY: 810 });
     fireEvent.mouseMove(document, { clientX: 400, clientY: 600 });
     fireEvent.mouseUp(document);
@@ -160,12 +161,12 @@ describe('PlotSpectrumWindow', () => {
     const head = table.querySelector('.table__header-row')!;
     expect(head.getAttribute('role')).toBe('row');
     expect(Array.from(head.querySelectorAll('.table__header-cell')).map((c) => [c.getAttribute('role'), c.textContent]))
-      .toEqual(['Curve', 'Track', 'Start', 'Finish', 'Duration', 'Actions'].map((h) => ['columnheader', h]));
+      .toEqual(['Curve', 'Start time', 'Finish time', 'Duration', 'Actions'].map((h) => ['columnheader', h]));
     const rows = Array.from(table.querySelectorAll('.table__body .table__row')) as HTMLElement[];
     expect(rows.map((r) => r.getAttribute('data-plot-row'))).toEqual(['1', '2']);
     rows.forEach((r) => {
       expect(r.getAttribute('role')).toBe('row');
-      expect(r.querySelectorAll('.table__cell[role="cell"]')).toHaveLength(6);
+      expect(r.querySelectorAll('.table__cell[role="cell"]')).toHaveLength(5);
     });
     // the selected curve's row wears the table's selected look
     expect(rows[1].classList.contains('table__row--selected')).toBe(true);
@@ -182,7 +183,7 @@ describe('PlotSpectrumWindow', () => {
     renderWindow(A);
     const remove = document.querySelector('[data-plot-remove="1"]') as HTMLButtonElement;
     expect(remove.textContent).toBe('\uEF2C');
-    expect(remove.getAttribute('aria-label')).toBe('Remove Plot 1');
+    expect(remove.getAttribute('aria-label')).toBe('Remove Curve 1');
   });
 
   it("the row's trash and ⋯ are filled buttons, the toolbar's ToolButton", () => {
@@ -332,10 +333,11 @@ describe('PlotSpectrumWindow', () => {
     const row = (id: number) => document.querySelector(`[data-plot-row="${id}"]`) as HTMLElement;
     const curve = (id: number) => document.querySelector(`[data-plot-curve="${id}"]`);
     const fill = (id: number) => document.querySelector(`[data-plot-fill="${id}"]`);
-    const legend = () => Array.from(document.querySelectorAll('.plot-spectrum__legend li')).map((l) => l.textContent);
+    // no legend (the v2 design): the curves on the graph are the record
+    const onGraph = () => Array.from(document.querySelectorAll('[data-plot-curve]')).map((c) => c.getAttribute('data-plot-curve')).sort();
     const dbAxis = () => Array.from(document.querySelectorAll('.plot-spectrum__db-axis span')).map((s) => s.textContent);
     const db = dbAxis();
-    expect(eye(1).getAttribute('aria-label')).toBe('Hide Plot 1');
+    expect(eye(1).getAttribute('aria-label')).toBe('Hide Curve 1');
     expect(fill(2)?.hasAttribute('data-several')).toBe(true);
     // select plot 1, then hide it: the press on the eye is not a press on the row
     fireEvent.click(row(1));
@@ -345,8 +347,8 @@ describe('PlotSpectrumWindow', () => {
     expect(fill(1)).toBeNull();
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(2);
     expect(row(1).hasAttribute('data-hidden')).toBe(true);
-    expect(eye(1).getAttribute('aria-label')).toBe('Show Plot 1');
-    expect(legend()).toEqual(['Plot 2']);
+    expect(eye(1).getAttribute('aria-label')).toBe('Show Curve 1');
+    expect(onGraph()).toEqual(['2']);
     // hiding the selected curve hands the selection to the next row, and the one curve left is drawn as a lone curve is
     expect(selectedRows()).toEqual(['2']);
     expect(fill(2)?.hasAttribute('data-several')).toBe(false);
@@ -368,7 +370,7 @@ describe('PlotSpectrumWindow', () => {
     fireEvent.click(eye(2));
     expect(selectedRows()).toEqual(['2']);
     fireEvent.click(eye(1));
-    expect(legend()).toEqual(['Plot 1', 'Plot 2']);
+    expect(onGraph()).toEqual(['1', '2']);
   });
 
   it('the readout gives the CURSOR and the PEAK: where the pointer is, and the summit the dot is on (2026-12-08)', () => {
@@ -487,13 +489,13 @@ describe('PlotSpectrumWindow — the spec\'s settings', () => {
     pick('1024', '4096');
     pick('Hann window', 'Gaussian window (a=2.5)');
     fireEvent.click(document.querySelector('[role="checkbox"][aria-label="Linear frequency scale"]') as HTMLElement);
-    fireEvent.click(document.querySelector('[role="checkbox"][aria-label="Grid lines"]') as HTMLElement);
+    fireEvent.click(document.querySelector('[role="checkbox"][aria-label="Show grid"]') as HTMLElement);
     cleanup();
     renderWindow(A);
     expect(triggers()).toContain('4096');
     expect(triggers()).toContain('Gaussian window (a=2.5)');
     expect(checked('Linear frequency scale')).toBe(true);
-    expect(checked('Grid lines')).toBe(false);
+    expect(checked('Show grid')).toBe(false);
   });
 
   it('tracks of different sample rates are not plotted together, and the window says why (AC16)', () => {
@@ -528,7 +530,7 @@ describe('the spectrum file', () => {
     rerenderWith(B);
     fireEvent.click(plotButton());
     fireEvent.click(footerButton('Export'));
-    expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Plot 1.txt', 'Plot 2.txt']);
+    expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Curve 1.txt', 'Curve 2.txt']);
     const lines = (await blobText(vi.mocked(downloadBlob).mock.calls[0][0])).split('\n');
     expect(lines).toContain('# Track: Track 1');
     expect(lines).toContain('# Start (s): 300.000000');
@@ -547,7 +549,7 @@ describe('the spectrum file', () => {
     fireEvent.click(plotButton());
     fireEvent.click(document.querySelector('[data-plot-eye="1"]')!);
     fireEvent.click(footerButton('Export'));
-    expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Plot 2.txt']);
+    expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Curve 2.txt']);
     fireEvent.click(document.querySelector('[data-plot-eye="2"]')!);
     expect(footerButton('Export').disabled).toBe(true);
   });
@@ -560,11 +562,11 @@ describe('the spectrum file', () => {
     return (async () => {
       const spectrum = computeSpectrum(tone, 44100, 1024, 'hann');
       const body = spectrumExportText(spectrum, { sampleRate: 44100, size: 1024, windowFn: 'hann', linear: false });
-      fireEvent.change(input, { target: { files: [new File([body], 'Plot 1.txt'), new File([body], 'mix: final.txt')] } });
+      fireEvent.change(input, { target: { files: [new File([body], 'Curve 1.txt'), new File([body], 'mix: final.txt')] } });
       await waitFor(() => expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(3));
       fireEvent.click(footerButton('Export'));
       // a name a file system refuses has its characters replaced
-      expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Plot 1.txt', 'Plot 1 (2).txt', 'mix- final.txt']);
+      expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Curve 1.txt', 'Curve 1 (2).txt', 'mix- final.txt']);
     })();
   });
 
@@ -572,13 +574,14 @@ describe('the spectrum file', () => {
     renderWindow(A);
     const spectrum = computeSpectrum(tone, 44100, 4096, 'blackman');
     const file = new File([spectrumExportText(spectrum, { sampleRate: 44100, size: 4096, windowFn: 'blackman', linear: true, track: 'Reference', startTime: 2, endTime: 4 })], 'reference mix.txt', { type: 'text/plain' });
-    expect(footerButton('Import…')).toBeTruthy();
+    // Import is the toolbar's download button, not a footer button (the v2 design)
+    expect(footerButton('Import…')).toBeUndefined();
+    expect(document.querySelector('[data-plot-import]')?.getAttribute('aria-label')).toBe('Import');
     const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [file] } });
     await waitFor(() => expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(2));
     const row = document.querySelector('[data-plot-row="2"]')!;
     expect(row.textContent).toContain('reference mix');
-    expect(row.textContent).toContain('Reference');
     // the imported curve is the selected one, on the graph
     expect(document.querySelector('[data-plot-curve="2"][data-focused]')).toBeTruthy();
     // the window takes the file's settings, so the curves compare fairly
@@ -691,8 +694,10 @@ describe('the graph from the keyboard', () => {
     const cursor = document.querySelector('[data-plot-cursor-reading]') as HTMLElement;
     const peak = document.querySelector('[data-plot-peak-reading]') as HTMLElement;
     const text = graph().getAttribute('aria-valuetext')!;
-    expect(text).toContain(`Cursor ${cursor.querySelectorAll('span')[0].textContent}, ${Number(cursor.dataset.db).toFixed(1)} dB`);
-    expect(text).toContain(`Peak ${peak.querySelectorAll('span')[0].textContent}, ${Number(peak.dataset.db).toFixed(1)} dB`);
+    // the strip reads "Cursor: <place> = <level>"; the value text "Cursor <place>, <level>"
+    const place = (el: HTMLElement) => el.textContent!.replace(/^\w+:\s*/, '').replace(/ = .*$/, '');
+    expect(text).toContain(`Cursor ${place(cursor)}, ${Number(cursor.dataset.db).toFixed(1)} dB`);
+    expect(text).toContain(`Peak ${place(peak)}, ${Number(peak.dataset.db).toFixed(1)} dB`);
     // from the keyboard the cursor sits on the line, so its level is the curve's there
     expect(Math.abs(Number(cursor.dataset.db) - Number(peak.dataset.db))).toBeLessThan(150);
   });
@@ -703,7 +708,7 @@ describe('the graph from the keyboard', () => {
     fireEvent.click(plotButton());
     act(() => { graph().focus(); });
     key('ArrowRight');
-    expect(graph().getAttribute('aria-valuetext')!.startsWith('Plot 2: Cursor')).toBe(true);
+    expect(graph().getAttribute('aria-valuetext')!.startsWith('Curve 2: Cursor')).toBe(true);
   });
 
   it('the keys stay with the graph, and leaving it takes the keyboard cursor away', () => {
@@ -774,7 +779,7 @@ describe('the algorithms', () => {
     fireEvent.mouseMove(graph(), { clientX: 46, clientY: 300 });
     const peak = document.querySelector('[data-plot-peak-reading]') as HTMLElement;
     expect(Math.abs(Number(peak.dataset.lag) - 0.001)).toBeLessThan(2 / 44100);
-    expect(peak.textContent).toMatch(/^Peak0\.0010 s \(\d+ Hz, [A-G]#?\d\)-?\d+\.\d{3}$/);
+    expect(peak.textContent).toMatch(/^Peak: 0\.0010 s \(\d+ Hz, [A-G]#?\d\) = -?\d+\.\d{3}$/);
     expect(peak.textContent).not.toContain('dB');
   });
 
@@ -820,11 +825,126 @@ describe('a reading that takes a moment', () => {
         <PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} readRegion={readRegion} osWindow={false} />
       </ThemeProvider></PreferencesProvider>,
     );
-    const plotButton = () => Array.from(document.querySelectorAll('[data-plot-selection] button')).find((b) => b.textContent === 'Plot selection') as HTMLButtonElement;
+    const plotButton = () => Array.from(document.querySelectorAll('[data-plot-selection] button')).find((b) => b.textContent === 'Plot spectrum') as HTMLButtonElement;
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
     expect(plotButton().disabled).toBe(true);
     await act(async () => { resolve({ samples: tone, sampleRate: 44100 }); });
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
     expect(plotButton().disabled).toBe(false);
+  });
+});
+
+// THE V2 LAYOUT (2026-12-09, the Figma "Plot spectrum v2 — 8 curves,
+// scrolling table", 44 - Analyzers 16780:4443 — "Yes, build it", keeping the
+// row's eye and colour menu, which the frame does not draw)
+describe('the v2 layout', () => {
+  const order = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('reads settings → tool row → graph → readout strip → table, top to bottom', () => {
+    renderWindow(A);
+    const settings = document.querySelector('.plot-spectrum__settings')!;
+    const bar = document.querySelector('.plot-spectrum__bar')!;
+    const graph = document.querySelector('[data-plot-spectrum-graph]')!;
+    const strip = document.querySelector('[data-plot-readout-strip]')!;
+    const table = document.querySelector('[data-plot-table]')!;
+    expect(order(settings, bar)).toBe(true);
+    expect(order(bar, graph)).toBe(true);
+    expect(order(graph, strip)).toBe(true);
+    expect(order(strip, table)).toBe(true);
+    // each setting's label sits beside its dropdown, in one row
+    expect(Array.from(settings.querySelectorAll('label > span:first-child')).map((s) => s.textContent)).toEqual(['Algorithm', 'Function', 'Size']);
+  });
+
+  it("the tool row: Show grid, then Linear frequency scale; zoom in, zoom out, Import and ⋯ on the right", () => {
+    renderWindow(A);
+    const bar = document.querySelector('.plot-spectrum__bar')!;
+    expect(Array.from(bar.querySelectorAll('[role="checkbox"]')).map((c) => c.getAttribute('aria-label'))).toEqual(['Show grid', 'Linear frequency scale']);
+    expect(Array.from(bar.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))).toEqual(['Zoom in', 'Zoom out', 'Import', 'More options']);
+    expect(bar.querySelector('[data-plot-import] [data-drawn-icon="import"]')).not.toBeNull();
+  });
+
+  it('Import in the tool row opens the file picker', () => {
+    renderWindow(A);
+    const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
+    const click = vi.spyOn(input, 'click');
+    fireEvent.click(document.querySelector('[data-plot-import]') as HTMLElement);
+    expect(click).toHaveBeenCalled();
+  });
+
+  it('the tool row ⋯ offers Reset zoom, Show all curves and Remove all curves', () => {
+    const { plotButton, rerenderWith } = renderWindow(A);
+    rerenderWith(B);
+    fireEvent.click(plotButton());
+    fireEvent.click(document.querySelector('[data-plot-eye="1"]') as HTMLElement);
+    fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
+    const item = (label: string) => Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
+      .find((i) => i.textContent?.includes(label)) as HTMLElement;
+    expect(Array.from(document.querySelectorAll('.plot-spectrum__more-menu .context-menu-item-label')).map((l) => l.textContent))
+      .toEqual(['Reset zoom', 'Show all curves', 'Remove all curves']);
+    fireEvent.click(item('Show all curves'));
+    expect(document.querySelector('[data-plot-curve="1"]')).not.toBeNull();
+    fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
+    fireEvent.click(item('Remove all curves'));
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
+  });
+
+  it('the readout is a strip under the graph, always there: "Cursor:" and "Peak:" with a dash until the pointer is on the graph', () => {
+    renderWindow(A);
+    const strip = () => document.querySelector('[data-plot-readout-strip]') as HTMLElement;
+    expect(strip().textContent).toBe('Cursor:—Peak:—');
+    const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+    graph.getBoundingClientRect = () => ({ left: 0, top: 0, right: 560, bottom: 320, width: 560, height: 320, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.mouseMove(graph, { clientX: 200, clientY: 200 });
+    expect(strip().querySelector('[data-plot-cursor-reading]')!.textContent).toMatch(/^Cursor:\s*\d.*Hz \(.+\) = -?\d+\.\d dB$/);
+    expect(strip().querySelector('[data-plot-peak-reading]')!.textContent).toMatch(/^Peak:\s*\d.*Hz \(.+\) = -?\d+\.\d dB$/);
+    // not pinned in the graph any more
+    expect(graph.querySelector('[data-plot-readout]')).toBeNull();
+    fireEvent.mouseLeave(graph);
+    expect(strip().textContent).toBe('Cursor:—Peak:—');
+  });
+
+  it('both axes carry tick marks at their labels', () => {
+    renderWindow(A);
+    expect(document.querySelectorAll('.plot-spectrum__db-axis [data-tick]').length)
+      .toBe(document.querySelectorAll('.plot-spectrum__db-axis span').length);
+    expect(document.querySelectorAll('.plot-spectrum__hz-axis [data-tick]').length)
+      .toBe(document.querySelectorAll('.plot-spectrum__hz-axis span').length);
+  });
+
+  it('the graph has no legend: the table is the key', () => {
+    renderWindow(A);
+    expect(document.querySelector('.plot-spectrum__legend')).toBeNull();
+  });
+
+  it("a plotted curve's row shows its number beside a line swatch", () => {
+    renderWindow(A);
+    const cell = document.querySelector('[data-plot-row="1"] .plot-spectrum__curve-cell') as HTMLElement;
+    expect(cell.textContent?.replace(/[-]/g, '')).toBe('1');
+    expect(cell.querySelector('.plot-spectrum__swatch i')).not.toBeNull();
+  });
+
+  it("a row's Export saves that curve alone", () => {
+    vi.mocked(downloadBlob).mockClear();
+    const { plotButton, rerenderWith } = renderWindow(A);
+    rerenderWith(B);
+    fireEvent.click(plotButton());
+    const exp = document.querySelector('[data-plot-export="2"]') as HTMLButtonElement;
+    expect(exp.textContent).toBe('');
+    fireEvent.click(exp);
+    expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Curve 2.txt']);
+    // the press is the button's, not the row's
+    expect(document.querySelector('[data-plot-row="2"][data-focused]')).not.toBeNull();
+  });
+
+  it('the footer is Export and Done', () => {
+    renderWindow(A);
+    const footer = document.querySelector('.plot-spectrum-window .footer') as HTMLElement;
+    expect(Array.from(footer.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Export', 'Done']);
+  });
+
+  it('the table shows four rows before it scrolls', () => {
+    renderWindow(A);
+    const table = document.querySelector('[data-plot-table]') as HTMLElement;
+    expect(table.style.getPropertyValue('--table-body-max-height')).toBe(`${4 * 41}px`);
   });
 });

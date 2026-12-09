@@ -70,6 +70,7 @@ export type IconName =
   | 'star'
   | 'star-filled'
   | 'headphones'
+  | 'import'
   | 'track-fit-height'
   | 'refresh'
   | 'check'
@@ -158,6 +159,7 @@ const ICON_MAP: Record<IconName, string> = {
   star: '',
   'star-filled': '',
   headphones: '',
+  import: '',
   refresh: '\uF358',
   check: '\uEF31',
   /* Plain magnifier (the zoom-in/out glyphs carry +/- marks) \u2014 the
@@ -232,6 +234,10 @@ const STAR = 'M8.00 2.00L9.62 6.18L14.09 6.42L10.62 9.25L11.76 13.58L8.00 11.15L
 const DRAWN_ICONS: Partial<Record<IconName, React.ReactNode>> = {
   star: <svg {...svgProps}><path d={STAR} /></svg>,
   'star-filled': <svg {...svgProps} fill="currentColor"><path d={STAR} /></svg>,
+  /** Import (Plot spectrum v2's tool row, 2026-12-09): the font's export
+   *  glyph (EF24, an arrow up out of a tray) mirrored — the arrow comes down
+   *  into the tray; the font has no download glyph */
+  import: <svg {...svgProps}><path d="M2.5 9.5V13.5H13.5V9.5" /><path d="M8 2.5V10.5M5 7.5L8 10.5L11 7.5" /></svg>,
   /** Hear files as they are selected (the Files panel, 2026-12-01) */
   headphones: <svg {...svgProps}><path d="M2.5 10.5V8A5.5 5.5 0 0 1 13.5 8V10.5M2.5 9.5H4.5V13.5H3.5A1 1 0 0 1 2.5 12.5ZM13.5 9.5H11.5V13.5H12.5A1 1 0 0 0 13.5 12.5Z" /></svg>,
   'track-collapse': (

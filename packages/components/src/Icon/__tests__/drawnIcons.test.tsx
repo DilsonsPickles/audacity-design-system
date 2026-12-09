@@ -29,6 +29,17 @@ describe('drawn icons — the track-height pair (2026-10-22)', () => {
     }
   });
 
+  // IMPORT (2026-12-09, Plot spectrum v2's tool row): the font has the
+  // export glyph (an arrow up out of a tray, EF24) and no download, so its
+  // mirror — an arrow down into the tray — is drawn
+  it('import is drawn: an arrow down into a tray', () => {
+    expect(isDrawnIcon('import')).toBe(true);
+    const { container } = render(<Icon name="import" />);
+    const svg = container.querySelector('svg')!;
+    expect(svg.getAttribute('stroke')).toBe('currentColor');
+    expect(svg.querySelectorAll('path').length).toBeGreaterThanOrEqual(2);
+  });
+
   it('a font icon is still the glyph, with no drawing', () => {
     expect(isDrawnIcon('play')).toBe(false);
     const { container } = render(<Icon name="play" />);

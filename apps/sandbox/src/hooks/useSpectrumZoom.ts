@@ -35,6 +35,8 @@ export interface SpectrumZoom {
   span: { start: number; share: number };
   /** move what shows to start at `start` (0–1) of the axis, the same amount showing (the scrollbar) */
   scrollFrequency: (start: number) => void;
+  /** both axes back to how the graph opens (the double-click's reset, for a menu) */
+  resetZoom: () => void;
 }
 
 /** A press on one of the graph's scrollbars is the bar's, not the graph's */
@@ -240,7 +242,14 @@ export function useSpectrumZoom({
   );
   const closest = view !== null && span.share <= (1 / MAX_FREQUENCY_ZOOM) * (1 + 1e-6);
 
+  /** both axes back to how the graph opens — the double-click's, for a menu */
+  const resetZoom = React.useCallback(() => {
+    live.current = { ...live.current, view: null };
+    setStored(null);
+    live.current.onDbReset();
+  }, []);
+
   return {
-    fMin: view?.min ?? fullMin, fMax: view?.max ?? fullMax, zoomed: view !== null, closest, zoomFrequency, span, scrollFrequency,
+    fMin: view?.min ?? fullMin, fMax: view?.max ?? fullMax, zoomed: view !== null, closest, zoomFrequency, span, scrollFrequency, resetZoom,
   };
 }

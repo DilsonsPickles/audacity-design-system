@@ -109,19 +109,27 @@ function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: 
   };
 }
 
-/** the graph's width before it has been measured */
-/** The curves' table: its columns (no width = takes the room left) and
- *  the body's height — it hugs its rows, six (the table's 40px rows and
- *  their 1px lines) before it scrolls ("the table is now way too tall"). */
+/** The curves' table, the v2 design's (2026-12-09): its columns (no width =
+ *  takes the room left — the design's are 150 each) and the body's height —
+ *  it hugs its rows, FOUR (the table's 40px rows and their 1px lines) before
+ *  it scrolls. No Track column: the selection bar names the track. */
 const PLOT_TABLE_COLUMNS: { name: string; width?: number }[] = [
   { name: 'Curve' },
-  { name: 'Track', width: 96 },
-  { name: 'Start', width: 92 },
-  { name: 'Finish', width: 92 },
-  { name: 'Duration', width: 76 },
-  { name: 'Actions', width: 76 }, // two 28px buttons, 4px apart, the cell's 8px either side
+  { name: 'Start time', width: 140 },
+  { name: 'Finish time', width: 140 },
+  { name: 'Duration', width: 120 },
+  { name: 'Actions', width: 116 }, // three 28px buttons, 4px apart, the cell's 8px either side
 ];
-const PLOT_TABLE_MAX_BODY = 6 * 41;
+const PLOT_TABLE_MAX_BODY = 4 * 41;
+
+/** The window opens at the v2 frame's size, 800 × 868 — shorter on a screen
+ *  that cannot hold it (a 13-inch laptop's), never under the 760 the OS
+ *  window's least height is (main.cjs) */
+const OPEN_WIDTH = 800;
+const OPEN_HEIGHT = 868;
+const openHeight = () => (typeof window === 'undefined' ? OPEN_HEIGHT : Math.min(OPEN_HEIGHT, Math.max(760, (window.screen?.availHeight || OPEN_HEIGHT) - 40)));
+
+/** the graph's width before it has been measured */
 
 const DEFAULT_GRAPH_W = 560;
 /** the graph's height before it has been measured, and its least */
@@ -247,6 +255,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // the row's ⋯ menu: which plot, where, and in which document (the OS
   // window's menu must stay in its window — ContextMenu.portalTo)
   const [colourMenu, setColourMenu] = React.useState<{ id: number; x: number; y: number; doc: Document } | null>(null);
+  // the tool row's ⋯ menu
+  const [moreMenu, setMoreMenu] = React.useState<{ x: number; y: number; doc: Document } | null>(null);
 
   // THE PLOT'S COLOUR IS THE TRACK'S (2026-11-17, "the plot color [should]
   // match the track color"): a palette name resolved to its clip-header
@@ -318,7 +328,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       const colour = clipHex[source.tracks[0]?.color ?? '']
         ?? PLOT_COLOURS.find((c) => !used.has(c))
         ?? PLOT_COLOURS[(id - 1) % PLOT_COLOURS.length];
-      return [...ps, { id, name: `Plot ${id}`, colour, source, samples, sampleRate: region.sampleRate }];
+      return [...ps, { id, name: `Curve ${id}`, colour, source, samples, sampleRate: region.sampleRate }];
     });
     // a new plot takes the selection
     setFocusedId(id);
@@ -381,10 +391,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // plotted with in '#' lines above the table (utils/spectrumFile.ts), named
   // after the curve. A curve hidden by its eye is left out, and with every
   // curve hidden Export is dimmed. It wrote every curve into one CSV until then.
-  const exportVisible = () => {
+  // A ROW'S EXPORT saves that curve alone (the v2 design's row action, 2026-12-09)
+  const exportPlots = (list: Plot[]) => {
     const taken = new Set<string>();
     const names: string[] = [];
-    for (const p of shown) {
+    for (const p of list) {
       const spectrum = spectra.get(p.id)!;
       const meta: SpectrumFileMeta = p.imported
         ? {
@@ -417,6 +428,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       names.length === 1 ? `Downloads/${names[0]}` : `Downloads/${names[0]} and ${names.length - 1} more`,
     );
   };
+  const exportVisible = () => exportPlots(shown);
 
   // IMPORT BRINGS CURVES BACK (2026-12-08, the spec's "save a spectrum and
   // compare it later" row): each file chosen — several at once, so a set
@@ -446,7 +458,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       used.add(colour);
       added.push({
         id,
-        name: files[i].name.replace(/\.[^.]+$/, '') || `Plot ${id}`,
+        name: files[i].name.replace(/\.[^.]+$/, '') || `Curve ${id}`,
         colour,
         source: null,
         sampleRate: read.sampleRate,
@@ -482,7 +494,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // the stretch of each axis that shows: all of it, until a scroll or a
   // pinch over the graph zooms in (useSpectrumZoom)
   const dbPanFrom = React.useRef(dbView);
-  const { fMin, fMax, zoomed, closest, zoomFrequency, span, scrollFrequency } = useSpectrumZoom({
+  const { fMin, fMax, zoomed, closest, zoomFrequency, span, scrollFrequency, resetZoom } = useSpectrumZoom({
     graphEl,
     dbAxisEl,
     full: correlation ? { min: 0, max: lagMax } : { min: linear ? 0 : LOG_MIN_HZ, max: nyquist },
@@ -666,10 +678,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     <DialogFooter
       primaryText="Done"
       secondaryText="Export"
-      tertiaryText="Import…"
       onPrimaryClick={onClose}
       onSecondaryClick={exportVisible}
-      onTertiaryClick={() => importInputRef.current?.click()}
       secondaryDisabled={shown.length === 0}
     />
   );
@@ -695,7 +705,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             <span className="plot-spectrum__none">None — select some audio in the project</span>
           )}
           <span className="plot-spectrum__spacer" />
-          <Button variant="secondary" size="small" disabled={!selection || reading} onClick={() => { void plotSelection(); }}>Plot selection</Button>
+          <Button variant="secondary" size="small" disabled={!selection || reading} onClick={() => { void plotSelection(); }}>Plot spectrum</Button>
       </div>
   );
 
@@ -714,19 +724,55 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             if (files.length > 0) void importFiles(files);
           }}
         />
+        {/* THE SETTINGS LEAD (the v2 design, 2026-12-09): one row in a well above
+            the graph, each label beside its dropdown — the input before the output */}
+        <div className="plot-spectrum__settings">
+          <label>
+            <span>Algorithm</span>
+            <Dropdown
+              value={algorithm}
+              options={SPECTRUM_ALGORITHMS.map((a) => ({ value: a.id, label: a.label, disabled: !a.built }))}
+              onChange={(v) => setAlgorithm(v as SpectrumAlgorithmId)}
+            />
+          </label>
+          <label>
+            <span>Function</span>
+            <Dropdown value={windowFn} options={WINDOW_FUNCTIONS.map((w) => ({ value: w.id, label: w.label }))} onChange={(v) => setWindowFn(v as WindowFunctionId)} />
+          </label>
+          <label>
+            <span>Size</span>
+            <Dropdown value={String(size)} options={SPECTRUM_SIZES.map((s) => ({ value: String(s), label: String(s) }))} onChange={(v) => setSize(Number(v))} />
+          </label>
+        </div>
+
+        {/* THE TOOL ROW (the v2 design, 2026-12-09): Show grid, then Linear
+            frequency scale; the magnifiers, Import (the toolbar's download
+            arrow — it left the footer) and ⋯ on the right */}
         <div className="plot-spectrum__bar">
+          <LabeledCheckbox label="Show grid" checked={grid} onChange={setGrid} />
           {/* a correlation's lag axis is always linear: the choice is a spectrum's */}
           <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} disabled={correlation} />
-          <LabeledCheckbox label="Grid lines" checked={grid} onChange={setGrid} />
           <span className="plot-spectrum__spacer" />
           <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={zoomIn} disabled={closerRange === undefined && closest} />
           <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={zoomOut} disabled={widerRange === undefined && !zoomed} />
+          <ToolButton icon="import" ariaLabel="Import" data-plot-import onClick={() => importInputRef.current?.click()} />
+          <ToolButton
+            icon="menu"
+            ariaLabel="More options"
+            data-plot-more
+            aria-haspopup="menu"
+            aria-expanded={moreMenu !== null}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setMoreMenu({ x: r.left, y: r.bottom + 2, doc: e.currentTarget.ownerDocument });
+            }}
+          />
         </div>
 
         <div className="plot-spectrum__graph-wrap">
           <div className="plot-spectrum__db-axis" ref={setDbAxisEl} aria-hidden>
             {dbTicks.map((d) => (
-              <span key={d} style={{ top: dbToY(d) }}>{correlation ? formatLevelTick(d) : <>{d}<small>dB</small></>}</span>
+              <span key={d} style={{ top: dbToY(d) }}>{correlation ? formatLevelTick(d) : <>{d}<small>dB</small></>}<i data-tick /></span>
             ))}
           </div>
           <div
@@ -813,17 +859,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               />
             )}
             {plots.length === 0 && (
-              <p className="plot-spectrum__empty">Make a selection, then press Plot selection</p>
+              <p className="plot-spectrum__empty">Make a selection, then press Plot spectrum</p>
             )}
-            {shown.length > 0 && (
-              <ul className="plot-spectrum__legend" aria-label="Curves">
-                {shown.map((p) => (
-                  <li key={p.id}>
-                    <i style={{ background: p.colour }} />{p.name}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {/* NO LEGEND (the v2 design): the table's swatches are the key */}
             {cursorReading && peakNear && readoutPlot && (() => {
               const yPct = (db: number) => (Math.max(0, Math.min(graphH, dbToY(db))) / graphH) * 100;
               // the DOT marks the nearest peak of the drawn line
@@ -835,67 +873,46 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                       colour (the CSS), the dot says which curve it is on */}
                   <span className="plot-spectrum__peak-line" data-plot-peak-line style={{ left: `${(peakNear.x / graphW) * 100}%` }} />
                   <span className="plot-spectrum__line-dot" data-plot-line-dot style={{ left: `${(peakNear.x / graphW) * 100}%`, top: `${yPct(peakNear.db)}%`, background: readoutPlot.colour }} />
-                  <div
-                    className="plot-spectrum__readout plot-spectrum__readout--pinned"
-                    data-plot-readout
-                    // PINNED TO THE GRAPH (2026-11-17, "can we please try
-                    // pinning the coordinates to the graph rather than have
-                    // them follow the cursor?" — a trial, after an hour on
-                    // the cursor): the graph's top-left corner, the legend
-                    // holding the top-right; the pointer (or the keyboard's line) and the dot mark
-                    // the place, the readout holds still to be read
-                  >
-                    <span
-                      className="plot-spectrum__reading"
-                      data-plot-cursor-reading
-                      data-hz={correlation ? 1 / cursorReading.hz : cursorReading.hz}
-                      data-lag={correlation ? cursorReading.hz : undefined}
-                      data-db={cursorReading.db}
-                    >
-                      <b>Cursor</b>
-                      <span>{placeText(cursorReading.hz)}</span>
-                      <span>{levelText(cursorReading.db)}</span>
-                    </span>
-                    <span
-                      className="plot-spectrum__reading"
-                      data-plot-peak-reading
-                      data-hz={correlation ? 1 / peakNear.hz : peakNear.hz}
-                      data-lag={correlation ? peakNear.hz : undefined}
-                      data-db={peakNear.db}
-                    >
-                      <b>Peak</b>
-                      <span>{placeText(peakNear.hz)}</span>
-                      <span>{levelText(peakNear.db)}</span>
-                    </span>
-                  </div>
                 </>
               );
             })()}
           </div>
           <div className="plot-spectrum__hz-axis" aria-hidden>
             {hzTicks.map((h) => (
-              <span key={h} style={{ left: `${(hzToX(h) / graphW) * 100}%` }}>{correlation ? <>{+h.toPrecision(6)}<small>s</small></> : <>{formatHzTick(h)}<small>Hz</small></>}</span>
+              <span key={h} style={{ left: `${(hzToX(h) / graphW) * 100}%` }}>{correlation ? <>{+h.toPrecision(6)}<small>s</small></> : <>{formatHzTick(h)}<small>Hz</small></>}<i data-tick /></span>
             ))}
           </div>
         </div>
 
-        <div className="plot-spectrum__settings">
-          <label>
-            <span>Algorithm</span>
-            <Dropdown
-              value={algorithm}
-              options={SPECTRUM_ALGORITHMS.map((a) => ({ value: a.id, label: a.label, disabled: !a.built }))}
-              onChange={(v) => setAlgorithm(v as SpectrumAlgorithmId)}
-            />
-          </label>
-          <label>
-            <span>Function</span>
-            <Dropdown value={windowFn} options={WINDOW_FUNCTIONS.map((w) => ({ value: w.id, label: w.label }))} onChange={(v) => setWindowFn(v as WindowFunctionId)} />
-          </label>
-          <label>
-            <span>Size</span>
-            <Dropdown value={String(size)} options={SPECTRUM_SIZES.map((s) => ({ value: String(s), label: String(s) }))} onChange={(v) => setSize(Number(v))} />
-          </label>
+        {/* THE READOUT IS A STRIP UNDER THE GRAPH (the v2 design, 2026-12-09 —
+            it was pinned in the graph's top-left corner, a trial since
+            2026-11-17): CURSOR, the pointer's (or the keyboard's) place and
+            the level at its height; PEAK, the summit the dot is on. Always
+            drawn, a dash in each half off the graph, so nothing moves */}
+        <div className="plot-spectrum__readout-strip" data-plot-readout-strip data-plot-readout={cursorReading && peakNear ? '' : undefined}>
+          {cursorReading && peakNear ? (
+            <>
+              <span
+                className="plot-spectrum__reading"
+                data-plot-cursor-reading
+                data-hz={correlation ? 1 / cursorReading.hz : cursorReading.hz}
+                data-lag={correlation ? cursorReading.hz : undefined}
+                data-db={cursorReading.db}
+              ><b>Cursor:</b> {placeText(cursorReading.hz)} = {levelText(cursorReading.db)}</span>
+              <span
+                className="plot-spectrum__reading"
+                data-plot-peak-reading
+                data-hz={correlation ? 1 / peakNear.hz : peakNear.hz}
+                data-lag={correlation ? peakNear.hz : undefined}
+                data-db={peakNear.db}
+              ><b>Peak:</b> {placeText(peakNear.hz)} = {levelText(peakNear.db)}</span>
+            </>
+          ) : (
+            <>
+              <span className="plot-spectrum__reading"><b>Cursor:</b>—</span>
+              <span className="plot-spectrum__reading"><b>Peak:</b>—</span>
+            </>
+          )}
         </div>
 
         {/* THE DESIGN SYSTEM'S TABLE, the plugin manager's (2026-12-08,
@@ -950,7 +967,10 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     aria-label={`${p.hidden ? 'Show' : 'Hide'} ${p.name}`}
                     onClick={(e) => { e.stopPropagation(); togglePlotHidden(p.id); }}
                   >{p.hidden ? '\uEF54' : '\uEF53'}</button>
-                  <i className="plot-spectrum__swatch" style={{ background: p.colour }} />{p.name}
+                  {/* a line in the curve's colour on the graph's dark, the v2 design's swatch */}
+                  <span className="plot-spectrum__swatch"><i style={{ background: p.colour }} /></span>
+                  {/* a plotted curve is its number under the Curve heading; an imported one, its file's name */}
+                  {p.imported ? p.name : String(p.id)}
                   {/* an imported curve made with another algorithm cannot be re-plotted under this one */}
                   {p.imported && offGraph(p) && (
                     <small className="plot-spectrum__algorithm-note">{SPECTRUM_ALGORITHMS.find((a) => a.id === p.imported!.algorithm)?.label} only</small>
@@ -962,14 +982,13 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   const end = p.source?.endTime ?? p.imported?.endTime;
                   return (
                     <>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[1].width}>{p.source ? tracksLabel(p.source.tracks) : (p.imported?.track ?? '—')}</TableCell>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[2].width}>{start !== undefined ? formatPlotTime(start) : '—'}</TableCell>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[3].width}>{end !== undefined ? formatPlotTime(end) : '—'}</TableCell>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[4].width}>{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</TableCell>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[1].width}>{start !== undefined ? formatPlotTime(start) : '—'}</TableCell>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[2].width}>{end !== undefined ? formatPlotTime(end) : '—'}</TableCell>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[3].width}>{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</TableCell>
                     </>
                   );
                 })()}
-                <TableCell role="cell" width={PLOT_TABLE_COLUMNS[5].width} className="plot-spectrum__actions">
+                <TableCell role="cell" width={PLOT_TABLE_COLUMNS[4].width} className="plot-spectrum__actions">
                   {/* FILLED BUTTONS, the toolbar's ToolButton (2026-12-08,
                       "make the delete and options button actual buttons
                       with bgs") */}
@@ -978,6 +997,12 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     data-plot-remove={p.id}
                     ariaLabel={`Remove ${p.name}`}
                     onClick={(e) => { e.stopPropagation(); removePlot(p.id); }}
+                  />
+                  <ToolButton
+                    icon="export"
+                    data-plot-export={p.id}
+                    ariaLabel={`Export ${p.name}`}
+                    onClick={(e) => { e.stopPropagation(); exportPlots([p]); }}
                   />
                   <ToolButton
                     icon="menu"
@@ -1022,6 +1047,29 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           );
         })()}
 
+        {/* THE TOOL ROW'S ⋯ (the v2 design draws it, not its items — my
+            call, 2026-12-09): what acts on the graph or every curve at once */}
+        {moreMenu && (() => {
+          const close = () => setMoreMenu(null);
+          return (
+            <ContextMenu isOpen onClose={close} x={moreMenu.x} y={moreMenu.y} portalTo={moreMenu.doc.body} className="plot-spectrum__more-menu">
+              <ContextMenuItem label="Reset zoom" disabled={!pannable} onClick={resetZoom} onClose={close} />
+              <ContextMenuItem
+                label="Show all curves"
+                disabled={!plots.some((p) => p.hidden)}
+                onClick={() => setPlots((ps) => ps.map((p) => (p.hidden ? { ...p, hidden: false } : p)))}
+                onClose={close}
+              />
+              <ContextMenuItem
+                label="Remove all curves"
+                disabled={plots.length === 0}
+                onClick={() => { setPlots([]); setFocusedId(null); }}
+                onClose={close}
+              />
+            </ContextMenu>
+          );
+        })()}
+
       </div>
   );
 
@@ -1034,7 +1082,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // that blocks the popup.
   if (osWindow && !popupBlocked) {
     return (
-      <PopoutPanel title="Plot spectrum" width={672} height={760} frame="dialog" os={os} onClose={onClose} onBlocked={() => setPopupBlocked(true)}>
+      <PopoutPanel title="Plot spectrum" width={OPEN_WIDTH} height={openHeight()} frame="dialog" os={os} onClose={onClose} onBlocked={() => setPopupBlocked(true)}>
         {selectionBar}
         <div className="dialog__body plot-spectrum-body">{body}</div>
         {footer}
@@ -1052,7 +1100,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       loopTab
       closeOnClickOutside={false}
       className="plot-spectrum-window"
-      width={640}
+      width={OPEN_WIDTH}
       minHeight={0}
       // AC9: never smaller than it opened, as the OS window (main.cjs)
       minSizeIsOpeningSize
