@@ -283,13 +283,12 @@ export interface TracksState {
   // Stores track view modes before spectrogram overlay was applied
   viewModesBeforeOverlay: (('waveform' | 'spectrogram' | 'split') | undefined)[] | null;
   cutMode: CutMode; // 'split' or 'ripple'
-  // Recording state
+  // Recording state. The mic's METER is not here: it is read 60 times a
+  // second and lives in utils/recordingMeterStore.ts, so a reading re-renders
+  // the one track header that shows it and nothing else (2026-12-09).
   isRecording: boolean;
   recordingTrackIndex: number | null;
   recordingStartTime: number; // Timestamp when recording started
-  recordingMeterLevel: number; // 0-100, current meter level during recording
-  recordingPeakLevel: number; // 0-100, peak level during recording
-  recordingRecentPeak: number; // 0-100, the meter's held recent peak (3 s)
   // Track last selected clip for shift-click range selection
   lastSelectedClip: { trackIndex: number; clipId: number } | null;
   // Master effects chain (applied to all tracks)
@@ -398,7 +397,6 @@ export type TracksAction =
   | { type: 'SET_CUT_MODE'; payload: CutMode }
   | { type: 'START_RECORDING'; payload: { trackIndex: number } }
   | { type: 'STOP_RECORDING' }
-  | { type: 'UPDATE_RECORDING_METERS'; payload: { level: number; peak: number; recentPeak?: number } }
   // Track effects actions
   | { type: 'ADD_TRACK_EFFECT'; payload: { trackIndex: number; effect: Effect } }
   | { type: 'UPDATE_TRACK_EFFECT'; payload: { trackIndex: number; effectIndex: number; updates: Partial<Effect> } }
@@ -469,9 +467,6 @@ export const initialState: TracksState = {
   isRecording: false,
   recordingTrackIndex: null,
   recordingStartTime: 0,
-  recordingMeterLevel: 0,
-  recordingPeakLevel: 0,
-  recordingRecentPeak: 0,
   lastSelectedClip: null,
   masterEffects: [],
   masterEffectsEnabled: true,

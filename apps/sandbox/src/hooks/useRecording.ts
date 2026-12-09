@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { RecordingManager } from '../utils/RecordingManager';
 import { toast } from '@audacity-ui/components';
 import { buildClipWaveforms } from '../utils/clipWaveforms';
+import { recordingMeters } from '../utils/recordingMeterStore';
 import type { TracksState, TracksAction } from '../contexts/TracksContext';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 
@@ -39,7 +40,6 @@ export function useRecording(options: UseRecordingOptions): UseRecordingReturn {
   const { state, dispatch, audioManagerRef, recordingManagerRef, rollInTimeEnabled = false, rollInTime = 3 } = options;
 
   const [isMicMonitoring, setIsMicMonitoring] = useState(false);
-  const [_micWaveformData, setMicWaveformData] = useState<number[]>([]);
   const [recordingClipId, setRecordingClipId] = useState<number | null>(null);
   const [punchPointPosition, setPunchPointPosition] = useState<number | null>(null);
   const rollInTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -59,20 +59,18 @@ export function useRecording(options: UseRecordingOptions): UseRecordingReturn {
       try {
         // Create recording manager for monitoring
         recordingManagerRef.current = new RecordingManager({
+          // THE METER GOES TO ITS OWN STORE, NOT THE TRACKS STATE (2026-12-09):
+          // 60 readings a second through the reducer re-rendered the whole
+          // app for one meter's bar. Only with a focused track: that track's
+          // header is where the mic's meter shows.
           onMeterUpdate: (level, peak, recentPeak) => {
-            // Only update if we have a focused track
-            if (focusedTrackRef.current !== null) {
-              dispatch({
-                type: 'UPDATE_RECORDING_METERS',
-                payload: { level, peak, recentPeak }
-              });
-            }
+            if (focusedTrackRef.current !== null) recordingMeters.set(level, peak, recentPeak);
           },
           onPlayheadUpdate: () => {}, // Not used during monitoring
           onRecordingComplete: () => {}, // Not used during monitoring
-          onWaveformUpdate: (waveformData) => {
-            setMicWaveformData(waveformData);
-          },
+          // No onWaveformUpdate: nothing draws the mic's live waveform, and
+          // asking for it ran a 30-a-second loop that set unused state (so
+          // re-rendered the app) for as long as the mic was open
         });
 
         await recordingManagerRef.current.startMonitoring();
@@ -109,10 +107,7 @@ export function useRecording(options: UseRecordingOptions): UseRecordingReturn {
     // Create a new recording manager with proper callbacks
     recordingManagerRef.current = new RecordingManager({
       onMeterUpdate: (level, peak, recentPeak) => {
-        dispatch({
-          type: 'UPDATE_RECORDING_METERS',
-          payload: { level, peak, recentPeak }
-        });
+        recordingMeters.set(level, peak, recentPeak);
       },
       onPlayheadUpdate: (position) => {
         dispatch({
@@ -186,18 +181,10 @@ export function useRecording(options: UseRecordingOptions): UseRecordingReturn {
           try {
             recordingManagerRef.current = new RecordingManager({
               onMeterUpdate: (level, peak, recentPeak) => {
-                if (focusedTrackRef.current !== null) {
-                  dispatch({
-                    type: 'UPDATE_RECORDING_METERS',
-                    payload: { level, peak, recentPeak }
-                  });
-                }
+                if (focusedTrackRef.current !== null) recordingMeters.set(level, peak, recentPeak);
               },
               onPlayheadUpdate: () => {},
               onRecordingComplete: () => {},
-              onWaveformUpdate: (waveformData) => {
-                setMicWaveformData(waveformData);
-              },
             });
 
             await recordingManagerRef.current.startMonitoring();
@@ -208,9 +195,6 @@ export function useRecording(options: UseRecordingOptions): UseRecordingReturn {
         };
 
         restartMonitoring();
-      },
-      onWaveformUpdate: (waveformData) => {
-        setMicWaveformData(waveformData);
       },
       onRecordingWaveformUpdate: (waveformData, waveformRms, sampleRate) => {
         // Calculate duration from sample count and sample rate
@@ -248,6 +232,7 @@ export function useRecording(options: UseRecordingOptions): UseRecordingReturn {
     const fail = async (error: unknown, clipAdded: boolean) => {
       micAutoRequestBlocked = true;
       dispatch({ type: 'STOP_RECORDING' });
+      recordingMeters.reset();
       if (clipAdded) dispatch({ type: 'DELETE_CLIP', payload: { trackIndex: recordingTrackIndex, clipId } });
       setRecordingClipId(null);
       const shell = window.electronShell;
@@ -374,11 +359,13 @@ export function useRecording(options: UseRecordingOptions): UseRecordingReturn {
           // Set playhead to the punch point and begin recording
           dispatch({ type: 'SET_PLAYHEAD_POSITION', payload: punchPoint });
           dispatch({ type: 'START_RECORDING', payload: { trackIndex: recordingTrackIndex } });
+          recordingMeters.reset();
           await startRecordingAtPosition(recordingTrackIndex, punchPoint);
         }, actualRollDuration * 1000);
       } else {
         // Standard recording: start immediately at the current playhead
         dispatch({ type: 'START_RECORDING', payload: { trackIndex: recordingTrackIndex } });
+        recordingMeters.reset();
         await startRecordingAtPosition(recordingTrackIndex, punchPoint);
       }
     }
@@ -393,6 +380,7 @@ export function useRecording(options: UseRecordingOptions): UseRecordingReturn {
       if (recordingManagerRef.current) await recordingManagerRef.current.stopRecording();
     } finally {
       dispatch({ type: 'STOP_RECORDING' });
+      recordingMeters.reset();
     }
     setPunchPointPosition(null);
     preRecordPlayheadRef.current = null;

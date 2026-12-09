@@ -8,7 +8,7 @@ import type { FilePlacement } from '../files/planPlacement';
 import { MarketplaceModal, type MarketplaceEffect } from './MarketplaceModal';
 import { EffectPickerMenu } from './EffectPickerMenu';
 import { useMuseHub } from '../contexts/MuseHubContext';
-import { TrackControlSidePanel, TrackControlPanel, TimelineRuler, PlayheadCursor, VerticalRulerPanel, CustomScrollbar, TrackType, ThemeProvider, RulerFlyout, useTabOrder, useAccessibilityProfile, useEditingBehaviorPrefs, useAppearancePrefs, useGeneralPrefs, DockPanel, ContextMenu, ContextMenuItem, type PanelHeaderTab } from '@audacity-ui/components';
+import { TrackControlSidePanel, TimelineRuler, PlayheadCursor, VerticalRulerPanel, CustomScrollbar, TrackType, ThemeProvider, RulerFlyout, useTabOrder, useAccessibilityProfile, useEditingBehaviorPrefs, useAppearancePrefs, useGeneralPrefs, DockPanel, ContextMenu, ContextMenuItem, type PanelHeaderTab } from '@audacity-ui/components';
 import type { SpectrogramScale, WaveformRulerFormat, ThemeTokens } from '@audacity-ui/components';
 import { trackColourEdge } from '../utils/trackColourEdge';
 import type { EnvelopePointStyleKey } from '@audacity-ui/core';
@@ -33,6 +33,7 @@ import { usePlayback } from '../contexts/PlaybackContext';
 import { useLoopRegionContext } from '../contexts/LoopRegionContext';
 import { buildNewTrack, buildDuplicatedTracks } from '../utils/trackManagement';
 import { DockZoneOverlay, DOCK_ZONE_SIZE, sideBand } from './editor/DockZoneOverlay';
+import { MeteredTrackControlPanel } from './editor/MeteredTrackControlPanel';
 import { LoopRegionStalks } from './editor/LoopRegionStalks';
 import { PunchPointIndicator } from './editor/PunchPointIndicator';
 import { PlaybackStartIndicator } from './editor/PlaybackStartIndicator';
@@ -1181,7 +1182,7 @@ export function EditorLayout(props: EditorLayoutProps) {
             }
 
             return (
-              <TrackControlPanel
+              <MeteredTrackControlPanel
                 key={track.id}
                 trackName={track.name}
                 trackType={trackType}
@@ -1219,43 +1220,18 @@ export function EditorLayout(props: EditorLayoutProps) {
                 isFocused={state.focusedTrackIndex === index}
                 containerFocused={containerFocusedTrack === index}
                 onContainerFocusChange={(hasFocus) => handleTrackContainerFocusChange(index, hasFocus)}
-                meterLevel={
-                  state.isRecording && state.recordingTrackIndex === index
-                    ? state.recordingMeterLevel
-                    : isMicMonitoring && state.focusedTrackIndex === index
-                      ? state.recordingMeterLevel
-                      : isPlaying
-                        ? trackMeterLevels.get(index) || 0
-                        : 0
+                // THE MIC'S METER COMES FROM ITS STORE, in the row that shows
+                // it (2026-12-09): the recording track, or the focused track
+                // while the mic is monitored. Every other row gets the
+                // playback meter, as before.
+                micMeter={
+                  (state.isRecording && state.recordingTrackIndex === index)
+                  || (isMicMonitoring && state.focusedTrackIndex === index)
                 }
-                meterLevelLeft={
-                  state.isRecording && state.recordingTrackIndex === index
-                    ? state.recordingMeterLevel
-                    : isMicMonitoring && state.focusedTrackIndex === index
-                      ? state.recordingMeterLevel
-                      : isPlaying
-                        ? trackMeterLevels.get(index) || 0
-                        : 0
-                }
-                meterLevelRight={
-                  state.isRecording && state.recordingTrackIndex === index
-                    ? state.recordingMeterLevel
-                    : isMicMonitoring && state.focusedTrackIndex === index
-                      ? state.recordingMeterLevel
-                      : isPlaying
-                        ? trackMeterLevels.get(index) || 0
-                        : 0
-                }
-                meterRecentPeak={
-                  state.isRecording && state.recordingTrackIndex === index
-                    ? state.recordingRecentPeak
-                    : isMicMonitoring && state.focusedTrackIndex === index
-                      ? state.recordingRecentPeak
-                      : isPlaying
-                        ? trackMeterPeaks.get(index)
-                        : undefined
-                }
-                meterClipped={state.recordingPeakLevel > 100}
+                meterLevel={isPlaying ? trackMeterLevels.get(index) || 0 : 0}
+                meterLevelLeft={isPlaying ? trackMeterLevels.get(index) || 0 : 0}
+                meterLevelRight={isPlaying ? trackMeterLevels.get(index) || 0 : 0}
+                meterRecentPeak={isPlaying ? trackMeterPeaks.get(index) : undefined}
                 meterStyle="default"
                 onMuteToggle={(e) => onTrackMuteToggle(e, index, track)}
                 onSoloToggle={(e) => onTrackSoloToggle(e, index, track)}

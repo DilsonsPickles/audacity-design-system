@@ -52,7 +52,7 @@ export const ACTION_DOMAIN: Record<TracksAction['type'], Domain> = {
   SET_PLAYHEAD_POSITION: 'view', SET_CUT_MODE: 'view', SET_CANVAS_SNAP: 'view',
 
   // recording
-  START_RECORDING: 'recording', STOP_RECORDING: 'recording', UPDATE_RECORDING_METERS: 'recording',
+  START_RECORDING: 'recording', STOP_RECORDING: 'recording',
 
   // midi
   SET_PIANO_ROLL_OPEN: 'midi', SET_PIANO_ROLL_SNAP: 'midi', SET_PIANO_ROLL_TIME_BASIS: 'midi',

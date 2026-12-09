@@ -1,3 +1,4 @@
+import { recordingMeters } from '../utils/recordingMeterStore';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { createMeterBallistics, dbToMeterPercent, meterPercentToDb, type MeterBallistics } from '../utils/meterBallistics';
 import { effectiveTrackMuted } from '../utils/trackFolders';
@@ -421,6 +422,7 @@ export function usePlaybackControls(options: UsePlaybackControlsOptions): UsePla
         await recordingManagerRef.current.stopRecording();
       } finally {
         dispatch({ type: 'STOP_RECORDING' });
+        recordingMeters.reset();
       }
     }
 
