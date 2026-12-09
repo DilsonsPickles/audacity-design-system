@@ -10,6 +10,8 @@ import type { SpectrogramScale } from '@audacity-ui/components';
 import { saveProject, getProject, getProjects, updateProject, deleteProject } from './utils/projectDatabase';
 import { projectFilesApi } from './utils/projectFileStore';
 import { useUnsavedProjects } from './hooks/useUnsavedProjects';
+import { useAudioRecovery } from './hooks/useAudioRecovery';
+import { forgetProjectAudio } from './utils/audioRecovery';
 import { SaveChangesDialog, type SaveChangesChoice } from './components/SaveChangesDialog';
 // import { TimeSelectionContextMenu } from './components/TimeSelectionContextMenu';
 import { useTracks } from './contexts/useTracks';
@@ -1235,6 +1237,9 @@ function CanvasDemoContent() {
     const loadProjects = async () => {
       const projects = await getProjects();
       setIndexedDBProjects(projects);
+      // Recovery audio of projects that no longer exist goes (the desktop app)
+      // (never on an empty list: a list that failed to load reads as empty)
+      if (projects.length > 0) void projectFilesApi()?.recoveryPrune?.(projects.map((p) => p.id)).catch(() => undefined);
     };
     loadProjects();
   }, []);
@@ -1246,6 +1251,8 @@ function CanvasDemoContent() {
   const projectUsesFile = projectFilesApi() !== null && !isCloudProject
     && !!(currentProjectEntry?.filePath || currentProjectEntry?.untitled);
 
+  // The draft's other half (the desktop app): audio in no file yet
+  useAudioRecovery({ currentProjectId, tracks: state.tracks, audioManagerRef, isRecording: state.isRecording, enabled: !isCloudProject });
   useProjectAutoSave({
     currentProjectId,
     tracks: state.tracks,
@@ -1485,6 +1492,9 @@ function CanvasDemoContent() {
     if (!entry) return;
     if (entry.untitled) await deleteProject(id);
     else await updateProject(id, (row) => ({ ...row, unsaved: false, data: undefined }));
+    // The audio made since the last save goes with the changes
+    forgetProjectAudio(id);
+    await projectFilesApi()?.recoveryClear?.(id).catch(() => undefined);
     await refreshProjects();
   }).current;
   const requestCloseProject = React.useRef(async (id: string): Promise<boolean> => {

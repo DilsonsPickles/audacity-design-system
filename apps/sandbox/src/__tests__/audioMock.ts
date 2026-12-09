@@ -53,6 +53,8 @@ function requiredReturns(): Record<string, (...args: unknown[]) => unknown> {
     getIsPaused: () => false,
     getClipBuffer: () => undefined,
     exportBuffersAsWav: () => new Map<string, ArrayBuffer>(),
+    clipBufferIds: () => [] as string[],
+    exportClipBufferAsWav: () => null,
     mixdown: async () => ({ blob: new Blob(), duration: 0, waveformData: [] as number[] }),
     generateTone: async () => ({
       buffer: {} as AudioBuffer,

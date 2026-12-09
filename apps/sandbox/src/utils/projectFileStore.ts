@@ -1,5 +1,6 @@
 import { buildProjectFile, readProjectFile } from '../lib/projectFile';
 import { getProject, saveProject, updateProject, type StoredProject } from './projectDatabase';
+import { markClipAudioSafe } from './audioRecovery';
 
 /**
  * PROJECTS ARE FILES IN THE DESKTOP APP (2026-12-09, "can't we just write
@@ -65,6 +66,9 @@ export async function writeProjectFile(
   if (!updated) {
     await saveProject(saved({ id, title: written.name, dateCreated: Date.now(), dateModified: Date.now(), isCloudProject: false }));
   }
+  // The audio is in the file now: the recovery folder gives it up
+  markClipAudioSafe(id, Object.keys(content.audioBuffers));
+  await api.recoveryClear?.(id).catch(() => undefined);
   return written;
 }
 
@@ -74,8 +78,13 @@ export async function writeProjectFile(
 export async function loadLocalProject(id: string): Promise<StoredProject | null> {
   const project = await getProject(id);
   const api = projectFilesApi();
-  if (!project || !api || !project.filePath) return project;
-  const bundle = await readProjectFile(bytesToBlob(await api.read(project.filePath)));
+  if (!project || !api) return project;
+  const opened = project.filePath ? await fromFile(api, project, project.filePath) : project;
+  return withRecoveredAudio(api, opened);
+}
+
+async function fromFile(api: ProjectFilesApi, project: StoredProject, filePath: string): Promise<StoredProject> {
+  const bundle = await readProjectFile(bytesToBlob(await api.read(filePath)));
   if (project.unsaved && project.data?.tracks) {
     return { ...project, data: { ...project.data, audioBuffers: bundle.audioBuffers } };
   }
@@ -88,6 +97,25 @@ export async function loadLocalProject(id: string): Promise<StoredProject | null
       playheadPosition: bundle.playheadPosition,
       audioBuffers: bundle.audioBuffers,
     },
+  };
+}
+
+/** THE RECOVERY FOLDER (2026-12-09; utils/audioRecovery.ts): the audio made
+ *  since the project's file was last written — or all of it, for a project
+ *  with no file — joins what the project opens with. Every clip the project
+ *  opens with audio for is then SAFE: nothing writes it to the folder again. */
+async function withRecoveredAudio(api: ProjectFilesApi, project: StoredProject): Promise<StoredProject> {
+  const recovered = await api.recoveryRead?.(project.id).catch(() => []) ?? [];
+  const audioBuffers: Record<string, ArrayBuffer> = { ...(project.data?.audioBuffers ?? {}) };
+  for (const clip of recovered) {
+    const copy = new Uint8Array(clip.bytes);
+    audioBuffers[clip.clipId] = copy.buffer;
+  }
+  markClipAudioSafe(project.id, Object.keys(audioBuffers));
+  if (recovered.length === 0) return project;
+  return {
+    ...project,
+    data: { tracks: [], playheadPosition: 0, ...(project.data ?? {}), audioBuffers },
   };
 }
 

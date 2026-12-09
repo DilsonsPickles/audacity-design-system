@@ -5,6 +5,7 @@ import { getAllEffects } from '@audacity-ui/core';
 import { useTracksDispatch } from '../contexts/useTracks';
 import { getProjects, deleteProject } from '../utils/projectDatabase';
 import { loadLocalProject, displayPath, projectFilesApi } from '../utils/projectFileStore';
+import { forgetProjectAudio } from '../utils/audioRecovery';
 import { deleteProject as adieuDeleteProject } from '../lib/adieu-client';
 import type { AdieuProjectSummary } from '../lib/adieu-client';
 import { loadCloudProjectAsStored } from '../utils/cloudProjects';
@@ -206,6 +207,9 @@ export function useProjectLifecycle(options: UseProjectLifecycleOptions): UsePro
       await projectFilesApi()?.forget(filePath).catch(() => undefined);
       toast.info('Removed from recent projects', `${displayPath(filePath)} is still on disk`);
     }
+    // …and nothing is kept for it in the recovery folder
+    forgetProjectAudio(projectId);
+    await projectFilesApi()?.recoveryClear?.(projectId).catch(() => undefined);
     await Promise.allSettled([
       deleteProject(projectId),
       isCloud ? adieuDeleteProject(projectId) : Promise.resolve(),

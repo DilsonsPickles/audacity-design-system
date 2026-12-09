@@ -3,6 +3,7 @@ import { TracksState, TracksAction } from '../contexts/TracksContext';
 import { saveProject, getProject, getProjects } from '../utils/projectDatabase';
 import { projectFilesApi, writeProjectFile, displayPath, untitledName } from '../utils/projectFileStore';
 import { settleWithin } from '../utils/settleWithin';
+import { audioClipIds } from '../utils/audioRecovery';
 
 /** How long a save waits for the Home thumbnail before going on without it */
 const THUMBNAIL_LIMIT_MS = 1500;
@@ -132,9 +133,16 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
         filePath = picked.path;
       }
       await beforeWrite?.();
+      // The file holds THIS project's audio: the engine holds every open
+      // project's, and each clip is encoded only if it is one of ours
       const audioBuffers: Record<string, ArrayBuffer> = {};
-      const exported = audioManagerRef.current?.exportBuffersAsWav();
-      if (exported) for (const [clipId, wavData] of exported) audioBuffers[clipId] = wavData;
+      const manager = audioManagerRef.current;
+      if (manager) {
+        for (const clipId of audioClipIds(state.tracks)) {
+          const wav = manager.exportClipBufferAsWav(clipId);
+          if (wav) audioBuffers[clipId] = wav;
+        }
+      }
       const written = await writeProjectFile(api, currentProjectId, filePath, {
         tracks: state.tracks,
         masterEffects: state.masterEffects,

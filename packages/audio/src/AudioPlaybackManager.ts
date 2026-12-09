@@ -345,6 +345,19 @@ export class AudioPlaybackManager {
    * Export all audio buffers as WAV ArrayBuffers for persistence.
    * Returns a map of clipId -> WAV ArrayBuffer.
    */
+  /** The ids of the clips whose audio is held */
+  clipBufferIds(): string[] {
+    return [...this.audioBuffers.keys()];
+  }
+
+  /** One clip's audio as a WAV — null when none is held under that id.
+   *  (The recovery folder writes a new clip's audio once, 2026-12-09;
+   *  exportBuffersAsWav encodes every clip of every open project.) */
+  exportClipBufferAsWav(clipId: string | number): ArrayBuffer | null {
+    const buffer = this.audioBuffers.get(String(clipId));
+    return buffer ? audioBufferToWav(buffer) : null;
+  }
+
   exportBuffersAsWav(): Map<string, ArrayBuffer> {
     const result = new Map<string, ArrayBuffer>();
     for (const [clipId, buffer] of this.audioBuffers) {

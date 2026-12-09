@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { clearAllProjects, getProject, saveProject, updateProject } from '../projectDatabase';
 import { writeProjectFile, loadLocalProject, displayPath, untitledName, bytesToBlob, type ProjectFilesApi } from '../projectFileStore';
 import { readProjectFile } from '../../lib/projectFile';
+import { clipsNeedingRecovery, forgetProjectAudio } from '../audioRecovery';
 
 // A project's file, from the page's side (2026-12-09): the bridge is the
 // main process's — here it is a map of paths to bytes.
@@ -17,11 +18,20 @@ const api: ProjectFilesApi = {
   forget: async () => {},
   reveal: async () => {},
 };
+// …and the recovery folder: project id → clip id → bytes
+const recovery = new Map<string, Map<string, Uint8Array>>();
+const withRecovery: ProjectFilesApi = {
+  ...api,
+  recoveryWrite: async (projectId, clipId, bytes) => { (recovery.get(projectId) ?? recovery.set(projectId, new Map()).get(projectId)!).set(clipId, bytes); },
+  recoveryRead: async (projectId) => [...(recovery.get(projectId) ?? [])].map(([clipId, bytes]) => ({ clipId, bytes })),
+  recoveryClear: async (projectId) => { recovery.delete(projectId); },
+  recoveryPrune: async () => 0,
+};
 const wav = () => new Uint8Array([1, 2, 3, 4]).buffer;
 const content = (tracks: unknown[]) => ({ tracks, masterEffects: [], playheadPosition: 2, audioBuffers: { '7': wav() } });
 const row = (id: string) => ({ id, title: 'Untitled', dateCreated: 1, dateModified: 1, isCloudProject: false, untitled: true });
 
-beforeEach(async () => { disk.clear(); await clearAllProjects(); window.electronProjectFiles = api; });
+beforeEach(async () => { disk.clear(); recovery.clear(); forgetProjectAudio('p'); await clearAllProjects(); window.electronProjectFiles = api; });
 afterEach(() => { delete window.electronProjectFiles; });
 
 describe('a project\'s file', () => {
@@ -87,5 +97,53 @@ describe('a project\'s file', () => {
     expect(displayPath('/Volumes/Disk/Song.audacityweb')).toBe('/Volumes/Disk/Song.audacityweb');
     expect(untitledName([])).toBe('Untitled');
     expect(untitledName(['Untitled', 'Untitled 2', 'Song'])).toBe('Untitled 3');
+  });
+
+  // THE RECOVERY FOLDER (2026-12-09): audio in no project file yet
+  describe('with the recovery folder', () => {
+    beforeEach(() => { window.electronProjectFiles = withRecovery; });
+    const take = new Uint8Array([9, 9]);
+
+    it('a project never saved to a file opens with the audio kept for it', async () => {
+      await saveProject({ ...row('p'), data: { tracks: [{ id: 1, clips: [{ id: 50 }] }], playheadPosition: 0 } });
+      await withRecovery.recoveryWrite!('p', '50', take);
+      const opened = await loadLocalProject('p');
+      expect(new Uint8Array(opened!.data!.audioBuffers!['50'])).toEqual(take);
+      expect(opened?.data?.tracks).toHaveLength(1);
+    });
+
+    it('an unsaved project with a file opens with the file\'s audio AND what was recorded since', async () => {
+      await saveProject(row('p'));
+      await writeProjectFile(withRecovery, 'p', '/music/Song.audacityweb', content([{ id: 1, clips: [{ id: 7 }] }]));
+      await updateProject('p', (r) => ({ ...r, unsaved: true, data: { tracks: [{ id: 1, clips: [{ id: 7 }, { id: 50 }] }], playheadPosition: 0 } }));
+      await withRecovery.recoveryWrite!('p', '50', take);
+      const opened = await loadLocalProject('p');
+      expect(Object.keys(opened!.data!.audioBuffers!).sort()).toEqual(['50', '7']);
+      expect(new Uint8Array(opened!.data!.audioBuffers!['50'])).toEqual(take);
+    });
+
+    it('what a project opens with is not written to the folder again', async () => {
+      await saveProject({ ...row('p'), data: { tracks: [{ id: 1, clips: [{ id: 50 }] }], playheadPosition: 0 } });
+      await withRecovery.recoveryWrite!('p', '50', take);
+      const opened = await loadLocalProject('p');
+      expect(clipsNeedingRecovery('p', opened!.data!.tracks, ['50', '51'])).toEqual([]);
+      expect(clipsNeedingRecovery('p', [{ id: 1, clips: [{ id: 50 }, { id: 51 }] }], ['50', '51'])).toEqual(['51']);
+    });
+
+    it('a save to the file empties the folder: the audio is in the file', async () => {
+      await saveProject(row('p'));
+      await withRecovery.recoveryWrite!('p', '7', take);
+      await writeProjectFile(withRecovery, 'p', '/music/Song.audacityweb', content([{ id: 1, clips: [{ id: 7 }] }]));
+      expect(recovery.has('p')).toBe(false);
+      expect(clipsNeedingRecovery('p', [{ id: 1, clips: [{ id: 7 }] }], ['7'])).toEqual([]);
+    });
+
+    it('a shell with no recovery folder (not yet restarted) opens and saves as before', async () => {
+      window.electronProjectFiles = api;
+      await saveProject({ ...row('p'), data: { tracks: [{ id: 3 }], playheadPosition: 1 } });
+      expect((await loadLocalProject('p'))?.data?.tracks).toEqual([{ id: 3 }]);
+      await writeProjectFile(api, 'p', '/music/Song.audacityweb', content([{ id: 1 }]));
+      expect(disk.has('/music/Song.audacityweb')).toBe(true);
+    });
   });
 });
