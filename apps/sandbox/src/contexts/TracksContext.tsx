@@ -269,6 +269,20 @@ export interface TracksState {
    *  CANCEL_UNDO_GESTURE restores it and pushes nothing. Null between
    *  gestures. Unlike the coalesce groups, no timeout breaks it. */
   undoGesture: Track[] | null;
+  /** UNSAVED CHANGES FOLLOW THE UNDO STACK (2026-12-09, projects are
+   *  files): `revision` names the document as it is now — every edit gets a
+   *  new one, and undo / redo bring back the revision of the document they
+   *  restore (`pastRevisions` / `futureRevisions` run beside `past` /
+   *  `future`). The project is unsaved while `revision` is not
+   *  `savedRevision` (`hasUnsavedChanges`); MARK_SAVED sets it, MARK_UNSAVED
+   *  sets one no revision has (a project brought back with edits it never
+   *  saved). Selection, focus and track heights are not edits. */
+  revision: number;
+  /** The last revision handed out — never reused, whatever is undone */
+  revisionCounter: number;
+  pastRevisions: number[];
+  futureRevisions: number[];
+  savedRevision: number;
   selectedTrackIndices: number[];
   focusedTrackIndex: number | null;
   selectedLabelIds: string[]; // Array of selected label IDs (format: "trackIndex-labelId")
@@ -315,6 +329,8 @@ export type TracksAction =
   /** A whole project's state swapped in — the project tabs (2026-11-12):
    *  each open tab keeps its project's state, undo history included */
   | { type: 'REPLACE_STATE'; payload: TracksState }
+  | { type: 'MARK_SAVED' }
+  | { type: 'MARK_UNSAVED' }
   | { type: 'UNDO' }
   | { type: 'REDO' }
   | { type: 'BEGIN_UNDO_GESTURE' }
@@ -451,6 +467,11 @@ export const initialState: TracksState = {
   lastUndoCoalesceGroup: null,
   lastUndoTimestamp: null,
   undoGesture: null,
+  revision: 0,
+  revisionCounter: 0,
+  pastRevisions: [],
+  futureRevisions: [],
+  savedRevision: 0,
   selectedTrackIndices: [],
   focusedTrackIndex: null,
   selectedLabelIds: [],
@@ -595,9 +616,36 @@ function keepTrackView(restored: Track[], current: Track[]): Track[] {
   return changed ? out : restored;
 }
 
+/** A saved revision no document has */
+const NEVER_SAVED = -1;
+
+/** Whether the project is not the one last saved (see `revision`) */
+export function hasUnsavedChanges(state: Pick<TracksState, 'revision' | 'savedRevision'>): boolean {
+  return state.revision !== state.savedRevision;
+}
+
+/** An edit: the document gets a revision of its own. `pushed` = the one it
+ *  replaces went onto the undo stack (its revision goes beside it) */
+function newRevision(state: TracksState, pushed: boolean): Pick<TracksState, 'revision' | 'revisionCounter' | 'pastRevisions' | 'futureRevisions'> {
+  const revision = state.revisionCounter + 1;
+  return {
+    revision,
+    revisionCounter: revision,
+    pastRevisions: pushed ? [...state.pastRevisions, state.revision].slice(-MAX_UNDO_HISTORY) : state.pastRevisions,
+    futureRevisions: [],
+  };
+}
+
 // Reducer
 export function tracksReducer(state: TracksState, action: TracksAction): TracksState {
   if (action.type === 'REPLACE_STATE') return action.payload;
+  // A save also ends the undo step in progress: the next edit is a step of
+  // its own, so undoing it returns to the saved document
+  if (action.type === 'MARK_SAVED') {
+    if (state.savedRevision === state.revision && state.lastUndoCoalesceGroup === null) return state;
+    return { ...state, savedRevision: state.revision, lastUndoCoalesceGroup: null, lastUndoTimestamp: null };
+  }
+  if (action.type === 'MARK_UNSAVED') return state.savedRevision === NEVER_SAVED ? state : { ...state, savedRevision: NEVER_SAVED };
   // UNDO / REDO swap the `tracks` array against the past/future stacks
   // without touching the rest of the state (selection, focus, playhead
   // stay where the user left them).
@@ -609,6 +657,9 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
       tracks: keepTrackView(previousTracks, state.tracks),
       past: state.past.slice(0, -1),
       future: [state.tracks, ...state.future].slice(0, MAX_UNDO_HISTORY),
+      revision: state.pastRevisions[state.pastRevisions.length - 1] ?? state.revision,
+      pastRevisions: state.pastRevisions.slice(0, -1),
+      futureRevisions: [state.revision, ...state.futureRevisions].slice(0, MAX_UNDO_HISTORY),
       lastUndoCoalesceGroup: null,
       lastUndoTimestamp: null,
     };
@@ -631,6 +682,7 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
       undoGesture: null,
       past: changed ? [...state.past, state.undoGesture].slice(-MAX_UNDO_HISTORY) : state.past,
       future: changed ? [] : state.future,
+      ...(changed ? newRevision(state, true) : {}),
     };
   }
   if (action.type === 'CANCEL_UNDO_GESTURE') {
@@ -645,6 +697,9 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
       tracks: keepTrackView(nextTracks, state.tracks),
       past: [...state.past, state.tracks].slice(-MAX_UNDO_HISTORY),
       future: state.future.slice(1),
+      revision: state.futureRevisions[0] ?? state.revision,
+      pastRevisions: [...state.pastRevisions, state.revision].slice(-MAX_UNDO_HISTORY),
+      futureRevisions: state.futureRevisions.slice(1),
       lastUndoCoalesceGroup: null,
       lastUndoTimestamp: null,
     };
@@ -714,6 +769,9 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
       return {
         ...next,
         future: [],
+        // a further step of the same gesture: no new undo entry, but a
+        // document that is not the one before it
+        ...newRevision(state, false),
         lastUndoCoalesceGroup: nextGroup,
         lastUndoTimestamp: now,
       };
@@ -722,6 +780,7 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
       ...next,
       past: [...state.past, before].slice(-MAX_UNDO_HISTORY),
       future: [], // new edit invalidates any redo stack
+      ...newRevision(state, true),
       lastUndoCoalesceGroup: nextGroup,
       lastUndoTimestamp: now,
     };
