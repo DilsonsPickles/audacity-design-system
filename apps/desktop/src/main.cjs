@@ -20,6 +20,7 @@
 
 const { app, BrowserWindow, shell, Menu, ipcMain, systemPreferences, nativeTheme, dialog } = require('electron');
 const { createFileBridge } = require('./fileBridge.cjs');
+const { createProjectFiles, PROJECT_FILE_EXTENSION } = require('./projectFiles.cjs');
 const { menuTargetWindow } = require('./menuTarget.cjs');
 const path = require('node:path');
 const net = require('node:net');
@@ -274,6 +275,21 @@ function createWindow(url) {
     win.webContents.send('window:context-menu', { x: params.x, y: params.y });
   });
 
+  // UNSAVED CHANGES HOLD THE WINDOW OPEN (2026-12-09, projects are files):
+  // while the page says it has any, a close is handed to the page, which
+  // asks Save / Don't save / Cancel and then confirms the close itself.
+  // A page that is loading again has said nothing yet, so it holds nothing.
+  win.on('close', (event) => {
+    if (!unsavedWindows.has(win.id) || closeConfirmed.has(win.id)) return;
+    event.preventDefault();
+    if (quitting) resumeQuit = true;
+    quitting = false;
+    win.webContents.send('window:close-requested');
+  });
+  const windowId = win.id;
+  win.on('closed', () => { unsavedWindows.delete(windowId); closeConfirmed.delete(windowId); });
+  win.webContents.on('did-start-loading', () => { unsavedWindows.delete(windowId); });
+
   win.loadURL(url);
   return win;
 }
@@ -312,6 +328,7 @@ function setApplicationMenu() {
     {
       label: 'File',
       submenu: [
+        { label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: send('file:open') },
         { label: 'Import…', accelerator: 'CmdOrCtrl+I', click: send('file:import') },
         { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: send('file:save') },
         // Save Project As… (2026-11-16): the chord is the renderer's, as the
@@ -450,6 +467,64 @@ ipcMain.handle('mic:open-settings', () => shell.openExternal(
     ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone'
     : 'ms-settings:privacy-microphone',
 ));
+
+// Windows whose page has unsaved changes, and those it has agreed to close
+const unsavedWindows = new Set();
+const closeConfirmed = new Set();
+let quitting = false;
+let resumeQuit = false;
+app.on('before-quit', () => { quitting = true; });
+ipcMain.on('window:set-unsaved', (event, unsaved) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return;
+  if (unsaved) unsavedWindows.add(win.id); else unsavedWindows.delete(win.id);
+  if (process.platform === 'darwin') win.setDocumentEdited(!!unsaved);
+});
+ipcMain.on('window:confirm-close', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return;
+  closeConfirmed.add(win.id);
+  win.close();
+  if (resumeQuit) { resumeQuit = false; app.quit(); }
+});
+ipcMain.on('window:cancel-close', () => { resumeQuit = false; });
+
+// PROJECTS ARE FILES (2026-12-09): written and read here, only at paths
+// picked in these dialogs — see projectFiles.cjs
+let projectFilesBridge = null;
+const projectFiles = () => {
+  const filters = [{ name: 'Audacity project', extensions: [PROJECT_FILE_EXTENSION.slice(1)] }];
+  const withParent = (show, options) => {
+    const parent = BrowserWindow.getFocusedWindow();
+    return parent ? show(parent, options) : show(options);
+  };
+  projectFilesBridge ??= createProjectFiles({
+    storeFile: path.join(app.getPath('userData'), 'project-files.json'),
+    showSaveDialog: async (defaultName) => {
+      const result = await withParent(dialog.showSaveDialog, {
+        title: 'Save project', buttonLabel: 'Save', filters,
+        defaultPath: path.join(app.getPath('documents'), defaultName),
+      });
+      return result.canceled ? null : result.filePath ?? null;
+    },
+    showOpenDialog: async () => {
+      const result = await withParent(dialog.showOpenDialog, { title: 'Open project', buttonLabel: 'Open', filters, properties: ['openFile'] });
+      return result.canceled ? null : result.filePaths[0] ?? null;
+    },
+  });
+  return projectFilesBridge;
+};
+ipcMain.handle('project-files:choose-save', (_e, name) => projectFiles().chooseSave(name));
+ipcMain.handle('project-files:choose-open', () => projectFiles().chooseOpen());
+ipcMain.handle('project-files:write', (_e, target, bytes) => projectFiles().write(target, bytes));
+ipcMain.handle('project-files:read', (_e, target) => projectFiles().read(target));
+ipcMain.handle('project-files:exists', (_e, targets) => projectFiles().exists(targets));
+ipcMain.handle('project-files:rename', (_e, target, name) => projectFiles().rename(target, name));
+ipcMain.handle('project-files:forget', (_e, target) => projectFiles().forget(target));
+ipcMain.handle('project-files:reveal', async (_e, target) => {
+  const [there] = await projectFiles().exists([target]);
+  if (there) shell.showItemInFolder(target);
+});
 
 // THE FILES PANEL (2026-11-30): read-only, inside its own folders only — see
 // fileBridge.cjs. Built on first use, since app.getPath needs a ready app.

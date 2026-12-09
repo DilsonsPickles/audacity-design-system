@@ -24,6 +24,17 @@ contextBridge.exposeInMainWorld('electronShell', {
   titleBarVibrancy: process.platform === 'darwin',
   // The window's native appearance follows the app's theme (2026-11-11)
   setAppearance: (mode) => ipcRenderer.send('window:set-appearance', mode),
+  // Unsaved changes hold the window open (2026-12-09): the page says
+  // whether it has any; a close is then handed to it, and it confirms or
+  // cancels once it has asked
+  setUnsaved: (unsaved) => ipcRenderer.send('window:set-unsaved', !!unsaved),
+  onCloseRequested: (handler) => {
+    const listener = () => handler();
+    ipcRenderer.on('window:close-requested', listener);
+    return () => ipcRenderer.removeListener('window:close-requested', listener);
+  },
+  confirmClose: () => ipcRenderer.send('window:confirm-close'),
+  cancelClose: () => ipcRenderer.send('window:cancel-close'),
   // The microphone's OS permission (2026-11-04): 'granted' | 'denied' |
   // 'restricted' | 'not-determined' | 'unknown'; a request prompts while
   // undetermined; the settings call opens the OS's microphone privacy pane
@@ -48,6 +59,19 @@ contextBridge.exposeInMainWorld('electronFiles', {
   addFolder: () => ipcRenderer.invoke('files:add-folder'),
   removeFolder: (id) => ipcRenderer.invoke('files:remove-folder', id),
   reveal: (id) => ipcRenderer.invoke('files:reveal', id),
+});
+
+// Projects are files (2026-12-09): main writes and reads them, only at
+// paths picked in its own Save as / Open dialogs (projectFiles.cjs).
+contextBridge.exposeInMainWorld('electronProjectFiles', {
+  chooseSave: (name) => ipcRenderer.invoke('project-files:choose-save', name),
+  chooseOpen: () => ipcRenderer.invoke('project-files:choose-open'),
+  write: (path, bytes) => ipcRenderer.invoke('project-files:write', path, bytes),
+  read: (path) => ipcRenderer.invoke('project-files:read', path),
+  exists: (paths) => ipcRenderer.invoke('project-files:exists', paths),
+  rename: (path, name) => ipcRenderer.invoke('project-files:rename', path, name),
+  forget: (path) => ipcRenderer.invoke('project-files:forget', path),
+  reveal: (path) => ipcRenderer.invoke('project-files:reveal', path),
 });
 
 // Browser-first sign-in (RFC 8252 loopback). The renderer opens muse-id's

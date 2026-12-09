@@ -15,6 +15,18 @@ declare global {
       removeFolder: (id: string) => Promise<void>;
       reveal: (id: string) => Promise<void>;
     };
+    /** Projects as files (2026-12-09; projectFiles.cjs): written and read
+     *  by the main process, only at paths picked in its own dialogs */
+    electronProjectFiles?: {
+      chooseSave: (name: string) => Promise<{ path: string; name: string } | null>;
+      chooseOpen: () => Promise<{ path: string; name: string } | null>;
+      write: (path: string, bytes: Uint8Array) => Promise<{ path: string; name: string }>;
+      read: (path: string) => Promise<Uint8Array>;
+      exists: (paths: string[]) => Promise<boolean[]>;
+      rename: (path: string, name: string) => Promise<{ path: string; name: string }>;
+      forget: (path: string) => Promise<void>;
+      reveal: (path: string) => Promise<void>;
+    };
     electronShell?: {
       openNewWindow: () => void;
       /** The window has no native title bar: the app draws one, with the
@@ -34,7 +46,16 @@ declare global {
       openMicrophoneSettings?: () => Promise<void>;
       /** The native context-menu event, for right-clicks the title bar's
        *  drag region eats (2026-11-17); returns unsubscribe */
-      onContextMenuFallback?: (handler: (point: { x: number; y: number }) => void) => () => void;
+/** Whether the page has unsaved changes: while it has, a close is
+       *  handed to it (2026-12-09) */
+      setUnsaved?: (unsaved: boolean) => void;
+      /** The window was asked to close while unsaved; returns unsubscribe */
+      onCloseRequested?: (handler: () => void) => () => void;
+      /** Close the window now (the page has asked what it needed to) */
+      confirmClose?: () => void;
+      /** The close was cancelled */
+      cancelClose?: () => void;
+            onContextMenuFallback?: (handler: (point: { x: number; y: number }) => void) => () => void;
     };
   }
 }
