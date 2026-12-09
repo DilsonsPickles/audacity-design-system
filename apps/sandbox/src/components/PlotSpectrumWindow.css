@@ -301,7 +301,7 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
 .plot-spectrum__eye {
   width: 16px;
   height: 16px;
-  margin-right: 6px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -312,6 +312,8 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
   cursor: pointer;
 }
 .plot-spectrum__eye:hover { color: var(--ps-text); }
+/* the eye's own column, at the left (2026-12-09): the icon centred */
+.plot-spectrum__table .plot-spectrum__eye-cell { justify-content: center; padding-left: 0; padding-right: 0; }
 .plot-spectrum__row[data-hidden] > .table__cell:not(.plot-spectrum__actions) { color: var(--ps-text-2); }
 .plot-spectrum__row[data-hidden] .plot-spectrum__swatch { opacity: 0.35; }
 

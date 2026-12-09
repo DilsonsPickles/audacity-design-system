@@ -114,7 +114,11 @@ function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: 
  *  takes the room left — the design's are 150 each) and the body's height —
  *  it hugs its rows, FOUR (the table's 40px rows and their 1px lines) before
  *  it scrolls. No Track column: the selection bar names the track. */
-const PLOT_TABLE_COLUMNS: { name: string; width?: number }[] = [
+const PLOT_TABLE_COLUMNS: { name: string; width?: number; label?: string }[] = [
+  // the eye has a column of its own at the left (2026-12-09, "separate
+  // column on the left for the eye visible icon please"): no heading text,
+  // named for screen readers
+  { name: '', width: 36, label: 'Visible' },
   { name: 'Curve' },
   { name: 'Start time', width: 140 },
   { name: 'Finish time', width: 140 },
@@ -950,7 +954,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
         >
           <TableHeader role="rowgroup" rowProps={{ role: 'row' }}>
             {PLOT_TABLE_COLUMNS.map((c) => (
-              <TableHeaderCell key={c.name} role="columnheader" width={c.width} flexGrow={!c.width}>{c.name}</TableHeaderCell>
+              <TableHeaderCell key={c.label ?? c.name} role="columnheader" aria-label={c.label} width={c.width} flexGrow={!c.width}>{c.name}</TableHeaderCell>
             ))}
           </TableHeader>
           <TableBody role="rowgroup">
@@ -980,7 +984,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); removePlot(p.id); }
                 }}
               >
-                <TableCell role="cell" flexGrow className="plot-spectrum__curve-cell">
+                <TableCell role="cell" width={PLOT_TABLE_COLUMNS[0].width} className="plot-spectrum__eye-cell">
                   <button
                     type="button"
                     className="plot-spectrum__eye musescore-icon"
@@ -988,6 +992,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     aria-label={`${p.hidden ? 'Show' : 'Hide'} ${p.name}`}
                     onClick={(e) => { e.stopPropagation(); togglePlotHidden(p.id); }}
                   >{p.hidden ? '\uEF54' : '\uEF53'}</button>
+                </TableCell>
+                <TableCell role="cell" flexGrow className="plot-spectrum__curve-cell">
                   {/* a line in the curve's colour on the graph's dark, the v2 design's swatch */}
                   <span className="plot-spectrum__swatch"><i style={{ background: p.colour }} /></span>
                   {/* a plotted curve is its number under the Curve heading; an imported one, its file's name */}
@@ -1006,13 +1012,13 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   const end = p.source?.endTime ?? p.imported?.endTime;
                   return (
                     <>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[1].width}>{start !== undefined ? formatPlotTime(start) : '—'}</TableCell>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[2].width}>{end !== undefined ? formatPlotTime(end) : '—'}</TableCell>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[3].width}>{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</TableCell>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[2].width}>{start !== undefined ? formatPlotTime(start) : '—'}</TableCell>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[3].width}>{end !== undefined ? formatPlotTime(end) : '—'}</TableCell>
+                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[4].width}>{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</TableCell>
                     </>
                   );
                 })()}
-                <TableCell role="cell" width={PLOT_TABLE_COLUMNS[4].width} className="plot-spectrum__actions">
+                <TableCell role="cell" width={PLOT_TABLE_COLUMNS[5].width} className="plot-spectrum__actions">
                   {/* FILLED BUTTONS, the toolbar's ToolButton (2026-12-08,
                       "make the delete and options button actual buttons
                       with bgs") */}

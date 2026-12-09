@@ -162,13 +162,20 @@ describe('PlotSpectrumWindow', () => {
     expect(table.getAttribute('role')).toBe('table');
     const head = table.querySelector('.table__header-row')!;
     expect(head.getAttribute('role')).toBe('row');
+    // the eye has a column of its own at the left, named for screen readers, no text (2026-12-09)
     expect(Array.from(head.querySelectorAll('.table__header-cell')).map((c) => [c.getAttribute('role'), c.textContent]))
-      .toEqual(['Curve', 'Start time', 'Finish time', 'Duration', 'Actions'].map((h) => ['columnheader', h]));
+      .toEqual(['', 'Curve', 'Start time', 'Finish time', 'Duration', 'Actions'].map((h) => ['columnheader', h]));
+    expect(head.querySelector('.table__header-cell')!.getAttribute('aria-label')).toBe('Visible');
     const rows = Array.from(table.querySelectorAll('.table__body .table__row')) as HTMLElement[];
     expect(rows.map((r) => r.getAttribute('data-plot-row'))).toEqual(['1', '2']);
     rows.forEach((r) => {
       expect(r.getAttribute('role')).toBe('row');
-      expect(r.querySelectorAll('.table__cell[role="cell"]')).toHaveLength(5);
+      expect(r.querySelectorAll('.table__cell[role="cell"]')).toHaveLength(6);
+      // the first cell is the eye's alone
+      const first = r.querySelector('.table__cell[role="cell"]')!;
+      expect(first.classList.contains('plot-spectrum__eye-cell')).toBe(true);
+      expect(first.querySelector('[data-plot-eye]')).not.toBeNull();
+      expect(r.querySelector('.plot-spectrum__curve-cell [data-plot-eye]')).toBeNull();
     });
     // the selected curve's row wears the table's selected look
     expect(rows[1].classList.contains('table__row--selected')).toBe(true);
