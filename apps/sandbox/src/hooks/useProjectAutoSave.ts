@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { saveProject, getProject } from '../utils/projectDatabase';
+import { updateProject } from '../utils/projectDatabase';
 import type { Track, Effect } from '../contexts/TracksContext';
 
 export interface UseProjectAutoSaveDeps {
@@ -7,10 +7,14 @@ export interface UseProjectAutoSaveDeps {
   tracks: Track[];
   masterEffects: Effect[];
   playheadPosition: number;
+  /** Whether the project has edits its FILE does not (the desktop app's
+   *  projects with a file, or not yet saved to one) — written with the
+   *  draft, so a reload knows. Undefined: not such a project; left alone. */
+  unsaved?: boolean;
 }
 
 export function useProjectAutoSave(deps: UseProjectAutoSaveDeps): void {
-  const { currentProjectId, tracks, masterEffects, playheadPosition } = deps;
+  const { currentProjectId, tracks, masterEffects, playheadPosition, unsaved } = deps;
 
   // Debounced auto-save: whenever the project state changes (tracks or
   // effects), persist it back to IndexedDB so navigating Home → Project and
@@ -25,20 +29,22 @@ export function useProjectAutoSave(deps: UseProjectAutoSaveDeps): void {
   // The save not yet written — FLUSHED when the project changes (2026-11-12,
   // the project tabs: switching tabs changes the id, and cancelling the
   // pending save would drop the last 600 ms of the project left behind)
-  const pendingRef = useRef<{ id: string; tracks: Track[]; masterEffects: Effect[]; playheadPosition: number } | null>(null);
+  const pendingRef = useRef<PendingSave | null>(null);
   const playheadRef = useRef(playheadPosition);
   playheadRef.current = playheadPosition;
 
   useEffect(() => {
     if (!currentProjectId) return;
-    pendingRef.current = { id: currentProjectId, tracks, masterEffects, playheadPosition: playheadRef.current };
+    pendingRef.current = { id: currentProjectId, tracks, masterEffects, playheadPosition: playheadRef.current, unsaved };
     const handle = setTimeout(() => {
       const pending = pendingRef.current;
       pendingRef.current = null;
       if (pending) void writeProject({ ...pending, playheadPosition: playheadRef.current });
     }, 600);
     return () => clearTimeout(handle);
-  }, [currentProjectId, tracks, masterEffects]);
+  // `unsaved` too: a save to file changes it and nothing else, and the
+  // draft must not go on saying the file is behind
+  }, [currentProjectId, tracks, masterEffects, unsaved]);
 
   useEffect(() => {
     return () => {
@@ -51,12 +57,16 @@ export function useProjectAutoSave(deps: UseProjectAutoSaveDeps): void {
   }, [currentProjectId]);
 }
 
-async function writeProject(p: { id: string; tracks: Track[]; masterEffects: Effect[]; playheadPosition: number }): Promise<void> {
+interface PendingSave { id: string; tracks: Track[]; masterEffects: Effect[]; playheadPosition: number; unsaved?: boolean }
+
+async function writeProject(p: PendingSave): Promise<void> {
   try {
-    const existing = await getProject(p.id);
-    if (!existing) return;
-    await saveProject({
+    // One step (updateProject): a save to file landing between a read and
+    // a write here would have its path and its "saved" put back
+    await updateProject(p.id, (existing) => ({
       ...existing,
+      dateModified: Date.now(),
+      ...(p.unsaved === undefined ? {} : { unsaved: p.unsaved }),
       data: {
         ...(existing.data ?? {}),
         tracks: p.tracks,
@@ -64,7 +74,7 @@ async function writeProject(p: { id: string; tracks: Track[]; masterEffects: Eff
         playheadPosition: p.playheadPosition,
         audioBuffers: existing.data?.audioBuffers,
       },
-    });
+    }));
   } catch (err) {
     console.error('Auto-save failed:', err);
   }

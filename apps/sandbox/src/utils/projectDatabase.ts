@@ -13,6 +13,15 @@ export interface StoredProject {
   thumbnailUrl?: string;
   isCloudProject: boolean;
   isUploading?: boolean;
+  /** PROJECTS ARE FILES IN THE DESKTOP APP (2026-12-09): the `.audacityweb`
+   *  file this project is saved in. The row here is then the project's
+   *  entry in the recent list and its recovery draft (the tracks as last
+   *  edited) — the audio is the file's. Absent: a project kept only here. */
+  filePath?: string;
+  /** The draft has edits the file does not */
+  unsaved?: boolean;
+  /** A new project not yet saved to a file: it lives in its tab alone */
+  untitled?: boolean;
   data?: {
     tracks: unknown[]; // justified: load boundary — deserialized JSON from IndexedDB, caller casts to Track[] after validation
     masterEffects?: unknown[]; // justified: load boundary — deserialized JSON from IndexedDB, open effect shape
@@ -90,6 +99,26 @@ export async function saveProject(project: StoredProject): Promise<void> {
     console.error('Error saving project to IndexedDB:', error);
     throw error;
   }
+}
+
+/**
+ * Change a stored project in ONE step: `change` gets the row as it is now
+ * and returns the row to keep (null leaves it alone). Read and write are
+ * one transaction, so the autosave and a save to file cannot interleave
+ * and put back each other's stale fields. `dateModified` is the caller's.
+ */
+export async function updateProject(
+  id: string,
+  change: (existing: StoredProject) => StoredProject | null,
+): Promise<StoredProject | null> {
+  return db.transaction('rw', db.projects, async () => {
+    const existing = await db.projects.get(id);
+    if (!existing) return null;
+    const next = change(existing);
+    if (!next) return null;
+    await db.projects.put(next);
+    return next;
+  });
 }
 
 /**

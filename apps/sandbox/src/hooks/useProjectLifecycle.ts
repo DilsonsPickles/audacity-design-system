@@ -1,9 +1,10 @@
 import React from 'react';
-import type { StoredProject } from '@audacity-ui/components';
+import { toast, type StoredProject } from '@audacity-ui/components';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 import { getAllEffects } from '@audacity-ui/core';
 import { useTracksDispatch } from '../contexts/useTracks';
-import { getProject, getProjects, deleteProject } from '../utils/projectDatabase';
+import { getProjects, deleteProject } from '../utils/projectDatabase';
+import { loadLocalProject, displayPath, projectFilesApi } from '../utils/projectFileStore';
 import { deleteProject as adieuDeleteProject } from '../lib/adieu-client';
 import type { AdieuProjectSummary } from '../lib/adieu-client';
 import { loadCloudProjectAsStored } from '../utils/cloudProjects';
@@ -90,7 +91,16 @@ export function useProjectLifecycle(options: UseProjectLifecycleOptions): UsePro
     if (isCloud) setCloudLoadProgress({ progress: 10, message: 'Downloading project…' });
     const project = isCloud
       ? await loadCloudProjectAsStored(projectId)
-      : await getProject(projectId);
+      // A project with a file opens from its file (the desktop app)
+      : await loadLocalProject(projectId).catch((error: unknown) => {
+        const entry = indexedDBProjects.find((p) => p.id === projectId);
+        const gone = error instanceof Error && error.message.includes('not-found');
+        toast.error(
+          gone ? 'Project not found' : 'Open failed',
+          gone && entry?.filePath ? `${displayPath(entry.filePath)} has been moved or deleted` : 'The project file could not be read',
+        );
+        return null;
+      });
     if (bailIfCancelled()) return;
     if (project) {
       if (isCloud) setCloudLoadProgress({ progress: 60, message: 'Decoding audio…' });
@@ -99,6 +109,9 @@ export function useProjectLifecycle(options: UseProjectLifecycleOptions): UsePro
       // Restore cloud project status (project-specific)
       setIsCloudProject(project.isCloudProject ?? false);
 
+      // A project opens with no history: the undo stack left by the project
+      // that was in front would otherwise undo INTO this one
+      dispatch({ type: 'RESET_STATE' });
       // Restore tracks state from project data, or reset to empty if none
       if (project.data?.tracks) {
         if (isCloud) setCloudLoadProgress({ progress: 75, message: 'Restoring tracks…' });
@@ -163,6 +176,8 @@ export function useProjectLifecycle(options: UseProjectLifecycleOptions): UsePro
 
       // Always start playhead at 0 on project open
       dispatch({ type: 'SET_PLAYHEAD_POSITION', payload: 0 });
+      // As it opens it is the saved project — or a draft that never was
+      dispatch({ type: project.unsaved ? 'MARK_UNSAVED' : 'MARK_SAVED' });
 
       if (isCloud) setCloudLoadProgress({ progress: 100, message: 'Done' });
       setActiveMenuItem('project');
@@ -185,6 +200,12 @@ export function useProjectLifecycle(options: UseProjectLifecycleOptions): UsePro
       adieuSignedIn &&
       (adieuCloudProjects.some((p) => p.id === projectId) ||
         indexedDBProjects.some((p) => p.id === projectId && p.isCloudProject));
+    // A project with a file comes off the recent list; the file stays
+    const filePath = indexedDBProjects.find((p) => p.id === projectId)?.filePath;
+    if (filePath) {
+      await projectFilesApi()?.forget(filePath).catch(() => undefined);
+      toast.info('Removed from recent projects', `${displayPath(filePath)} is still on disk`);
+    }
     await Promise.allSettled([
       deleteProject(projectId),
       isCloud ? adieuDeleteProject(projectId) : Promise.resolve(),

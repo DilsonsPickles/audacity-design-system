@@ -7,9 +7,13 @@ import { type EnvelopePointStyleKey, yToTrackIndex } from '@audacity-ui/core';
 import { createWheelTargetLock } from './utils/canvasWheelTarget';
 import { countSelectedClips } from './utils/clipSelectionCount';
 import type { SpectrogramScale } from '@audacity-ui/components';
-import { saveProject, getProject, getProjects } from './utils/projectDatabase';
+import { saveProject, getProject, getProjects, updateProject, deleteProject } from './utils/projectDatabase';
+import { projectFilesApi } from './utils/projectFileStore';
+import { useUnsavedProjects } from './hooks/useUnsavedProjects';
+import { SaveChangesDialog, type SaveChangesChoice } from './components/SaveChangesDialog';
 // import { TimeSelectionContextMenu } from './components/TimeSelectionContextMenu';
 import { useTracks } from './contexts/useTracks';
+import { hasUnsavedChanges } from './contexts/TracksContext';
 import { useSpectralSelection } from './contexts/SpectralSelectionContext';
 import { AudioEngineProvider, useAudioEngine } from './contexts/AudioEngineContext';
 import { AppContextMenus } from './components/AppContextMenus';
@@ -1235,11 +1239,19 @@ function CanvasDemoContent() {
     loadProjects();
   }, []);
 
+  // PROJECTS ARE FILES IN THE DESKTOP APP (2026-12-09; utils/projectFileStore.ts):
+  // the project in front is one of those when it has a file, or is a new
+  // one not yet saved to a file — it can then have unsaved changes
+  const currentProjectEntry = indexedDBProjects.find((p) => p.id === currentProjectId);
+  const projectUsesFile = projectFilesApi() !== null && !isCloudProject
+    && !!(currentProjectEntry?.filePath || currentProjectEntry?.untitled);
+
   useProjectAutoSave({
     currentProjectId,
     tracks: state.tracks,
     masterEffects: state.masterEffects,
     playheadPosition: state.playheadPosition,
+    unsaved: projectUsesFile ? hasUnsavedChanges(state) : undefined,
   });
 
   // Live-update the project title in IndexedDB + local state as the user types in the Save to Cloud dialog
@@ -1339,9 +1351,10 @@ function CanvasDemoContent() {
   }, [spectralSelection, state.timeSelection, state.tracks]);
 
   // Project management
-  const { createNewProject, handleSaveToComputer, openProjectFromFile } = useProjectManagement({
+  const refreshProjects = React.useCallback(async () => { setIndexedDBProjects(await getProjects()); }, []);
+  const { createNewProject, handleSaveToComputer, saveProjectToFile, openProjectFromFile } = useProjectManagement({
     dispatch, currentProjectId, state, scrollContainerRef,
-    setIsCloudProject, setCurrentProjectId, audioManagerRef,
+    setIsCloudProject, setCurrentProjectId, audioManagerRef, refreshProjects,
   });
 
   // HomeTab's new/open/delete project handlers
@@ -1424,6 +1437,83 @@ function CanvasDemoContent() {
     projectTabs.parkView();
     return handleOpenProject(projectId);
   };
+
+  // UNSAVED CHANGES ASK BEFORE THEY GO (2026-12-09, projects are files —
+  // "Yes, prompt"): closing a project's tab, or the window, with changes
+  // its file does not have asks Save / Don't save / Cancel, as Audacity
+  // does. Only the desktop app's projects with a file, or new ones not yet
+  // saved to one; every other project closes as it always did.
+  const isProjectUnsaved = useUnsavedProjects({
+    currentProjectId,
+    currentUnsaved: projectUsesFile && hasUnsavedChanges(state),
+    projects: indexedDBProjects,
+    openProjectIds: projectTabs.openProjectIds,
+  });
+  const [savePrompt, setSavePrompt] = React.useState<{ title: string; answer: (choice: SaveChangesChoice) => void } | null>(null);
+  // Ref-mirror: the prompt is answered renders after it was asked
+  const unsavedLive = React.useRef({ currentProjectId, saveProjectToFile, projects: indexedDBProjects, isProjectUnsaved, openIds: projectTabs.openProjectIds, switchToProject: projectTabs.switchToProject, closeProject: projectTabs.closeProject, isRecording: state.isRecording });
+  unsavedLive.current = { currentProjectId, saveProjectToFile, projects: indexedDBProjects, isProjectUnsaved, openIds: projectTabs.openProjectIds, switchToProject: projectTabs.switchToProject, closeProject: projectTabs.closeProject, isRecording: state.isRecording };
+  const fileEntryOf = (id: string) => {
+    const entry = unsavedLive.current.projects.find((p) => p.id === id);
+    return projectFilesApi() && entry && !entry.isCloudProject && (entry.filePath || entry.untitled) ? entry : null;
+  };
+  /** Asks about a project's unsaved changes, if it has any, and saves them
+   *  when told to. 'cancelled' = nothing may close. */
+  const settleUnsaved = React.useRef(async (id: string): Promise<'clean' | 'saved' | 'discarded' | 'cancelled'> => {
+    const entry = fileEntryOf(id);
+    if (!entry || !unsavedLive.current.isProjectUnsaved(id)) return 'clean';
+    // The project asked about is the one in front — it is what Save saves
+    if (unsavedLive.current.currentProjectId !== id) {
+      unsavedLive.current.switchToProject(id);
+      for (let waited = 0; unsavedLive.current.currentProjectId !== id; waited += 30) {
+        if (waited > 5000) return 'cancelled';
+        await new Promise((resolve) => window.setTimeout(resolve, 30));
+      }
+    }
+    const choice = await new Promise<SaveChangesChoice>((resolve) => setSavePrompt({ title: entry.title, answer: resolve }));
+    setSavePrompt(null);
+    if (choice === 'cancel') return 'cancelled';
+    if (choice === 'discard') return 'discarded';
+    // (a render on, so the save is the one for this project as it now is)
+    await new Promise((resolve) => window.setTimeout(resolve, 0));
+    return (await unsavedLive.current.saveProjectToFile()) ? 'saved' : 'cancelled';
+  }).current;
+  /** The changes go: a project never saved to a file goes with them; one
+   *  with a file opens from its file the next time */
+  const dropDraft = React.useRef(async (id: string) => {
+    const entry = fileEntryOf(id);
+    if (!entry) return;
+    if (entry.untitled) await deleteProject(id);
+    else await updateProject(id, (row) => ({ ...row, unsaved: false, data: undefined }));
+    await refreshProjects();
+  }).current;
+  const requestCloseProject = React.useRef(async (id: string): Promise<boolean> => {
+    if (unsavedLive.current.isRecording) { unsavedLive.current.closeProject(id); return false; }
+    const outcome = await settleUnsaved(id);
+    if (outcome === 'cancelled') return false;
+    const untitled = !!fileEntryOf(id)?.untitled;
+    unsavedLive.current.closeProject(id);
+    if (outcome === 'discarded' || (outcome === 'clean' && untitled)) {
+      // after the tab's last autosave has gone out, so it cannot put the draft back
+      await new Promise((resolve) => window.setTimeout(resolve, 80));
+      await dropDraft(id);
+    }
+    return true;
+  }).current;
+  // The window: while any open project is unsaved the shell hands a close
+  // to the page, which asks about each and then closes or stays
+  const anyUnsaved = projectTabs.openProjectIds.some(isProjectUnsaved);
+  React.useEffect(() => { window.electronShell?.setUnsaved?.(anyUnsaved); }, [anyUnsaved]);
+  React.useEffect(() => window.electronShell?.onCloseRequested?.(() => {
+    void (async () => {
+      for (const id of [...unsavedLive.current.openIds]) {
+        const outcome = await settleUnsaved(id);
+        if (outcome === 'cancelled') { window.electronShell?.cancelClose?.(); return; }
+        if (outcome === 'discarded') await dropDraft(id);
+      }
+      window.electronShell?.confirmClose?.();
+    })();
+  }), [settleUnsaved, dropDraft]);
   // One new project at a time: a double-click on Home's New project card
   // fired two creates, and so made two tabs
   const creatingProjectRef = React.useRef(false);
@@ -1482,13 +1572,21 @@ function CanvasDemoContent() {
       toast.info('Recording in progress', 'Stop the recording before saving a copy');
       return;
     }
-    if (slowMediaSeconds > 0) {
+    const copy = async () => {
+      if (slowMediaSeconds <= 0) return;
       const start = Date.now();
       setCopyClock(start);
       setCopyingSince(start);
       await new Promise((resolve) => window.setTimeout(resolve, slowMediaSeconds * 1000));
       setCopyingSince(null);
+    };
+    // The desktop app: where to first (the native dialog), then the copy —
+    // and the tab works in the copy from then on
+    if (projectFilesApi()) {
+      await saveProjectToFile({ as: true, beforeWrite: copy });
+      return;
     }
+    await copy();
     await handleSaveToComputer();
   };
   const handleSaveProjectAsRef = React.useRef(handleSaveProjectAs);
@@ -1598,8 +1696,28 @@ function CanvasDemoContent() {
     adieuRefreshProjects,
   });
 
+  // File › Open project… ⌘O (2026-12-09): the desktop app's native Open
+  // dialog. A file already in the list opens its own entry (and its tab,
+  // if it has one); a new one joins the list. In the browser, the file
+  // picker of Home's "Open other".
+  const openProjectFromDisk = async () => {
+    const api = projectFilesApi();
+    if (!api) { handleOpenFromComputer(); return; }
+    const picked = await api.chooseOpen();
+    if (!picked) return;
+    let id = (await getProjects()).find((p) => p.filePath === picked.path)?.id;
+    if (!id) {
+      id = `project-${Date.now()}`;
+      await saveProject({ id, title: picked.name, filePath: picked.path, isCloudProject: false, dateCreated: Date.now(), dateModified: Date.now() });
+      await refreshProjects();
+    }
+    await openProjectInTab(id);
+  };
+
   const menuDefinitions = useMenuDefinitions({
     isCloudProject,
+    projectHasFile: projectFilesApi() !== null && !!currentProjectEntry?.filePath,
+    onOpenProject: () => { void openProjectFromDisk(); },
     dontShowSaveModalAgain,
     handleImportAudio,
     handleSaveCloudProject,
@@ -1637,7 +1755,7 @@ function CanvasDemoContent() {
     onZoomIn: zoomIn,
     onZoomOut: zoomOut,
     onNewProject: () => { void newProjectInTab(); },
-    onCloseProject: currentProjectId ? () => projectTabs.closeProject(currentProjectId) : undefined,
+    onCloseProject: currentProjectId ? () => { void requestCloseProject(currentProjectId); } : undefined,
     onSaveProjectAs: currentProjectId ? () => { void handleSaveProjectAs(); } : undefined,
     onExportAudio: () => { setInitialExportType('full-project'); setIsExportModalOpen(true); },
     onOpenPlotSpectrum: () => setIsPlotSpectrumOpen(true),
@@ -1749,14 +1867,29 @@ function CanvasDemoContent() {
     projectTabs: projectTabs.openProjectIds.map((id) => ({
       id,
       title: indexedDBProjects.find((p) => p.id === id)?.title || 'Untitled project',
+      unsaved: isProjectUnsaved(id),
     })),
     activeProjectId: currentProjectId,
     onSelectProject: projectTabs.switchToProject,
-    onCloseProject: projectTabs.closeProject,
+    onCloseProject: (id: string) => { void requestCloseProject(id); },
     onReorderProjects: projectTabs.reorderProjects,
     // A double-click on a tab renames its project (2026-11-12): the list at
     // once, so the tab and Home read the new name, and the stored project
     onRenameProject: (id, title) => {
+      // A project with a file: its name is the file's, so the file is renamed
+      const filePath = indexedDBProjects.find((p) => p.id === id)?.filePath;
+      const api = projectFilesApi();
+      if (api && filePath) {
+        void api.rename(filePath, title)
+          .then(async (moved) => {
+            await updateProject(id, (row) => ({ ...row, title: moved.name, filePath: moved.path }));
+            await refreshProjects();
+          })
+          .catch((error: unknown) => toast.error('Rename failed', /exists/.test(String(error))
+            ? 'A project with that name is already in the folder'
+            : 'The project file could not be renamed'));
+        return;
+      }
       setIndexedDBProjects((prev) => prev.map((p) => (p.id === id ? { ...p, title } : p)));
       void getProject(id).then((proj) => { if (proj) return saveProject({ ...proj, title }); });
     },
@@ -1993,7 +2126,7 @@ function CanvasDemoContent() {
           projects={projectToolDeps.projectTabs ?? []}
           activeProjectId={currentProjectId}
           onSelectProject={projectTabs.switchToProject}
-          onCloseProject={projectTabs.closeProject}
+          onCloseProject={(id) => { void requestCloseProject(id); }}
           onReorderProjects={projectTabs.reorderProjects}
           onRenameProject={(id, title) => projectToolDeps.onRenameProject?.(id, title)}
           onNewProject={() => { void newProjectInTab(); }}
@@ -2072,6 +2205,8 @@ function CanvasDemoContent() {
               // their IndexedDB mirror still exists. They could belong to
               // a previous account on this browser.
               const localList = indexedDBProjects.filter(p => {
+                // A project not yet saved to a file lives in its tab alone
+                if (p.untitled) return false;
                 if (!adieuSignedIn && p.isCloudProject) return false;
                 return (
                   p.isUploading || p.isCloudProject ||
@@ -2116,7 +2251,7 @@ function CanvasDemoContent() {
             }}
             onNewProject={newProjectInTab}
             onOpenProject={openProjectInTab}
-            onOpenOther={handleOpenFromComputer}
+            onOpenOther={() => { void openProjectFromDisk(); }}
             onDeleteProject={handleDeleteProject}
             // NO "CURRENT" TAG (2026-11-16, "we can remove the 'Current' tag on
             // the homescreen as that's now irrelevant right?"): with project
@@ -2585,6 +2720,11 @@ function CanvasDemoContent() {
         onCancel={timerRecord.cancel}
         onStop={timerRecord.stopNow}
         os={preferences.operatingSystem}
+      />
+      <SaveChangesDialog
+        projectTitle={savePrompt?.title ?? null}
+        onChoice={(choice) => savePrompt?.answer(choice)}
+        os={preferences.operatingSystem === 'windows' ? 'windows' : 'macos'}
       />
       {/* The BLOCK while Save project as… copies to (simulated) slow media (2026-11-16) */}
       <CopyingProjectDialog

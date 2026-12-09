@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fadeShapePresetActions, PRESET_FADE_SECONDS } from '../fadeShapePresetActions';
-import { tracksReducer, type Track, type TracksState } from '../../contexts/TracksContext';
+import { tracksReducer, initialState, type Track, type TracksState } from '../../contexts/TracksContext';
 
 const clip = (id: number, duration: number, extra: Record<string, unknown> = {}) =>
   ({ id, name: `c${id}`, start: 0, duration, envelopePoints: [], ...extra });
@@ -35,7 +35,7 @@ describe('fadeShapePresetActions — a curve picked for a fade (2026-10-29)', ()
   });
 
   it('through the reducer: the fade appears, and one undo takes it away', () => {
-    let state = { tracks: tracks(), past: [], future: [], undoGesture: null } as unknown as TracksState;
+    let state: TracksState = { ...initialState, tracks: tracks() as TracksState['tracks'] };
     for (const a of fadeShapePresetActions(state.tracks, 0, 1, 'in', 'linear')) state = tracksReducer(state, a);
     const made = state.tracks[0].clips.find((c) => c.id === 1)!;
     expect(made.fadeIn).toBe(PRESET_FADE_SECONDS);

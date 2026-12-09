@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { TracksState, TracksAction } from '../contexts/TracksContext';
-import { saveProject, getProject } from '../utils/projectDatabase';
+import { saveProject, getProject, getProjects } from '../utils/projectDatabase';
+import { projectFilesApi, writeProjectFile, displayPath, untitledName } from '../utils/projectFileStore';
 import { toast } from '@audacity-ui/components';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 import { downloadProjectFile, readProjectFile, projectFileName } from '../lib/projectFile';
@@ -13,11 +14,26 @@ export interface UseProjectManagementOptions {
   setIsCloudProject: (value: boolean) => void;
   setCurrentProjectId: (value: string | null) => void;
   audioManagerRef: React.RefObject<AudioPlaybackManager>;
+  /** Re-reads the project list after a save changed it (a file's path, a
+   *  name) — the desktop app's file saves */
+  refreshProjects?: () => Promise<void>;
+}
+
+export interface SaveToFileOptions {
+  /** Save as: always ask where, even when the project has a file */
+  as?: boolean;
+  /** Runs after the place is picked and before anything is written (the
+   *  "Copying project" block) */
+  beforeWrite?: () => Promise<void>;
 }
 
 export interface UseProjectManagementReturn {
   createNewProject: () => Promise<string>;
   handleSaveToComputer: () => Promise<void>;
+  /** THE DESKTOP APP: saves the project in front to its file — asking where
+   *  first when it has none, or for Save as. Resolves to whether it was
+   *  saved (false: cancelled, failed, or no desktop shell). */
+  saveProjectToFile: (options?: SaveToFileOptions) => Promise<boolean>;
   /** Reads a `.audacityweb` file the user picked from their computer,
    *  reconstructs tracks + audio buffers, persists a new IndexedDB row,
    *  and switches the editor to it. Returns the new project id. */
@@ -37,6 +53,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
     setIsCloudProject,
     setCurrentProjectId,
     audioManagerRef,
+    refreshProjects,
   } = options;
 
   // Handler for creating a new project
@@ -44,9 +61,15 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
   const createNewProject = useCallback(async () => {
     const projectId = `project-${Date.now()}`;
 
+    // In the desktop app a new project is "Untitled" until it is saved to
+    // a file (2026-12-09); in the browser it is named by the date, as before
+    const untitled = projectFilesApi() !== null;
     const newProject = {
       id: projectId,
-      title: newProjectTitle(new Date()),
+      title: untitled
+        ? untitledName((await getProjects()).filter((p) => p.untitled).map((p) => p.title))
+        : newProjectTitle(new Date()),
+      untitled: untitled || undefined,
       dateCreated: Date.now(),
       dateModified: Date.now(),
       isCloudProject: false,
@@ -69,7 +92,81 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
   // + a thumbnail JPG into a single ZIP and triggers a browser download.
   // Also mirrors the latest state into IndexedDB so the home tab thumbnail
   // stays current.
+  // A thumbnail of the canvas for Home (best-effort)
+  const captureThumbnail = useCallback(async (): Promise<string | undefined> => {
+    if (!scrollContainerRef.current) return undefined;
+    try {
+      const domtoimage = (await import('dom-to-image-more')).default;
+      return await domtoimage.toJpeg(scrollContainerRef.current, {
+        quality: 0.8,
+        bgcolor: '#F5F5F7',
+        width: 448,
+        height: 252,
+        style: { transform: 'scale(1)', transformOrigin: 'top left' },
+      });
+    } catch {
+      return undefined;
+    }
+  }, [scrollContainerRef]);
+
+  // PROJECTS ARE FILES IN THE DESKTOP APP (2026-12-09): ⌘S writes the
+  // project to its file; one that has none yet — and Save as — asks where
+  // in the native dialog first. See utils/projectFileStore.ts.
+  const saveProjectToFile = useCallback(async ({ as = false, beforeWrite }: SaveToFileOptions = {}): Promise<boolean> => {
+    const api = projectFilesApi();
+    if (!api || !currentProjectId) return false;
+    try {
+      const project = await getProject(currentProjectId);
+      if (!project) {
+        toast.error('Save failed', 'The project could not be found on this computer');
+        return false;
+      }
+      let filePath = as ? undefined : project.filePath;
+      if (!filePath) {
+        const picked = await api.chooseSave(project.title || 'Untitled');
+        if (!picked) return false;
+        filePath = picked.path;
+      }
+      await beforeWrite?.();
+      const audioBuffers: Record<string, ArrayBuffer> = {};
+      const exported = audioManagerRef.current?.exportBuffersAsWav();
+      if (exported) for (const [clipId, wavData] of exported) audioBuffers[clipId] = wavData;
+      const written = await writeProjectFile(api, currentProjectId, filePath, {
+        tracks: state.tracks,
+        masterEffects: state.masterEffects,
+        playheadPosition: state.playheadPosition,
+        audioBuffers,
+        thumbnailDataUrl: await captureThumbnail(),
+      });
+      // Save as leaves the file it came from in the recent list
+      if (project.filePath && project.filePath !== written.path) {
+        await saveProject({
+          id: `project-${Date.now()}`,
+          title: project.title,
+          filePath: project.filePath,
+          thumbnailUrl: project.thumbnailUrl,
+          isCloudProject: false,
+          dateCreated: project.dateCreated,
+          dateModified: project.dateModified,
+        });
+      }
+      dispatch({ type: 'MARK_SAVED' });
+      await refreshProjects?.();
+      toast.success('Project saved', displayPath(written.path));
+      return true;
+    } catch (error) {
+      console.error('Error saving project file:', error);
+      toast.error('Save failed', 'The project file could not be written. Try again');
+      return false;
+    }
+  }, [currentProjectId, state.tracks, state.masterEffects, state.playheadPosition, audioManagerRef, captureThumbnail, dispatch, refreshProjects]);
+
   const handleSaveToComputer = useCallback(async () => {
+    // The desktop app saves to the project's file, not to a download
+    if (projectFilesApi()) {
+      await saveProjectToFile();
+      return;
+    }
     if (!currentProjectId) {
       toast.error('Download failed', 'There is no project open');
       return;
@@ -141,7 +238,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
       console.error('Error saving project:', error);
       toast.error('Download failed', 'The project file could not be written. Try again');
     }
-  }, [currentProjectId, state.tracks, state.masterEffects, state.playheadPosition, scrollContainerRef, audioManagerRef]);
+  }, [currentProjectId, state.tracks, state.masterEffects, state.playheadPosition, scrollContainerRef, audioManagerRef, saveProjectToFile]);
 
   const openProjectFromFile = useCallback(
     async (file: File): Promise<string | null> => {
@@ -195,6 +292,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
   return {
     createNewProject,
     handleSaveToComputer,
+    saveProjectToFile,
     openProjectFromFile,
   };
 }

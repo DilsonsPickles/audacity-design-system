@@ -35,6 +35,11 @@ export interface MenuDefinitionDeps {
   /** File › New project ⌘N / Close project — the project tabs (2026-11-12) */
   onNewProject?: () => void;
   onCloseProject?: () => void;
+  /** File › Open project… ⌘O — the desktop app's native Open dialog */
+  onOpenProject?: () => void;
+  /** The project in front is saved in a FILE (the desktop app): Save
+   *  writes to it, with no "how would you like to save" step */
+  projectHasFile?: boolean;
 
   // Edit menu deps
   onOpenLabelEditor: () => void;
@@ -105,6 +110,7 @@ export function createMenuDefinitions(deps: MenuDefinitionDeps): Record<string, 
     // THE PROJECT TABS (2026-11-12): a new project opens in a new tab;
     // Close project closes the tab in front (⌘W is Close track, so none)
     ...(deps.onNewProject ? [{ label: 'New project', shortcut: 'Ctrl+N', onClick: deps.onNewProject }] : []),
+    ...(deps.onOpenProject ? [{ label: 'Open project...', shortcut: 'Ctrl+O', onClick: deps.onOpenProject }] : []),
     ...(deps.onCloseProject ? [{ label: 'Close project', onClick: deps.onCloseProject }] : []),
     {
       label: 'Import',
@@ -119,7 +125,7 @@ export function createMenuDefinitions(deps: MenuDefinitionDeps): Record<string, 
         if (deps.isCloudProject) {
           deps.onSyncToast();
         } else {
-          if (!deps.dontShowSaveModalAgain) {
+          if (!deps.dontShowSaveModalAgain && !deps.projectHasFile) {
             deps.onShowSaveProjectModal();
           } else {
             deps.onSaveToComputer();

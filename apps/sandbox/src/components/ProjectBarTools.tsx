@@ -69,7 +69,13 @@ export interface ProjectBarToolsDeps {
 export interface ProjectTabInfo {
   id: string;
   title: string;
+  /** It has changes its file does not (the desktop app, 2026-12-09): the
+   *  tab's name is followed by a dot */
+  unsaved?: boolean;
 }
+
+/** A tab's name as drawn: a dot after it while the project is unsaved */
+export const tabLabel = (tab: ProjectTabInfo): string => (tab.unsaved ? `${tab.title} •` : tab.title);
 
 type ProjectTabsProps = Pick<ProjectBarToolsDeps, 'activeMenuItem' | 'onNavigate' | 'projectTitle' | 'projectTabs' | 'activeProjectId' | 'onSelectProject' | 'onCloseProject' | 'onReorderProjects' | 'onRenameProject' | 'onNewProject' | 'tabsVertical' | 'onTabsMenu'>;
 
@@ -245,6 +251,7 @@ export function ProjectTabs({ activeMenuItem, onNavigate, projectTitle, projectT
                 key={p.id}
                 className={`project-tab${active ? ' project-tab--active' : ''}${reorder.draggingId === p.id ? ' project-tab--dragging' : ''}`}
                 data-project-tab={p.id}
+                data-unsaved={p.unsaved || undefined}
                 onPointerDown={reorder.onPointerDown(p.id)}
                 onAuxClick={(e) => { if (e.button === 1 && onCloseProject) { e.preventDefault(); onCloseProject(p.id); } }}
                 onDoubleClick={(e) => {
@@ -255,7 +262,7 @@ export function ProjectTabs({ activeMenuItem, onNavigate, projectTitle, projectT
               >
                 <Tab
                   variant="document"
-                  label={p.title}
+                  label={tabLabel(p)}
                   isActive={active}
                   onClick={() => onSelectProject(p.id)}
                 />

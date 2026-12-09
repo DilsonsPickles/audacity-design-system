@@ -74,6 +74,8 @@ export interface UseMenuDefinitionsOptions {
   onEditToolbars?: () => void;
   onEditToolbarsAsList?: () => void;
   onCloseProject?: () => void;
+  onOpenProject?: () => void;
+  projectHasFile?: boolean;
 }
 
 /**
@@ -122,6 +124,8 @@ export function useMenuDefinitions(options: UseMenuDefinitionsOptions): Record<s
     onZoomOut,
     onNewProject,
     onCloseProject,
+    onOpenProject,
+    projectHasFile,
     onSaveProjectAs,
     onExportAudio,
     onOpenPlotSpectrum,
@@ -201,6 +205,8 @@ export function useMenuDefinitions(options: UseMenuDefinitionsOptions): Record<s
     onSaveToComputer: handleSaveToComputer,
     onNewProject,
     onCloseProject,
+    onOpenProject,
+    projectHasFile,
     onSaveProjectAs,
     onExportAudio,
     onOpenPlotSpectrum,

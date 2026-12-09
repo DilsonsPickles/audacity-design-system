@@ -15,6 +15,13 @@ export interface StoredProject {
   /** How many tracks the project has. A LIST entry carries this in place of
    *  `data` — the host lists names and dates, not whole projects */
   trackCount?: number;
+  /** The project's file on disk (the desktop app, 2026-12-09) — absent for
+   *  a project kept only in the app's own storage */
+  filePath?: string;
+  /** It has edits its file does not (kept for recovery after a reload) */
+  unsaved?: boolean;
+  /** A new project that has never been saved to a file */
+  untitled?: boolean;
 }
 
 const STORAGE_KEY = 'audacity-projects';

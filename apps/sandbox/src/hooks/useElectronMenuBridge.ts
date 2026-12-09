@@ -29,6 +29,7 @@ export function useElectronMenuBridge(options: UseElectronMenuBridgeOptions): vo
   const electronCommandsRef = React.useRef<Record<string, () => void>>({});
   electronCommandsRef.current = {
     'file:import': () => menuByLabel.get('Import')?.(),
+    'file:open': () => menuByLabel.get('Open project...')?.(),
     'file:save': () => menuByLabel.get('Save Project')?.(),
     'file:save-as': () => menuByLabel.get('Save project as...')?.(),
     'edit:labels': () => menuByLabel.get('Edit Labels...')?.(),

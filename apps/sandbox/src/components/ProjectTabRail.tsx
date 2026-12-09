@@ -16,7 +16,7 @@
  */
 import React from 'react';
 import { Icon, useTheme } from '@audacity-ui/components';
-import type { ProjectTabInfo } from './ProjectBarTools';
+import { tabLabel, type ProjectTabInfo } from './ProjectBarTools';
 
 export const RAIL_COLLAPSED_PX = 48;
 export const RAIL_MIN_PX = 160;
@@ -269,7 +269,7 @@ export function ProjectTabRail(props: ProjectTabRailProps) {
         <div className="project-rail__list" ref={listRef}>
           {projects.map((p) => row(p.id, {
             active: inProject && p.id === activeProjectId,
-            label: p.title,
+            label: tabLabel(p),
             projectId: p.id,
             badge: <span className="project-rail__initials" style={{ background: badgeColour(p.id) }}>{projectInitials(p.title)}</span>,
             onClick: () => onSelectProject(p.id),
