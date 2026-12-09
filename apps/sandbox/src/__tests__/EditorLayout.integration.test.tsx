@@ -2223,6 +2223,63 @@ describe('Track management', () => {
     expect(await paletteRowEnabled('Ungroup clips')).toBe(true);
   });
 
+  it('a second click on a clip of a selected group selects that clip alone; its group-mates are outlined; Delete takes it alone (2026-12-09)', async () => {
+    const rendered = renderApp();
+    const { container, getByText } = rendered;
+    await gotoProject(rendered);
+    await generateTracks(container, getByText);
+    const selected = (id: number) =>
+      container.querySelector(`[data-clip-id="${id}"] [data-selected]`)?.getAttribute('data-selected') === 'true';
+    const mate = (id: number) => clipEl(container, id).hasAttribute('data-group-mate');
+
+    // Three clips on track 0 (1, and its duplicates 32 and 33), grouped
+    act(() => { clipEl(container, 1).focus(); });
+    fireEvent.keyDown(document, { key: 'd', metaKey: true });
+    await waitFor(() => expect(clipEl(container, 32)).toBeTruthy());
+    fireEvent.keyDown(document, { key: 'd', metaKey: true });
+    await waitFor(() => expect(clipEl(container, 33)).toBeTruthy());
+    fireEvent.click(clipHeaderEl(container, 1), { metaKey: true });
+    fireEvent.click(clipHeaderEl(container, 32), { metaKey: true });
+    await waitFor(() => expect([1, 32, 33].map(selected)).toEqual([true, true, true]));
+    fireEvent.keyDown(document, { key: 'g', code: 'KeyG', metaKey: true });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect([1, 32, 33].map(selected)).toEqual([false, false, false]));
+
+    // The first click selects the group, whole; nothing is outlined
+    fireEvent.click(clipHeaderEl(container, 1));
+    await waitFor(() => expect([1, 32, 33].map(selected)).toEqual([true, true, true]));
+    expect([1, 32, 33].map(mate)).toEqual([false, false, false]);
+
+    // The second click selects that clip alone — and the rest of its
+    // group wears the outline
+    fireEvent.click(clipHeaderEl(container, 1));
+    await waitFor(() => expect([1, 32, 33].map(selected)).toEqual([true, false, false]));
+    expect([1, 32, 33].map(mate)).toEqual([false, true, true]);
+
+    // A click on another clip of the group moves the selection to it
+    fireEvent.click(clipHeaderEl(container, 32));
+    await waitFor(() => expect([1, 32, 33].map(selected)).toEqual([false, true, false]));
+    expect([1, 32, 33].map(mate)).toEqual([true, false, true]);
+
+    // Escape lets go, and the next click selects the group again
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect([1, 32, 33].map(selected)).toEqual([false, false, false]));
+    expect([1, 32, 33].map(mate)).toEqual([false, false, false]);
+    fireEvent.click(clipHeaderEl(container, 33));
+    await waitFor(() => expect([1, 32, 33].map(selected)).toEqual([true, true, true]));
+
+    // Delete, with one clip selected alone, takes that clip and leaves
+    // the others — still a group
+    fireEvent.click(clipHeaderEl(container, 33));
+    await waitFor(() => expect([1, 32, 33].map(selected)).toEqual([false, false, true]));
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    await waitFor(() => expect(container.querySelector('[data-clip-id="33"]')).toBeNull());
+    expect(clipEl(container, 1)).toBeTruthy();
+    expect(clipEl(container, 32)).toBeTruthy();
+    fireEvent.click(clipHeaderEl(container, 1));
+    await waitFor(() => expect([1, 32].map(selected)).toEqual([true, true]));
+  });
+
   it('a double-click on a track header selects all audio in the track: a time selection over its extent, scoped to it, the playhead at its start (2026-10-14)', async () => {
     const rendered = renderApp();
     const { container, getByText } = rendered;

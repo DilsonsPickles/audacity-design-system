@@ -8,6 +8,7 @@ import { buildTrimParticipants } from '../../utils/trimParticipants';
 import { keyboardEditTargets } from '../../utils/keyboardEditTargets';
 import { fadeTargets, clampFadeSeconds } from '../../utils/fadeTargets';
 import { countSelectedClips } from '../../utils/clipSelectionCount';
+import { groupMateIds, plainClipClick } from '../../utils/groupClickSelection';
 import { fadeShapePresetActions } from '../../utils/fadeShapePresetActions';
 import { computeFadeToTime, fadeSideForTime } from '../../utils/fadeToPlayhead';
 import { computeKeyboardTrimToTimeBatch, computeKeyboardTrimToTimeAnnouncement } from '../../utils/clipKeyboardEdit';
@@ -180,6 +181,8 @@ export interface CanvasTrackListProps {
 /** Shared empty set so tracks the marquee isn't touching keep a
  *  stable prop identity and stay memo-skipped for the whole drag. */
 const NO_MARQUEE_CLIPS: ReadonlySet<number> = new Set<number>();
+/** …and the same for tracks holding none of a part-selected group */
+const NO_GROUP_MATES: ReadonlySet<number> = new Set<number>();
 
 
 /**
@@ -231,6 +234,8 @@ export function CanvasTrackList(props: CanvasTrackListProps) {
   // One selected clip in the whole project wears all its handles;
   // several show theirs on hover (2026-10-29) — TrackNew sees one track
   const singleSelection = React.useMemo(() => countSelectedClips(tracks) === 1, [tracks]);
+  // The rest of a group one of whose clips is selected without them
+  const groupMates = React.useMemo(() => groupMateIds(tracks), [tracks]);
   const anySoloed = tracks.some((t, i) => t.type !== 'folder' && effectiveTrackSoloed(tracks, i));
 
   // Collapse/expand tween — the same hook the panel column runs, fed the
@@ -423,6 +428,7 @@ export function CanvasTrackList(props: CanvasTrackListProps) {
             marqueePreviewClipIds={
               marqueePreview ? marqueePreview.get(trackIndex) ?? NO_MARQUEE_CLIPS : null
             }
+            groupMateKey={track.clips.filter((c) => groupMates.has(c.id)).map((c) => c.id).join(',')}
           />
         );
       })}
@@ -437,6 +443,10 @@ interface CanvasTrackProps extends Omit<CanvasTrackListProps, 'tracks' | 'marque
    *  the list props). Null when no marquee is in flight. */
   marqueePreviewClipIds: ReadonlySet<number> | null;
   anySoloed: boolean;
+  /** This row's clips that are the REST OF A GROUP one of whose clips is
+   *  selected without them (2026-12-09), as their ids joined by commas —
+   *  a value, so a row repaints only when its own answer changes */
+  groupMateKey: string;
   /** Exactly one clip selected in the whole project (2026-10-29) */
   singleSelection: boolean;
   /** Live tracks array for event-time reads only — never render from it
@@ -455,6 +465,7 @@ interface CanvasTrackProps extends Omit<CanvasTrackListProps, 'tracks' | 'marque
 
 const CanvasTrack = React.memo(function CanvasTrack({
   ghosted,
+  groupMateKey,
   singleSelection,
   collapseStyle,
   selectedTrackIndices,
@@ -546,6 +557,11 @@ const CanvasTrack = React.memo(function CanvasTrack({
         }))
   ), [track.type, track.midiClips, track.clips, track.color, showRmsInWaveform]);
 
+  const groupMateClipIds = React.useMemo<ReadonlySet<number>>(
+    () => (groupMateKey ? new Set(groupMateKey.split(',').map(Number)) : NO_GROUP_MATES),
+    [groupMateKey],
+  );
+
   const trackHeight = track.height || DEFAULT_TRACK_HEIGHT;
   const isSelected = selectedTrackIndices.includes(trackIndex);
   const isFocused = focusedTrackIndex === trackIndex;
@@ -628,6 +644,7 @@ const CanvasTrack = React.memo(function CanvasTrack({
     >
       <TrackNew
         clips={trackClips}
+        groupMateClipIds={groupMateClipIds}
         height={trackHeight}
         trackIndex={trackIndex}
         spectrogramMode={track.viewMode === 'spectrogram'}
@@ -980,18 +997,24 @@ const CanvasTrack = React.memo(function CanvasTrack({
             // Move track focus outline to this track
             dispatch({ type: 'SET_FOCUSED_TRACK', payload: trackIndex });
           } else {
-            // Regular click/Enter: if the clip is already
-            // selected, leave the selection alone — a click on
-            // an already-selected clip's header shouldn't drop
-            // the selection. Only fire SELECT_CLIP when the
-            // clip is currently unselected.
-            const clip = track.clips.find(c => c.id === clipId) || (track.midiClips || []).find(c => c.id === clipId);
-            const isSelected = clip?.selected || false;
-            if (!isSelected) {
+            // Regular click/Enter: an unselected clip is selected (its
+            // group with it); a selected one is left as it is — a click
+            // on an already-selected clip's header shouldn't drop the
+            // selection — EXCEPT IN A GROUP (2026-12-09, "click the
+            // group and then click the header again"): a click on a
+            // clip of a group that is selected whole, and nothing
+            // else, selects THAT clip alone, and from there a click on
+            // another clip of the group moves the selection to it
+            // (utils/groupClickSelection.ts).
+            const outcome = plainClipClick(tracksRef.current, trackIndex, clipId as number);
+            if (outcome === 'select') {
               dispatch({
                 type: 'SELECT_CLIP',
                 payload: { trackIndex, clipId: clipId as number },
               });
+            } else if (outcome === 'alone') {
+              dispatch({ type: 'SELECT_CLIPS', payload: [{ trackIndex, clipId: clipId as number }], exact: true });
+              dispatch({ type: 'SET_FOCUSED_TRACK', payload: trackIndex });
             }
           }
         }}

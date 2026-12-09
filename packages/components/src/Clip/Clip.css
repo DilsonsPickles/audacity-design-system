@@ -41,6 +41,26 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
 
+/* THE REST OF A GROUP, WHILE ONE OF ITS CLIPS IS SELECTED ALONE
+   (2026-12-09, "click the group and then click the header again"):
+   the selected clip's own border, thinned and dashed — the same inset
+   white line, so it reads as "with the selected one" on every clip
+   colour and in both themes. The wrapper carries the mark (TrackNew's
+   `data-group-mate`, from the host). */
+[data-group-mate] .clip-display:not(.clip-display--selected) .clip-display__inner::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed rgba(255, 255, 255, 0.9);
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 20;
+  box-sizing: border-box;
+}
+
 /* Keyboard focus outline for clips: the app's BLACK AND WHITE frame
    (2026-10-12, "ALL focus state frames should be black and white
    outline" — it was a focus-blue ring with a thin dark edge): a 1px

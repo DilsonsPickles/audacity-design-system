@@ -371,6 +371,12 @@ export interface TrackProps {
    * Callback when a clip is clicked
    */
   onClipClick?: (clipId: string | number, shiftKey?: boolean, metaKey?: boolean) => void;
+  /** THE REST OF A GROUP, WHILE ONE OF ITS CLIPS IS SELECTED ALONE
+   *  (2026-12-09): the unselected clips of a group that has a selected
+   *  clip. Their wrappers carry `data-group-mate` and Track.css outlines
+   *  them, so a clip selected on its own still shows what it moves with.
+   *  The host owns grouping; pass a stable set. */
+  groupMateClipIds?: ReadonlySet<string | number>;
   /** Enter on a clip that is ALREADY SELECTED (plain, no modifier): the
    *  playhead to the clip's start (user decision 2026-10-13, "a double
    *  enter press to move cursor to start of clip" — stateful, no timer:
@@ -757,6 +763,7 @@ const TrackNewComponent: React.FC<TrackProps> = ({
   width,
   backgroundColor = 'rgba(255,255,255,0.05)',
   onClipClick,
+  groupMateClipIds,
   onPlayheadToClipStart,
   onPlayheadToClipEdge,
   onClipEditBegin,
@@ -1972,6 +1979,7 @@ const TrackNewComponent: React.FC<TrackProps> = ({
           data-clip-id={clip.id}
           data-track-index={trackIndex}
           data-first-clip={isFirstClip}
+          data-group-mate={groupMateClipIds?.has(clip.id) ? '' : undefined}
           style={{
             position: 'absolute',
             // Round to integer pixels so the wrapper's accessibility
