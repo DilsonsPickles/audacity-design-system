@@ -224,6 +224,8 @@ export class RecordingManager {
   private recordingStartTime = 0;
   private recordingStartPosition = 0;
   private isMonitoring = false;
+  // Bumped by every stop; see startMonitoring
+  private startGeneration = 0;
   private recordedSamples: number[] = [];
   // Running RMS, length matches recordedSamples 1:1. Maintained
   // incrementally by appendRecordedChunk so we never re-process the full
@@ -243,19 +245,37 @@ export class RecordingManager {
   async startMonitoring(): Promise<void> {
     if (this.isMonitoring) return;
 
+    // A STOP CANCELS A START STILL IN FLIGHT (2026-12-09): opening the
+    // microphone takes a moment, and a manager disposed in that moment
+    // (React's StrictMode does it on every mount; any quick unmount can)
+    // was "not monitoring yet", so its stop did nothing — and then the open
+    // finished and the manager came alive with no one holding it: a second
+    // open mic and a second 60-a-second meter loop for the page's life,
+    // keeping everything its callbacks reach. Each stop bumps the
+    // generation; a start that finds it changed gives its microphone back.
+    const generation = this.startGeneration;
+    const cancelled = () => generation !== this.startGeneration;
+
     try {
       // Request microphone access
-      this.userMedia = new Tone.UserMedia();
+      const userMedia = new Tone.UserMedia();
+      this.userMedia = userMedia;
       try {
-        await this.userMedia.open(RecordingManager.inputDeviceId ?? undefined);
+        await userMedia.open(RecordingManager.inputDeviceId ?? undefined);
       } catch (error) {
-        this.userMedia.dispose();
-        this.userMedia = null;
+        userMedia.dispose();
+        if (this.userMedia === userMedia) this.userMedia = null;
         throw error;
       }
 
       // Wait for mic to be ready
-      await new Promise(resolve => setTimeout(resolve, 100));
+      if (!cancelled()) await new Promise(resolve => setTimeout(resolve, 100));
+      if (cancelled()) {
+        userMedia.close();
+        userMedia.dispose();
+        if (this.userMedia === userMedia) this.userMedia = null;
+        return;
+      }
 
       // The input gain sits first, so everything below hears it
       this.inputGain = new Tone.Gain(RecordingManager.inputGainValue);
@@ -358,6 +378,7 @@ export class RecordingManager {
    * Stop monitoring microphone input
    */
   stopMonitoring(): void {
+    this.startGeneration++; // a start still opening the microphone is cancelled
     if (!this.isMonitoring) return;
 
     if (this.meterUpdateInterval !== null) {
@@ -397,6 +418,8 @@ export class RecordingManager {
       // If not already monitoring, start the mic
       if (!this.isMonitoring) {
         await this.startMonitoring();
+        // Stopped while the microphone was opening: nothing to record with
+        if (!this.isMonitoring) return;
       }
 
       // Reset recorded samples + RMS + dispatch throttle.
