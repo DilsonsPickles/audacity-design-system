@@ -33,6 +33,9 @@ export interface UseProjectLifecycleOptions {
   adieuSignedIn: boolean;
   adieuCloudProjects: AdieuProjectSummary[];
   adieuRefreshProjects: () => Promise<void>;
+  /** A project's file was not found as it was opened (the desktop app):
+   *  the host asks what to do. Without it, a toast says so. */
+  onProjectFileMissing?: (projectId: string) => void;
 }
 
 export interface UseProjectLifecycleReturn {
@@ -63,6 +66,7 @@ export function useProjectLifecycle(options: UseProjectLifecycleOptions): UsePro
     adieuSignedIn,
     adieuCloudProjects,
     adieuRefreshProjects,
+    onProjectFileMissing,
   } = options;
 
   const dispatch = useTracksDispatch();
@@ -96,6 +100,7 @@ export function useProjectLifecycle(options: UseProjectLifecycleOptions): UsePro
       : await loadLocalProject(projectId).catch((error: unknown) => {
         const entry = indexedDBProjects.find((p) => p.id === projectId);
         const gone = error instanceof Error && error.message.includes('not-found');
+        if (gone && onProjectFileMissing) { onProjectFileMissing(projectId); return null; }
         toast.error(
           gone ? 'Project not found' : 'Open failed',
           gone && entry?.filePath ? `${displayPath(entry.filePath)} has been moved or deleted` : 'The project file could not be read',

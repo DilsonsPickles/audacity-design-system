@@ -47,6 +47,11 @@ export interface ProjectThumbnailProps {
    */
   isCurrent?: boolean;
   /**
+   * The project's file is not where it was (2026-12-09): the card dims and
+   * reads "File not found" where its date was
+   */
+  isMissing?: boolean;
+  /**
    * Click handler
    */
   onClick?: () => void;
@@ -75,6 +80,7 @@ export function ProjectThumbnail({
   isCloudProject = false,
   isUploading = false,
   isCurrent = false,
+  isMissing = false,
   onClick,
   onContextMenu,
   className = '',
@@ -114,8 +120,9 @@ export function ProjectThumbnail({
 
   return (
     <div
-      className={`project-thumbnail ${isNewProject ? 'project-thumbnail--new' : ''} ${isCurrent ? 'project-thumbnail--current' : ''} ${className}`}
+      className={`project-thumbnail ${isNewProject ? 'project-thumbnail--new' : ''} ${isCurrent ? 'project-thumbnail--current' : ''} ${isMissing ? 'project-thumbnail--missing' : ''} ${className}`}
       style={themeStyle}
+      data-missing={isMissing || undefined}
     >
       <button
         className="project-thumbnail__button"
@@ -162,7 +169,7 @@ export function ProjectThumbnail({
         </div>
         <div className="project-thumbnail__info">
           <div className="project-thumbnail__title">{title}</div>
-          {!isNewProject && <div className="project-thumbnail__date">{dateText}</div>}
+          {!isNewProject && <div className="project-thumbnail__date">{isMissing ? 'File not found' : dateText}</div>}
         </div>
       </button>
       {onContextMenu && !isNewProject && (

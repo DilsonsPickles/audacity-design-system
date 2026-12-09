@@ -132,6 +132,11 @@
 
 /* "Current project" treatment — accent border + label so the user can spot
    which project is open in the editor from the home tab grid. */
+/* Its file is not where it was (2026-12-09): the picture steps back */
+.project-thumbnail--missing .project-thumbnail__image > * {
+  opacity: 0.4;
+}
+
 .project-thumbnail--current .project-thumbnail__image {
   border-color: var(--border-focus, #2D7FF9);
   box-shadow: 0 0 0 1px var(--border-focus, #2D7FF9);

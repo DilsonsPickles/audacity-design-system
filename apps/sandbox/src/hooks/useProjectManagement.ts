@@ -143,15 +143,29 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
           if (wav) audioBuffers[clipId] = wav;
         }
       }
-      const written = await writeProjectFile(api, currentProjectId, filePath, {
+      const content = {
         tracks: state.tracks,
         masterEffects: state.masterEffects,
         playheadPosition: state.playheadPosition,
         audioBuffers,
         thumbnailDataUrl: await captureThumbnail(),
+      };
+      // THE FOLDER HAS GONE (2026-12-09, "MIssing files?"): a file that
+      // cannot be written where it was — its folder moved, a disk unplugged
+      // — asks where instead of failing. (A file merely deleted is written
+      // again in its place.)
+      let relocated = false;
+      const written = await writeProjectFile(api, currentProjectId, filePath, content).catch(async (error: unknown) => {
+        if (!/ENOENT/.test(String(error))) throw error;
+        toast.info('Folder not found', `${displayPath(filePath)} cannot be written. Choose where to save`);
+        const picked = await api.chooseSave(project.title || 'Untitled');
+        if (!picked) return null;
+        relocated = true;
+        return writeProjectFile(api, currentProjectId, picked.path, content);
       });
+      if (!written) return false;
       // Save as leaves the file it came from in the recent list
-      if (project.filePath && project.filePath !== written.path) {
+      if (!relocated && project.filePath && project.filePath !== written.path) {
         await saveProject({
           id: `project-${Date.now()}`,
           title: project.title,

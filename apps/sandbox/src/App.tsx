@@ -8,11 +8,13 @@ import { createWheelTargetLock } from './utils/canvasWheelTarget';
 import { countSelectedClips } from './utils/clipSelectionCount';
 import type { SpectrogramScale } from '@audacity-ui/components';
 import { saveProject, getProject, getProjects, updateProject, deleteProject } from './utils/projectDatabase';
-import { projectFilesApi } from './utils/projectFileStore';
+import { projectFilesApi, displayPath } from './utils/projectFileStore';
 import { useUnsavedProjects } from './hooks/useUnsavedProjects';
 import { useAudioRecovery } from './hooks/useAudioRecovery';
 import { forgetProjectAudio } from './utils/audioRecovery';
 import { SaveChangesDialog, type SaveChangesChoice } from './components/SaveChangesDialog';
+import { MissingProjectDialog, type MissingProjectChoice } from './components/MissingProjectDialog';
+import { useMissingProjectFiles } from './hooks/useMissingProjectFiles';
 // import { TimeSelectionContextMenu } from './components/TimeSelectionContextMenu';
 import { useTracks } from './contexts/useTracks';
 import { hasUnsavedChanges } from './contexts/TracksContext';
@@ -1365,7 +1367,18 @@ function CanvasDemoContent() {
   });
 
   // HomeTab's new/open/delete project handlers
+  // A PROJECT WHOSE FILE HAS GONE (2026-12-09, "MIssing files?"): Home marks
+  // it (useMissingProjectFiles), and opening it asks — Locate… / Remove from
+  // list / Cancel (MissingProjectDialog)
+  const missingProjectFiles = useMissingProjectFiles(indexedDBProjects);
+  const [missingProject, setMissingProject] = React.useState<{ id: string; title: string; filePath: string } | null>(null);
   const { handleNewProject, handleOpenProject, handleDeleteProject } = useProjectLifecycle({
+    onProjectFileMissing: (projectId) => {
+      void getProjects().then((projects) => {
+        const entry = projects.find((p) => p.id === projectId);
+        if (entry?.filePath) setMissingProject({ id: projectId, title: entry.title, filePath: entry.filePath });
+      });
+    },
     createNewProject,
     audioManagerRef,
     museHubSignedIn,
@@ -1443,6 +1456,32 @@ function CanvasDemoContent() {
     void handleStopAll();
     projectTabs.parkView();
     return handleOpenProject(projectId);
+  };
+
+  const answerMissingProject = async (choice: MissingProjectChoice) => {
+    const asked = missingProject;
+    const api = projectFilesApi();
+    setMissingProject(null);
+    if (!asked || !api || choice === 'cancel') return;
+    if (choice === 'remove') {
+      await api.forget(asked.filePath).catch(() => undefined);
+      forgetProjectAudio(asked.id);
+      await api.recoveryClear?.(asked.id).catch(() => undefined);
+      await deleteProject(asked.id);
+      await refreshProjects();
+      toast.info('Removed from recent projects', `Its file was not found at ${displayPath(asked.filePath)}`);
+      return;
+    }
+    // Locate…: the entry follows the file to where it now is — or, when
+    // that file is already on the list, gives way to its entry
+    const picked = await api.chooseOpen();
+    if (!picked) return;
+    const already = (await getProjects()).find((p) => p.filePath === picked.path && p.id !== asked.id);
+    if (already) await deleteProject(asked.id);
+    else await updateProject(asked.id, (row) => ({ ...row, title: picked.name, filePath: picked.path }));
+    await api.forget(asked.filePath).catch(() => undefined);
+    await refreshProjects();
+    await openProjectInTab(already?.id ?? asked.id);
   };
 
   // UNSAVED CHANGES ASK BEFORE THEY GO (2026-12-09, projects are files —
@@ -2223,7 +2262,8 @@ function CanvasDemoContent() {
                   // a list entry has no `data`: it says how many tracks instead
                   (p.trackCount ?? p.data?.tracks?.length ?? 0) > 0 || p.thumbnailUrl
                 );
-              });
+              // …and one whose file has gone is marked (the desktop app)
+              }).map((p) => (p.filePath && missingProjectFiles.has(p.filePath) ? { ...p, missing: true } : p));
               if (!adieuSignedIn) return localList;
               // Signed in to adieu: show cloud projects first, then any
               // local-only projects (those not also in the cloud list) so
@@ -2730,6 +2770,11 @@ function CanvasDemoContent() {
         onCancel={timerRecord.cancel}
         onStop={timerRecord.stopNow}
         os={preferences.operatingSystem}
+      />
+      <MissingProjectDialog
+        project={missingProject ? { title: missingProject.title, displayPath: displayPath(missingProject.filePath) } : null}
+        onChoice={(choice) => { void answerMissingProject(choice); }}
+        os={preferences.operatingSystem === 'windows' ? 'windows' : 'macos'}
       />
       <SaveChangesDialog
         projectTitle={savePrompt?.title ?? null}

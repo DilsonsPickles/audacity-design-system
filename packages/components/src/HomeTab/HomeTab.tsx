@@ -516,6 +516,7 @@ export function HomeTab({
                             isCloudProject={project.isCloudProject}
                             isUploading={project.isUploading}
                             isCurrent={project.id === currentProjectId}
+                            isMissing={project.missing}
                             onClick={() => {
                               if (onOpenProject) {
                                 onOpenProject(project.id);
@@ -591,7 +592,7 @@ export function HomeTab({
                               </div>
                             )}
                             {!project.isCloudProject && !project.isUploading && <div></div>}
-                            <div className="home-tab__list-item-modified">{formatDateText(project.dateModified)}</div>
+                            <div className="home-tab__list-item-modified" data-missing={project.missing || undefined}>{project.missing ? 'File not found' : formatDateText(project.dateModified)}</div>
                             <div className="home-tab__list-item-size">-</div>
                           </button>
                           <button

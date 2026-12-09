@@ -22,6 +22,8 @@ export interface StoredProject {
   unsaved?: boolean;
   /** A new project that has never been saved to a file */
   untitled?: boolean;
+  /** Its file is not where it was (the host checks; Home marks the card) */
+  missing?: boolean;
 }
 
 const STORAGE_KEY = 'audacity-projects';
