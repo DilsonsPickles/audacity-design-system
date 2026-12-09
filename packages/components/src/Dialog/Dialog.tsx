@@ -102,6 +102,12 @@ export interface DialogProps {
    */
   minSizeIsOpeningSize?: boolean;
   /**
+   * The least width a resize takes the window to, in px — below the 400
+   * floor and the opening width (2026-12-09, Plot spectrum's narrow
+   * window). The height keeps its own floor.
+   */
+  minResizeWidth?: number;
+  /**
    * Use custom layout (no body wrapper, footer rendered as children)
    * Use this for completely custom dialog layouts like two-column designs
    * @default false
@@ -151,6 +157,7 @@ export function Dialog({
   style: externalStyle,
   minHeight,
   minSizeIsOpeningSize = false,
+  minResizeWidth,
   customLayout = false,
   nonModal = false,
   loopTab = false,
@@ -164,6 +171,8 @@ export function Dialog({
   const openingSizeRef = useRef<{ width: number; height: number } | null>(null);
   const minSizeIsOpeningSizeRef = useRef(minSizeIsOpeningSize);
   useEffect(() => { minSizeIsOpeningSizeRef.current = minSizeIsOpeningSize; }, [minSizeIsOpeningSize]);
+  const minResizeWidthRef = useRef(minResizeWidth);
+  useEffect(() => { minResizeWidthRef.current = minResizeWidth; }, [minResizeWidth]);
   useEffect(() => { if (!isOpen) openingSizeRef.current = null; }, [isOpen]);
   const [dialogPosition, setDialogPosition] = useState({ x: 0, y: 0 });
   const [isResizing, setIsResizing] = useState(false);
@@ -433,7 +442,7 @@ export function Dialog({
       const maxWidth = window.innerWidth - 32;
       const maxHeight = window.innerHeight - 32;
       const opening = minSizeIsOpeningSizeRef.current ? openingSizeRef.current : null;
-      const minW = Math.max(400, opening?.width ?? 0);
+      const minW = minResizeWidthRef.current ?? Math.max(400, opening?.width ?? 0);
       const minH = Math.max(300, opening?.height ?? 0);
       const clampWidth = (w: number) => Math.min(Math.max(minW, w), Math.max(minW, maxWidth));
       const clampHeight = (h: number) => Math.min(Math.max(minH, h), Math.max(minH, maxHeight));

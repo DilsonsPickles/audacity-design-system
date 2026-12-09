@@ -5,7 +5,7 @@
    floor from 2026-11-16): the in-app window takes Dialog's
    minSizeIsOpeningSize, the OS window main.cjs's POPOUT_MIN_SIZES (its
    opening 800 x 868, or shorter on a small screen); this keeps the in-app one whole before any resize */
-.plot-spectrum-window.dialog { min-width: 560px; }
+.plot-spectrum-window.dialog { min-width: 400px; }
 
 .plot-spectrum {
   flex: 1;
@@ -23,7 +23,10 @@
 }
 
 .plot-spectrum__bar { gap: 16px; }
-.plot-spectrum__bar .tool-button + .tool-button { margin-left: -12px; }
+.plot-spectrum__bar-checks,
+.plot-spectrum__bar-tools { display: flex; align-items: center; }
+.plot-spectrum__bar-checks { gap: 16px; flex-wrap: wrap; }
+.plot-spectrum__bar-tools { gap: 4px; }
 .plot-spectrum__spacer { flex: 1; }
 
 /* ── the graph ── */
@@ -381,6 +384,65 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
 .plot-spectrum__curve-track {
   color: var(--ps-text-2);
   white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── NICE AND SKINNY (2026-12-09): the tiers, by the content's width
+   (PlotSpectrumWindow's widthTier) ── */
+.plot-spectrum__selection-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.plot-spectrum__selection .button { flex-shrink: 0; }
+
+/* MEDIUM: Algorithm and Function on one row, Size under them; the readout two lines */
+.plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings,
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+}
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings { grid-template-columns: 1fr; }
+/* a label column of its own, so the dropdowns line up */
+.plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings label > span:first-child,
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings label > span:first-child { width: 56px; flex-shrink: 0; }
+.plot-spectrum[data-plot-width='medium'] .plot-spectrum__readout-strip,
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__readout-strip {
+  grid-template-columns: 1fr;
+  height: auto;
+}
+.plot-spectrum[data-plot-width='medium'] .plot-spectrum__reading,
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__reading { height: 26px; }
+.plot-spectrum[data-plot-width='medium'] .plot-spectrum__reading + .plot-spectrum__reading,
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__reading + .plot-spectrum__reading {
+  border-left: 0;
+  border-top: 1px solid var(--ps-border);
+}
+
+/* NARROW: the checkboxes under the buttons, the bar from the window's edge */
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__bar {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: 8px;
+  padding-left: 0;
+}
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__bar-tools { justify-content: flex-end; }
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__spacer { display: none; }
+/* the times a second line under the curve's name */
+.plot-spectrum__curve-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 14px;
+}
+.plot-spectrum__curve-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plot-spectrum__curve-times {
+  font-size: 11px;
+  color: var(--ps-text-2);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }

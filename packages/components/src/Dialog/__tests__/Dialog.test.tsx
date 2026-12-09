@@ -82,6 +82,29 @@ describe('Dialog resize anchoring', () => {
   });
 });
 
+// minResizeWidth (2026-12-09, Plot spectrum's narrow window): a width floor
+// of the host's own, below the 400 default and the opening width
+describe('Dialog — minResizeWidth', () => {
+  it('a resize narrows to the floor given, the height still kept to its opening size', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <Dialog isOpen title="Test dialog" width={600} minSizeIsOpeningSize minResizeWidth={360}>
+          <div>content</div>
+        </Dialog>
+      </ThemeProvider>,
+    );
+    const dialog = mockDialogRect(container); // opens 600 x 400
+    fireEvent.mouseDown(container.querySelector<HTMLElement>('.dialog__resize-handle--right')!, { clientX: 800, clientY: 300 });
+    fireEvent.mouseMove(document, { clientX: 400, clientY: 300 });
+    fireEvent.mouseUp(document);
+    expect(dialog.style.width).toBe('360px');
+    fireEvent.mouseDown(container.querySelector<HTMLElement>('.dialog__resize-handle--top')!, { clientX: 500, clientY: 100 });
+    fireEvent.mouseMove(document, { clientX: 500, clientY: 250 });
+    fireEvent.mouseUp(document);
+    expect(dialog.style.height).toBe('400px');
+  });
+});
+
 describe('Dialog — no smaller than it opened (minSizeIsOpeningSize)', () => {
   function renderFloored() {
     return render(

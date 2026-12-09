@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
+import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, Icon, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
 import {
   computeAnalysis, isCorrelation, linearTicks, type SpectrumAlgorithmId, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
@@ -126,6 +126,22 @@ const PLOT_TABLE_COLUMNS: { name: string; width?: number; label?: string }[] = [
   { name: 'Actions', width: 116 }, // three 28px buttons, 4px apart, the cell's 8px either side
 ];
 const PLOT_TABLE_MAX_BODY = 4 * 41;
+
+/** NICE AND SKINNY (2026-12-09, "let's work on responsive behaviour so this
+ *  window can be nice and skinny", then "400 min is fine"): the window
+ *  narrows to `MIN_WIDTH`, and what gives way goes by the CONTENT's own
+ *  width (the window's less its padding) — WIDE as designed; MEDIUM under
+ *  688 (a 720 window): the Start and Finish columns go, the settings take
+ *  two rows, the readout two lines; NARROW under 488 (a 520 window): each
+ *  setting a row of its own, the tool row's checkboxes under its buttons,
+ *  the times a second line under the curve, the row's trash and export
+ *  folded into its ⋯ */
+export const MIN_WIDTH = 400;
+export type PlotWidthTier = 'wide' | 'medium' | 'narrow';
+export function widthTier(contentPx: number): PlotWidthTier {
+  if (contentPx <= 0 || contentPx >= 688) return 'wide';
+  return contentPx >= 488 ? 'medium' : 'narrow';
+}
 
 /** The window opens at the v2 frame's size, 800 × 868 — shorter on a screen
  *  that cannot hold it (a 13-inch laptop's), never under the 760 the OS
@@ -255,6 +271,26 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     ro.observe(graphEl);
     return () => ro.disconnect();
   }, [graphEl]);
+  // THE CONTENT'S WIDTH, for the tier
+  const [rootEl, setRootEl] = React.useState<HTMLDivElement | null>(null);
+  const [tier, setTier] = React.useState<PlotWidthTier>('wide');
+  React.useEffect(() => {
+    if (!rootEl) return;
+    const measure = () => setTier(widthTier(Math.round(rootEl.clientWidth)));
+    measure();
+    const RO = rootEl.ownerDocument.defaultView?.ResizeObserver ?? (typeof ResizeObserver !== 'undefined' ? ResizeObserver : null);
+    if (!RO) return;
+    const ro = new RO(measure);
+    ro.observe(rootEl);
+    return () => ro.disconnect();
+  }, [rootEl]);
+  const showTimes = tier === 'wide';
+  const showDuration = tier !== 'narrow';
+  const tableColumns = PLOT_TABLE_COLUMNS
+    .filter((c) => (showTimes || (c.name !== 'Start time' && c.name !== 'Finish time')) && (showDuration || c.name !== 'Duration'))
+    // narrow, the actions are the ⋯ alone
+    .map((c) => (c.name === 'Actions' && tier === 'narrow' ? { ...c, width: 68 } : c));
+  const columnWidth = (name: string) => tableColumns.find((c) => c.name === name)?.width;
   const [notice, setNotice] = React.useState<string | null>(null);
   const nextId = React.useRef(1);
   // the row's ⋯ menu: which plot, where, and in which document (the OS
@@ -735,7 +771,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   );
 
   const body = (
-      <div className="plot-spectrum" data-plot-spectrum style={style}>
+      <div className="plot-spectrum" data-plot-spectrum data-plot-width={tier} ref={setRootEl} style={style}>
         <input
           ref={importInputRef}
           type="file"
@@ -774,10 +810,14 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             frequency scale; the magnifiers, Import (the toolbar's download
             arrow — it left the footer) and ⋯ on the right */}
         <div className="plot-spectrum__bar">
-          <LabeledCheckbox label="Show grid" checked={grid} onChange={setGrid} />
-          {/* a correlation's lag axis is always linear: the choice is a spectrum's */}
-          <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} disabled={correlation} />
+          {/* two groups, so a narrow window puts the checkboxes under the buttons */}
+          <span className="plot-spectrum__bar-checks">
+            <LabeledCheckbox label="Show grid" checked={grid} onChange={setGrid} />
+            {/* a correlation's lag axis is always linear: the choice is a spectrum's */}
+            <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} disabled={correlation} />
+          </span>
           <span className="plot-spectrum__spacer" />
+          <span className="plot-spectrum__bar-tools">
           <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={zoomIn} disabled={closerRange === undefined && closest} />
           <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={zoomOut} disabled={widerRange === undefined && !zoomed} />
           <ToolButton icon="import" ariaLabel="Import" data-plot-import onClick={() => importInputRef.current?.click()} />
@@ -792,6 +832,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               setMoreMenu({ x: r.left, y: r.bottom + 2, doc: e.currentTarget.ownerDocument });
             }}
           />
+          </span>
         </div>
 
         <div className="plot-spectrum__graph-wrap">
@@ -953,7 +994,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           style={{ '--list-item-bg-active': theme.background.table.row.selected } as React.CSSProperties}
         >
           <TableHeader role="rowgroup" rowProps={{ role: 'row' }}>
-            {PLOT_TABLE_COLUMNS.map((c) => (
+            {tableColumns.map((c) => (
               <TableHeaderCell key={c.label ?? c.name} role="columnheader" aria-label={c.label} width={c.width} flexGrow={!c.width}>{c.name}</TableHeaderCell>
             ))}
           </TableHeader>
@@ -1000,7 +1041,21 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   {/* "3 · Drums": the curve's number and its track (2026-12-09 — the
                       v2 frame shows the number alone; with a curve per track the
                       name says which is which) */}
-                  {p.imported ? p.name : <>{p.id}<span className="plot-spectrum__curve-track"> · {tracksLabel(p.source!.tracks)}</span></>}
+                  {(() => {
+                    const label = p.imported ? p.name : <>{p.id}<span className="plot-spectrum__curve-track"> · {tracksLabel(p.source!.tracks)}</span></>;
+                    if (tier !== 'narrow') return label;
+                    // NARROW: the times a second line under the curve
+                    const start = p.source?.startTime ?? p.imported?.startTime;
+                    const end = p.source?.endTime ?? p.imported?.endTime;
+                    return (
+                      <span className="plot-spectrum__curve-text">
+                        <span className="plot-spectrum__curve-name">{label}</span>
+                        {start !== undefined && end !== undefined && (
+                          <small className="plot-spectrum__curve-times">{formatPlotTime(start)} – {formatPlotTime(end)} · {formatPlotDuration(end - start)}</small>
+                        )}
+                      </span>
+                    );
+                  })()}
                   {/* an imported curve made with another algorithm cannot be re-plotted under this one */}
                   {p.imported && offGraph(p) && (
                     <small className="plot-spectrum__algorithm-note">{SPECTRUM_ALGORITHMS.find((a) => a.id === p.imported!.algorithm)?.label} only</small>
@@ -1012,28 +1067,32 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   const end = p.source?.endTime ?? p.imported?.endTime;
                   return (
                     <>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[2].width}>{start !== undefined ? formatPlotTime(start) : '—'}</TableCell>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[3].width}>{end !== undefined ? formatPlotTime(end) : '—'}</TableCell>
-                      <TableCell role="cell" width={PLOT_TABLE_COLUMNS[4].width}>{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</TableCell>
+                      {showTimes && <TableCell role="cell" width={columnWidth('Start time')}>{start !== undefined ? formatPlotTime(start) : '—'}</TableCell>}
+                      {showTimes && <TableCell role="cell" width={columnWidth('Finish time')}>{end !== undefined ? formatPlotTime(end) : '—'}</TableCell>}
+                      {showDuration && <TableCell role="cell" width={columnWidth('Duration')}>{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</TableCell>}
                     </>
                   );
                 })()}
-                <TableCell role="cell" width={PLOT_TABLE_COLUMNS[5].width} className="plot-spectrum__actions">
+                <TableCell role="cell" width={columnWidth('Actions')} className="plot-spectrum__actions">
                   {/* FILLED BUTTONS, the toolbar's ToolButton (2026-12-08,
                       "make the delete and options button actual buttons
                       with bgs") */}
-                  <ToolButton
-                    icon="trash"
-                    data-plot-remove={p.id}
-                    ariaLabel={`Remove ${p.name}`}
-                    onClick={(e) => { e.stopPropagation(); removePlot(p.id); }}
-                  />
-                  <ToolButton
-                    icon="export"
-                    data-plot-export={p.id}
-                    ariaLabel={`Export ${p.name}`}
-                    onClick={(e) => { e.stopPropagation(); exportPlots([p]); }}
-                  />
+                  {tier !== 'narrow' && (
+                    <>
+                      <ToolButton
+                        icon="trash"
+                        data-plot-remove={p.id}
+                        ariaLabel={`Remove ${p.name}`}
+                        onClick={(e) => { e.stopPropagation(); removePlot(p.id); }}
+                      />
+                      <ToolButton
+                        icon="export"
+                        data-plot-export={p.id}
+                        ariaLabel={`Export ${p.name}`}
+                        onClick={(e) => { e.stopPropagation(); exportPlots([p]); }}
+                      />
+                    </>
+                  )}
                   <ToolButton
                     icon="menu"
                     data-plot-menu={p.id}
@@ -1063,6 +1122,14 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           const close = () => setColourMenu(null);
           return (
             <ContextMenu isOpen onClose={close} x={colourMenu.x} y={colourMenu.y} portalTo={colourMenu.doc.body} className="plot-spectrum__colour-menu">
+              {/* NARROW: the row's trash and export are here */}
+              {tier === 'narrow' && (
+                <>
+                  <ContextMenuItem label="Export" icon={<Icon name="export" size={16} />} onClick={() => exportPlots([plot])} onClose={close} />
+                  <ContextMenuItem label="Remove" icon={<Icon name="trash" size={16} />} onClick={() => removePlot(plot.id)} onClose={close} />
+                  <div className="context-menu-separator" role="separator" />
+                </>
+              )}
               {PLOT_COLOUR_CHOICES.map((c) => (
                 <ContextMenuItem
                   key={c}
@@ -1139,6 +1206,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       className="plot-spectrum-window"
       width={OPEN_WIDTH}
       minHeight={0}
+      minResizeWidth={MIN_WIDTH}
       // AC9: never smaller than it opened, as the OS window (main.cjs)
       minSizeIsOpeningSize
       headerContent={selectionBar}

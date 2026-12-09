@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import { PreferencesProvider, ThemeProvider, lightTheme } from '@audacity-ui/components';
 import { PlotSpectrumWindow, MAX_ANALYSED_SAMPLES, type PlotSpectrumSource } from '../PlotSpectrumWindow';
@@ -139,14 +139,16 @@ describe('PlotSpectrumWindow', () => {
     expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Remove Curve 1', 'Export Curve 1', 'Curve 1 options']);
   });
 
-  it("can't be made smaller than it opened (AC9)", () => {
+  // AC9 for the HEIGHT only since 2026-12-09 ("so this window can be nice and
+  // skinny", then "400 min is fine"): it narrows to 400px, and is never shorter than it opened
+  it("narrows to 400px, and can't be made shorter than it opened", () => {
     renderWindow(A);
     const dialog = document.querySelector('.plot-spectrum-window') as HTMLElement;
     dialog.getBoundingClientRect = () => ({ top: 50, bottom: 810, left: 100, right: 900, width: 800, height: 760, x: 100, y: 50, toJSON: () => ({}) });
     fireEvent.mouseDown(dialog.querySelector('.dialog__resize-handle--right')!, { clientX: 900, clientY: 300 });
-    fireEvent.mouseMove(document, { clientX: 700, clientY: 300 });
+    fireEvent.mouseMove(document, { clientX: 300, clientY: 300 });
     fireEvent.mouseUp(document);
-    expect(dialog.style.width).toBe('800px');
+    expect(dialog.style.width).toBe('400px');
     fireEvent.mouseDown(dialog.querySelector('.dialog__resize-handle--bottom')!, { clientX: 400, clientY: 810 });
     fireEvent.mouseMove(document, { clientX: 400, clientY: 600 });
     fireEvent.mouseUp(document);
@@ -1012,5 +1014,78 @@ describe('several tracks', () => {
     render(<PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={ABC} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>);
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(3);
     expect(document.querySelector('[data-plot-selection]')?.textContent).not.toContain('same sample rate');
+  });
+});
+
+// NICE AND SKINNY (2026-12-09): the window narrows to 400px, and what
+// gives way goes by the content's own width — the TIER: wide (as designed),
+// medium (Start and Finish go, settings in two rows, the readout two lines),
+// narrow (each setting a row, the times a second line under the curve, the
+// row's trash and export folded into its ⋯)
+describe('the window narrowed', () => {
+  // a ResizeObserver the test drives, and the content's width it reports
+  const observers: (() => void)[] = [];
+  const realRO = (window as unknown as { ResizeObserver?: unknown }).ResizeObserver;
+  beforeEach(() => {
+    observers.length = 0;
+    (window as unknown as { ResizeObserver: unknown }).ResizeObserver = class {
+      cb: () => void;
+      constructor(cb: () => void) { this.cb = cb; observers.push(() => this.cb()); }
+      observe() {}
+      disconnect() {}
+    };
+  });
+  afterEach(() => { (window as unknown as { ResizeObserver: unknown }).ResizeObserver = realRO; });
+  const setWidth = (px: number) => {
+    const root = document.querySelector('[data-plot-spectrum]') as HTMLElement;
+    Object.defineProperty(root, 'clientWidth', { configurable: true, value: px });
+    act(() => { observers.forEach((o) => o()); });
+  };
+  const headers = () => Array.from(document.querySelectorAll('[data-plot-table] .table__header-cell')).map((c) => c.textContent);
+  const tier = () => document.querySelector('[data-plot-spectrum]')!.getAttribute('data-plot-width');
+
+  it('is wide as it opens, medium under 688px of content, narrow under 488px', () => {
+    renderWindow(A);
+    expect(tier()).toBe('wide');
+    setWidth(700);
+    expect(tier()).toBe('wide');
+    setWidth(600);
+    expect(tier()).toBe('medium');
+    setWidth(400);
+    expect(tier()).toBe('narrow');
+  });
+
+  it('medium: the Start and Finish times give way, Duration stays', () => {
+    renderWindow(A);
+    setWidth(600);
+    expect(headers()).toEqual(['', 'Curve', 'Duration', 'Actions']);
+    expect(document.querySelectorAll('[data-plot-row="1"] .table__cell[role="cell"]')).toHaveLength(4);
+    expect(document.querySelector('[data-plot-remove="1"]')).not.toBeNull();
+  });
+
+  it('narrow: eye, Curve and Actions; the times a second line under the curve; trash and export in the row\'s ⋯', () => {
+    vi.mocked(downloadBlob).mockClear();
+    renderWindow(A);
+    setWidth(400);
+    expect(headers()).toEqual(['', 'Curve', 'Actions']);
+    expect(document.querySelector('[data-plot-row="1"] .plot-spectrum__curve-times')?.textContent).toBe('0:05:00.00 – 0:05:30.00 · 30.00 s');
+    expect(document.querySelector('[data-plot-remove="1"]')).toBeNull();
+    expect(document.querySelector('[data-plot-export="1"]')).toBeNull();
+    const menuItem = (label: string) => Array.from(document.querySelectorAll('.plot-spectrum__colour-menu [role="menuitem"]'))
+      .find((i) => i.querySelector('.context-menu-item-label')?.textContent === label) as HTMLElement;
+    fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
+    fireEvent.click(menuItem('Export'));
+    expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Curve 1.txt']);
+    fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
+    fireEvent.click(menuItem('Remove'));
+    expect(document.querySelector('[data-plot-row="1"]')).toBeNull();
+  });
+
+  it('wide: the row\'s ⋯ holds the colours alone', () => {
+    renderWindow(A);
+    fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
+    const labels = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu .context-menu-item-label')).map((l) => l.textContent);
+    expect(labels).not.toContain('Export');
+    expect(labels).not.toContain('Remove');
   });
 });
