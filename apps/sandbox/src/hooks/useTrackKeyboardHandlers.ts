@@ -22,6 +22,9 @@ export interface UseTrackKeyboardHandlersOptions {
   beginCmdMove: () => void;
   /** Factory that builds a new track template when Cmd+Down overflows the
    *  last track. Same signature as useClipDragging's buildTrackForDrop. */
+  /** The group the user has entered (2026-12-09): inside it a ⌘-arrow
+   *  moves the selected clips alone */
+  enteredGroupId?: string | null;
   buildTrackForDrop?: (indexAmongNew: number, sourceTrackIndex: number) => Track;
 }
 
@@ -64,6 +67,7 @@ export function useTrackKeyboardHandlers(
 ): UseTrackKeyboardHandlersReturn {
   const {
     tracks,
+    enteredGroupId,
     selectedTrackIndices,
     focusedTrackIndex,
     timeSelection,
@@ -211,7 +215,7 @@ export function useTrackKeyboardHandlers(
 
     if (focusedHasSelectedClip || promotedFromTimeSelection) {
       // The moving clips' rows, their groups' included (utils/groupMoves.ts)
-      const { min: minSelectedTrackIndex, max: maxSelectedTrackIndex } = movingTrackSpan(tracks) ?? { min: Infinity, max: -1 };
+      const { min: minSelectedTrackIndex, max: maxSelectedTrackIndex } = movingTrackSpan(tracks, enteredGroupId) ?? { min: Infinity, max: -1 };
       const wouldOverflow = direction === 1 && maxSelectedTrackIndex + 1 >= tracks.length;
       // Top clip already at track 0 — nothing to do, keep focus where it is.
       if (direction === -1 && minSelectedTrackIndex === 0) return;

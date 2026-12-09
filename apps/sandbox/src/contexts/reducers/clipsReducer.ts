@@ -1,3 +1,4 @@
+import { isInsideGroup } from '../../utils/groupMoves';
 import type { TracksState, TracksAction, Clip } from '../TracksContext';
 import { applyCut } from '../../utils/cutOperations';
 import { dissolveDegenerateGroups, expandSelectionToGroups, tracksWithSelectedClips } from './shared';
@@ -27,6 +28,8 @@ function raiseClips(clips: Clip[], shouldRaise: (c: Clip) => boolean): Clip[] {
  *  its tracks with it, and the move runs on that. Null when every group in
  *  the selection is whole already. */
 function moveWithGroups(state: TracksState, action: TracksAction): TracksState | null {
+  // Inside an entered group the selected clips move alone (2026-12-09)
+  if (isInsideGroup(state.tracks, state.enteredGroupId)) return null;
   const tracks = expandSelectionToGroups(state.tracks);
   const grew = tracks !== state.tracks
     && tracks.some((t, ti) => t.clips.some((c, ci) => c !== state.tracks[ti].clips[ci]));

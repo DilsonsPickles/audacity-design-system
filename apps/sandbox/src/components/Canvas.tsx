@@ -265,7 +265,7 @@ export function Canvas({
   const { theme } = useTheme();
   const { trackSelectionMode, laneClickBehavior } = useEditingBehaviorPrefs();
   const { clipStyle } = useAppearancePrefs();
-  const { tracks, selectedTrackIndices, selectedLabelIds, timeSelection, spectrogramMode, envelopeMode, focusedTrackIndex, splitMode, playheadPosition } = useTracksState();
+  const { tracks, selectedTrackIndices, selectedLabelIds, timeSelection, spectrogramMode, envelopeMode, focusedTrackIndex, splitMode, playheadPosition, enteredGroupId } = useTracksState();
   // The playhead for the track list's keyboard trim-to-playhead, as a
   // ref: the list is memoised against playback ticks
   const playheadRef = React.useRef(playheadPosition);
@@ -358,6 +358,7 @@ export function Canvas({
   // just wires each TrackNew's trackIndex through a thin arrow.
   const { onTrackNavigateVertical, onTrackReorder, onClipNavigateVertical } = useTrackKeyboardHandlers({
     tracks,
+    enteredGroupId,
     selectedTrackIndices,
     focusedTrackIndex,
     timeSelection,
@@ -781,6 +782,7 @@ export function Canvas({
   const handleClipMouseDown = useClipMouseDown({
     containerRef,
     tracks,
+    enteredGroupId,
     selectedLabelIds,
     spectralSelection,
     hasSpectralView,
@@ -940,6 +942,7 @@ export function Canvas({
         <CanvasTrackList
           dragPreview={trackDragPreview}
           tracks={tracks}
+          enteredGroupId={enteredGroupId}
           selectedTrackIndices={selectedTrackIndices}
           focusedTrackIndex={focusedTrackIndex}
           containerFocusedTrack={containerFocusedTrack}

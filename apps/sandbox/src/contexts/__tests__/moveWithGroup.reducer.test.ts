@@ -41,3 +41,46 @@ describe('a move takes the whole group', () => {
     expect(where(next)).toMatchObject({ 1: [1, 1, true], 2: [1, 4, true], 4: [2, 9, true] });
   });
 });
+
+/** INSIDE A GROUP A CLIP MOVES ALONE (2026-12-09, "This should let me move
+ *  it independently from the group. Like entering a group in adobe
+ *  illustrator"): the second click enters the group (SELECT_CLIPS with
+ *  `enterGroup`), and from there a move takes the selected clip alone. */
+describe('inside a group a clip moves alone', () => {
+  const entered = (): TracksState =>
+    tracksReducer(state(), { type: 'SELECT_CLIPS', payload: [{ trackIndex: 0, clipId: 2 }], exact: true, enterGroup: 'g' });
+
+  it('the second click enters the group; any other selection leaves it', () => {
+    expect(entered().enteredGroupId).toBe('g');
+    expect(tracksReducer(entered(), { type: 'DESELECT_ALL_CLIPS' }).enteredGroupId).toBeNull();
+    expect(tracksReducer(entered(), { type: 'SELECT_CLIP', payload: { trackIndex: 0, clipId: 3 } }).enteredGroupId).toBeNull();
+    expect(tracksReducer(entered(), { type: 'SELECT_CLIPS', payload: [{ trackIndex: 0, clipId: 1 }], exact: true }).enteredGroupId).toBeNull();
+    expect(tracksReducer(entered(), { type: 'TOGGLE_CLIP_SELECTION', payload: { trackIndex: 0, clipId: 3 } }).enteredGroupId).toBeNull();
+  });
+
+  it('⌘← / ⌘→ move the selected clip alone; the group is left where it is, still a group', () => {
+    const next = tracksReducer(entered(), { type: 'MOVE_SELECTED_CLIPS', payload: { deltaSeconds: 1 } });
+    expect(where(next)).toEqual({ 1: [0, 1, false], 2: [0, 5, true], 3: [0, 20, false], 4: [1, 9, false] });
+    expect(next.tracks[0].clips.find((c) => c.id === 2)?.groupId).toBe('g');
+    expect(next.enteredGroupId).toBe('g');
+  });
+
+  it('⌘↑ / ⌘↓ and onto a new track: the clip alone', () => {
+    const three = { ...entered(), tracks: [...entered().tracks, { id: 3, name: 'c', clips: [] } as unknown as Track] };
+    const down = tracksReducer(three, { type: 'MOVE_SELECTED_CLIPS_TO_TRACK', payload: { direction: 1 } });
+    expect(where(down)).toEqual({ 1: [0, 1, false], 2: [1, 4, true], 3: [0, 20, false], 4: [1, 9, false] });
+    const fresh = tracksReducer(entered(), { type: 'MOVE_SELECTED_CLIPS_TO_NEW_TRACK', payload: { newTrack: { id: 9, name: 'n', clips: [] } as unknown as Track } });
+    // the clip alone steps down a track (the action's own rule); the rest
+    // of its group stays, and nothing reaches the new track
+    expect(where(fresh)).toEqual({ 1: [0, 1, false], 2: [1, 4, true], 3: [0, 20, false], 4: [1, 9, false] });
+  });
+
+  it('an entered group that no longer holds the selection does not count: the move takes the group again', () => {
+    // the entered id is left behind by an action that is not a clip
+    // selection (a split's pieces, a macro) — only a selection wholly
+    // inside the entered group keeps it entered
+    const stale = { ...state(), enteredGroupId: 'h' } as TracksState;
+    const next = tracksReducer(stale, { type: 'MOVE_SELECTED_CLIPS', payload: { deltaSeconds: 1 } });
+    expect(where(next)).toMatchObject({ 1: [0, 2, true], 2: [0, 5, true], 4: [1, 10, true] });
+  });
+});

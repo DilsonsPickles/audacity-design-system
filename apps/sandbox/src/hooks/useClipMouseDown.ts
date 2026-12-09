@@ -10,6 +10,9 @@ import { resolveTimeSelectionScope } from '../utils/timeSelectionScope';
 interface ClipMouseDownConfig {
   containerRef: MutableRefObject<HTMLDivElement | null>;
   tracks: Track[];
+  /** The group the user has entered (2026-12-09): a drag inside it takes
+   *  the clip alone */
+  enteredGroupId?: string | null;
   selectedLabelIds: string[];
   spectralSelection: SpectralSelection | null;
   hasSpectralView: boolean;
@@ -45,6 +48,7 @@ interface ClipMouseDownConfig {
 export function useClipMouseDown({
   containerRef,
   tracks,
+  enteredGroupId,
   selectedLabelIds,
   spectralSelection,
   hasSpectralView,
@@ -252,9 +256,12 @@ export function useClipMouseDown({
                 }));
               }
 
-              // A drag always takes the whole group (2026-12-01)
+              // A drag takes the whole group (2026-12-01) — except inside
+              // an entered group, where it takes the clip alone (2026-12-09)
               const named = sweepMembers ?? selectedClipsInitialPositions;
-              const moving = withGroupMembers(tracks, named);
+              const moving = withGroupMembers(tracks, named, enteredGroupId);
+              const aloneInGroup = !clip.selected && moving.length === named.length
+                && !!enteredGroupId && (clip as { groupId?: string }).groupId === enteredGroupId;
 
               // Start clip drag
               clipDragStateRef.current = {
@@ -269,6 +276,7 @@ export function useClipMouseDown({
                 ...(clip.selected && !duplicating && !sweepMembers && moving.length > named.length ? { selectGroupOnFirstMove: true } : {}),
                 ...(duplicating ? { duplicateOnFirstMove: true } : {}),
                 ...(!duplicating && !sweepMembers && !clip.selected ? { selectOnFirstMove: true } : {}),
+                ...(aloneInGroup && !duplicating && !sweepMembers ? { selectAloneInGroup: enteredGroupId } : {}),
               };
               didDragRef.current = false; // Reset drag flag
               onDragStart?.();

@@ -137,7 +137,12 @@ export function useClipDragging(options: UseClipDraggingOptions): UseClipDraggin
       if (dragState.selectOnFirstMove) {
         dragState.selectOnFirstMove = false;
         dispatch({ type: 'SET_TIME_SELECTION', payload: null });
-        dispatch({ type: 'SELECT_CLIP', payload: { trackIndex: dragState.trackIndex, clipId: dragState.clip.id } });
+        if (dragState.selectAloneInGroup) {
+          // inside an entered group: the clip alone, the group still entered
+          dispatch({ type: 'SELECT_CLIPS', payload: [{ trackIndex: dragState.trackIndex, clipId: dragState.clip.id }], exact: true, enterGroup: dragState.selectAloneInGroup });
+        } else {
+          dispatch({ type: 'SELECT_CLIP', payload: { trackIndex: dragState.trackIndex, clipId: dragState.clip.id } });
+        }
       }
 
       // A drag that takes in the rest of a group selects it (2026-12-01)

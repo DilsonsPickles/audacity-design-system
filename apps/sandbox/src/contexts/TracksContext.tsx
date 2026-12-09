@@ -232,6 +232,10 @@ export interface ClipDragState {
    *  piece, 2026-12-01): `selectedClipsInitialPositions` already lists the
    *  whole group; the first movement selects it. Cleared once it has. */
   selectGroupOnFirstMove?: boolean;
+  /** A drag from an unselected clip of the ENTERED group (2026-12-09): the
+   *  first movement selects that clip alone and keeps the group entered,
+   *  in place of `selectOnFirstMove`'s whole-group select */
+  selectAloneInGroup?: string;
 }
 
 export interface StereoChannelResizeDragState {
@@ -305,6 +309,14 @@ export interface TracksState {
   recordingStartTime: number; // Timestamp when recording started
   // Track last selected clip for shift-click range selection
   lastSelectedClip: { trackIndex: number; clipId: number } | null;
+  /** THE GROUP THE USER HAS ENTERED (2026-12-09, "Like entering a group in
+   *  adobe illustrator"): set by the second click on a clip of a selected
+   *  group (SELECT_CLIPS `enterGroup`), cleared by every other clip
+   *  selection. While the selection is wholly inside it
+   *  (utils/groupMoves.ts `isInsideGroup`), a move takes the selected clips
+   *  alone, not their group. Left behind by other actions it counts for
+   *  nothing: the selection decides. */
+  enteredGroupId: string | null;
   // Master effects chain (applied to all tracks)
   masterEffects: Effect[];
   // Master toggle for all master effects (independent of individual effect states)
@@ -364,7 +376,7 @@ export type TracksAction =
   | { type: 'UPDATE_TRACK_VIEW'; payload: { index: number; viewMode: 'waveform' | 'spectrogram' | 'split' } }
   | { type: 'SELECT_CLIP'; payload: { trackIndex: number; clipId: number } }
   /** `exact`: these clips alone, a grouped clip's group not pulled in — a split's selection (2026-12-01) */
-  | { type: 'SELECT_CLIPS'; payload: Array<{ trackIndex: number; clipId: number }>; exact?: boolean }
+  | { type: 'SELECT_CLIPS'; payload: Array<{ trackIndex: number; clipId: number }>; exact?: boolean; enterGroup?: string }
   | { type: 'SELECT_CLIP_RANGE'; payload: { trackIndex: number; clipId: number } }
   | { type: 'SELECT_TRACK'; payload: number }
   | { type: 'UPDATE_CLIP_ENVELOPE_POINTS'; payload: { trackIndex: number; clipId: number; envelopePoints: EnvelopePoint[] } }
@@ -489,6 +501,7 @@ export const initialState: TracksState = {
   recordingTrackIndex: null,
   recordingStartTime: 0,
   lastSelectedClip: null,
+  enteredGroupId: null,
   masterEffects: [],
   masterEffectsEnabled: true,
   nextTrackColorIndex: 0,

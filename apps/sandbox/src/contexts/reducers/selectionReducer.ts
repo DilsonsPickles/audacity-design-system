@@ -1,7 +1,20 @@
 import type { TracksState, TracksAction, Label, TimeSelection } from '../TracksContext';
 import { expandSelectionToGroups, tracksWithSelectedClips } from './shared';
 
+/** The clip selections: each one leaves the entered group, except the one
+ *  that enters it (2026-12-09) */
+const CLIP_SELECTIONS = new Set<TracksAction['type']>([
+  'SELECT_CLIP', 'SELECT_CLIPS', 'SELECT_CLIP_RANGE', 'TOGGLE_CLIP_SELECTION', 'DESELECT_ALL_CLIPS',
+]);
+
 export function selectionReducer(state: TracksState, action: TracksAction): TracksState {
+  const next = selectionReducerInner(state, action);
+  if (!CLIP_SELECTIONS.has(action.type)) return next;
+  const entered = action.type === 'SELECT_CLIPS' ? action.enterGroup ?? null : null;
+  return next.enteredGroupId === entered ? next : { ...next, enteredGroupId: entered };
+}
+
+function selectionReducerInner(state: TracksState, action: TracksAction): TracksState {
   switch (action.type) {
     case 'SET_SELECTED_TRACKS':
       return { ...state, selectedTrackIndices: action.payload };

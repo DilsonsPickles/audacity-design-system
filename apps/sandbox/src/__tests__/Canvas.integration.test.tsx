@@ -160,6 +160,69 @@ describe('a press does not select; a click does, and so does a drag once it move
   });
 });
 
+describe('inside an entered group a clip moves alone, as in Illustrator (2026-12-09)', () => {
+  const tracks = (): Track[] => [
+    {
+      id: 1,
+      name: 'Track 1',
+      clips: [
+        { id: 1, name: 'Clip 1', start: 0, duration: 2, envelopePoints: [], trimStart: 0, fullDuration: 2, groupId: 'g' },
+        { id: 2, name: 'Clip 2', start: 5, duration: 2, envelopePoints: [], trimStart: 0, fullDuration: 2, groupId: 'g' },
+      ],
+    },
+  ];
+  const left = (container: HTMLElement, id: number) => parseFloat(clipEl(container, id).style.left);
+  const click = (container: HTMLElement, id: number, x: number) => {
+    const header = clipHeaderEl(container, id);
+    fireEvent.mouseDown(header, { clientX: x, clientY: 10, button: 0 });
+    fireEvent.mouseUp(document, { clientX: x, clientY: 10 });
+    fireEvent.click(header, { clientX: x, clientY: 10 });
+  };
+  const drag = (container: HTMLElement, id: number, from: number, to: number) => {
+    const header = clipHeaderEl(container, id);
+    fireEvent.mouseDown(header, { clientX: from, clientY: 10, button: 0 });
+    fireEvent.mouseMove(document, { clientX: from + 20, clientY: 10 });
+    fireEvent.mouseMove(document, { clientX: to, clientY: 10 });
+    fireEvent.mouseUp(document, { clientX: to, clientY: 10 });
+    fireEvent.click(header, { clientX: to, clientY: 10 });
+  };
+
+  it('with the group selected, not entered, a drag takes the whole group', () => {
+    const { container } = renderCanvas(tracks());
+    const [a, b] = [left(container, 1), left(container, 2)];
+    click(container, 1, 50);
+    drag(container, 1, 50, 250);
+    expect(left(container, 1) - a).toBeGreaterThan(100);
+    expect(left(container, 2) - b).toBeCloseTo(left(container, 1) - a, 0);
+  });
+
+  it('after the second click the clip drags alone and stays selected alone; the rest of the group stays put', () => {
+    const { container } = renderCanvas(tracks());
+    const [a, b] = [left(container, 1), left(container, 2)];
+    click(container, 1, 50);
+    click(container, 1, 50); // enters the group
+    expect(isClipSelected(container, 1)).toBe(true);
+    expect(isClipSelected(container, 2)).toBe(false);
+    drag(container, 1, 50, 250);
+    expect(left(container, 1) - a).toBeGreaterThan(100);
+    expect(left(container, 2)).toBe(b);
+    expect(isClipSelected(container, 1)).toBe(true);
+    expect(isClipSelected(container, 2)).toBe(false);
+  });
+
+  it('inside the group, a drag of ANOTHER of its clips moves that one alone and selects it alone', () => {
+    const { container } = renderCanvas(tracks());
+    const [a, b] = [left(container, 1), left(container, 2)];
+    click(container, 1, 50);
+    click(container, 1, 50);
+    drag(container, 2, 560, 700);
+    expect(left(container, 2) - b).toBeGreaterThan(80);
+    expect(left(container, 1)).toBe(a);
+    expect(isClipSelected(container, 2)).toBe(true);
+    expect(isClipSelected(container, 1)).toBe(false);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Row 2: Shift+Click after a selection -> time-selection extends, scoped to
 // the gesture's rows.

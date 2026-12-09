@@ -56,6 +56,9 @@ export interface CanvasTrackListProps {
   /** Live reorder-drag preview (see TrackDragPreview) */
   dragPreview?: TrackDragPreview | null;
   tracks: Track[];
+  /** The group the user has entered (2026-12-09): inside it a ⌘-arrow
+   *  moves the selected clips alone */
+  enteredGroupId?: string | null;
   selectedTrackIndices: number[];
   focusedTrackIndex: number | null;
   /** The track whose row or header holds keyboard focus (2026-10-12) */
@@ -465,6 +468,7 @@ interface CanvasTrackProps extends Omit<CanvasTrackListProps, 'tracks' | 'marque
 
 const CanvasTrack = React.memo(function CanvasTrack({
   ghosted,
+  enteredGroupId,
   groupMateKey,
   singleSelection,
   collapseStyle,
@@ -729,7 +733,7 @@ const CanvasTrack = React.memo(function CanvasTrack({
           // past the last track. If so, and we have the factory, dispatch the
           // combined create-and-move action for single-step undo.
           // The moving clips' rows, their groups' included (utils/groupMoves.ts)
-          const { min: minSelectedTrackIndex, max: maxSelectedTrackIndex } = movingTrackSpan(tracksRef.current) ?? { min: Infinity, max: -1 };
+          const { min: minSelectedTrackIndex, max: maxSelectedTrackIndex } = movingTrackSpan(tracksRef.current, enteredGroupId) ?? { min: Infinity, max: -1 };
           const wouldOverflow = direction === 1 && maxSelectedTrackIndex + 1 >= tracksRef.current.length;
           // Top clip already at track 0 — nothing to do, keep focus where it is.
           if (direction === -1 && minSelectedTrackIndex === 0) return;
@@ -1013,7 +1017,10 @@ const CanvasTrack = React.memo(function CanvasTrack({
                 payload: { trackIndex, clipId: clipId as number },
               });
             } else if (outcome === 'alone') {
-              dispatch({ type: 'SELECT_CLIPS', payload: [{ trackIndex, clipId: clipId as number }], exact: true });
+              // …which ENTERS the group, as in Illustrator: a move now
+              // takes the clip alone (utils/groupMoves.ts)
+              const enterGroup = track.clips.find((c) => c.id === clipId)?.groupId;
+              dispatch({ type: 'SELECT_CLIPS', payload: [{ trackIndex, clipId: clipId as number }], exact: true, enterGroup });
               dispatch({ type: 'SET_FOCUSED_TRACK', payload: trackIndex });
             }
           }
