@@ -2075,7 +2075,8 @@ function CanvasDemoContent() {
                 if (!adieuSignedIn && p.isCloudProject) return false;
                 return (
                   p.isUploading || p.isCloudProject ||
-                  (p.data?.tracks && p.data.tracks.length > 0) || p.thumbnailUrl
+                  // a list entry has no `data`: it says how many tracks instead
+                  (p.trackCount ?? p.data?.tracks?.length ?? 0) > 0 || p.thumbnailUrl
                 );
               });
               if (!adieuSignedIn) return localList;

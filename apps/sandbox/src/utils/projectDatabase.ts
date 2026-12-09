@@ -34,13 +34,30 @@ class ProjectDatabase extends Dexie {
 
 const db = new ProjectDatabase();
 
+/** One row of the project list: what Home and the tabs show, and how many
+ *  tracks the project has — never the project itself */
+export type ProjectListEntry = Omit<StoredProject, 'data'> & { trackCount: number };
+
 /**
- * Get all saved projects from IndexedDB
+ * THE PROJECT LIST IS NAMES AND DATES, NOT THE PROJECTS (2026-12-09, found
+ * chasing the desktop out-of-memory crash): this returned every stored
+ * project WHOLE — tracks, waveforms, audio — about 64 MB for 27 projects,
+ * and the app held up to three copies of the answer. The rows are walked one
+ * at a time now and only the entry is kept, so a project's data is garbage
+ * as soon as the next row is read. To read a project, `getProject(id)`.
+ *
+ * (IndexedDB still decodes each row to hand it over — it cannot read part of
+ * a record. A separate table of entries would avoid that, at the cost of a
+ * schema change that older checkouts of the app could not open.)
  */
-export async function getProjects(): Promise<StoredProject[]> {
+export async function getProjects(): Promise<ProjectListEntry[]> {
   try {
-    const projects = await db.projects.orderBy('dateModified').reverse().toArray();
-    return projects;
+    const entries: ProjectListEntry[] = [];
+    await db.projects.orderBy('dateModified').reverse().each((project) => {
+      const { data, ...entry } = project;
+      entries.push({ ...entry, trackCount: Array.isArray(data?.tracks) ? data.tracks.length : 0 });
+    });
+    return entries;
   } catch (error) {
     console.error('Error loading projects from IndexedDB:', error);
     return [];

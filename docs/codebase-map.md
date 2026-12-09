@@ -114,6 +114,7 @@ Behavior is locked by `__tests__/tracksReducer.characterization.test.ts` and `__
 | `useCanvasScrollSync.ts` | Wheel-zoom and two-pane (canvas + track-header) scroll sync |
 | `useMasterMeter.ts` | Master output meter + master volume, reading the audio engine's dedicated master `Tone.Meter` |
 | `utils/recordingMeterStore.ts` | The MICROPHONE's meter (level, peak since the last recording start/stop, recent peak) as an external store — `recordingMeters.set/get/reset/subscribe`, `useRecordingMeters(live)`, `useRecordingClipped()`. Fed by `useRecording`'s managers, read by `components/editor/MeteredTrackControlPanel.tsx` (the track header wrapper EditorLayout renders). NOT in the tracks state: 60 readings a second there re-rendered the whole app |
+| `utils/projectDatabase.ts` | The stored projects (IndexedDB via Dexie, `AudacityProjects`). `getProjects()` is the LIST — a `ProjectListEntry` per project (names, dates, thumbnail, `trackCount`), never the project's data (2026-12-09: it returned every project whole, ~64 MB held); `getProject(id)` reads one whole. Test: `utils/__tests__/projectDatabase.list.test.ts` |
 | `useAudioDeviceMenu.ts` | "Audio setup" menu anchor + selected recording/playback device + available `MediaDeviceInfo` lists |
 | `usePlugins.ts` | Plugin list state, syncing installed/disabled effects, missing-plugin detection on project load |
 

@@ -12,6 +12,9 @@ export interface StoredProject {
   isCloudProject: boolean;
   isUploading?: boolean;
   data?: any; // justified: open project serialization shape — pending components sweep
+  /** How many tracks the project has. A LIST entry carries this in place of
+   *  `data` — the host lists names and dates, not whole projects */
+  trackCount?: number;
 }
 
 const STORAGE_KEY = 'audacity-projects';
