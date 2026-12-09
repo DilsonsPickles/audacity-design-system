@@ -72,6 +72,11 @@ contextBridge.exposeInMainWorld('electronProjectFiles', {
   rename: (path, name) => ipcRenderer.invoke('project-files:rename', path, name),
   forget: (path) => ipcRenderer.invoke('project-files:forget', path),
   reveal: (path) => ipcRenderer.invoke('project-files:reveal', path),
+  // The recovery folder (2026-12-09): audio in no project file yet
+  recoveryWrite: (projectId, clipId, bytes) => ipcRenderer.invoke('project-recovery:write', projectId, clipId, bytes),
+  recoveryRead: (projectId) => ipcRenderer.invoke('project-recovery:read', projectId),
+  recoveryClear: (projectId) => ipcRenderer.invoke('project-recovery:clear', projectId),
+  recoveryPrune: (keep) => ipcRenderer.invoke('project-recovery:prune', keep),
 });
 
 // Browser-first sign-in (RFC 8252 loopback). The renderer opens muse-id's

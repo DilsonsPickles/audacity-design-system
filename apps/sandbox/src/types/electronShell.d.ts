@@ -26,6 +26,14 @@ declare global {
       rename: (path: string, name: string) => Promise<{ path: string; name: string }>;
       forget: (path: string) => Promise<void>;
       reveal: (path: string) => Promise<void>;
+      /** THE RECOVERY FOLDER (2026-12-09; projectRecovery.cjs): audio that is
+       *  in no project file yet, a WAV per clip per project. Optional: a
+       *  shell not yet restarted has none, and the app then keeps none. */
+      recoveryWrite?: (projectId: string, clipId: string, bytes: Uint8Array) => Promise<void>;
+      recoveryRead?: (projectId: string) => Promise<Array<{ clipId: string; bytes: Uint8Array }>>;
+      recoveryClear?: (projectId: string) => Promise<void>;
+      /** Removes the folders of projects not named; how many went */
+      recoveryPrune?: (keepProjectIds: string[]) => Promise<number>;
     };
     electronShell?: {
       openNewWindow: () => void;

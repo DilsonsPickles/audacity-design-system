@@ -21,6 +21,7 @@
 const { app, BrowserWindow, shell, Menu, ipcMain, systemPreferences, nativeTheme, dialog } = require('electron');
 const { createFileBridge } = require('./fileBridge.cjs');
 const { createProjectFiles, PROJECT_FILE_EXTENSION } = require('./projectFiles.cjs');
+const { createProjectRecovery } = require('./projectRecovery.cjs');
 const { menuTargetWindow } = require('./menuTarget.cjs');
 const path = require('node:path');
 const net = require('node:net');
@@ -525,6 +526,18 @@ ipcMain.handle('project-files:reveal', async (_e, target) => {
   const [there] = await projectFiles().exists([target]);
   if (there) shell.showItemInFolder(target);
 });
+
+// THE RECOVERY FOLDER (2026-12-09): audio that is in no project file yet,
+// kept here until it is — see projectRecovery.cjs
+let projectRecoveryStore = null;
+const projectRecovery = () => {
+  projectRecoveryStore ??= createProjectRecovery({ dir: path.join(app.getPath('userData'), 'project-recovery') });
+  return projectRecoveryStore;
+};
+ipcMain.handle('project-recovery:write', (_e, projectId, clipId, bytes) => projectRecovery().write(projectId, clipId, bytes));
+ipcMain.handle('project-recovery:read', (_e, projectId) => projectRecovery().read(projectId));
+ipcMain.handle('project-recovery:clear', (_e, projectId) => projectRecovery().clear(projectId));
+ipcMain.handle('project-recovery:prune', (_e, keep) => projectRecovery().prune(keep));
 
 // THE FILES PANEL (2026-11-30): read-only, inside its own folders only — see
 // fileBridge.cjs. Built on first use, since app.getPath needs a ready app.
