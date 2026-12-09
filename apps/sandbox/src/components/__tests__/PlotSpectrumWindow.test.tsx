@@ -31,6 +31,15 @@ const B: PlotSpectrumSource = { startTime: 600, endTime: 616, tracks: [{ id: 2, 
 // three tracks at once: one curve each, unless they are mixed (2026-12-09)
 const ABC: PlotSpectrumSource = { startTime: 10, endTime: 20, tracks: [{ id: 1, name: 'Drums', color: 'blue' }, { id: 2, name: 'Bass', color: 'violet' }, { id: 3, name: 'Vox', color: 'red' }] };
 
+// THE ROW'S ⋯ HOLDS EXPORT AND REMOVE (2026-12-09, "let's tuck the export
+// and delete into the 3dot menu on the table line items"): open it and pick
+const rowMenu = (id: number, label: string) => {
+  fireEvent.click(document.querySelector(`[data-plot-menu="${id}"]`) as HTMLElement);
+  const item = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu [role="menuitem"]'))
+    .find((i) => i.querySelector('.context-menu-item-label')?.textContent === label) as HTMLElement;
+  fireEvent.click(item);
+};
+
 describe('PlotSpectrumWindow', () => {
   it('with no selection there is nothing to plot', () => {
     const { plotButton } = renderWindow(null);
@@ -115,28 +124,28 @@ describe('PlotSpectrumWindow', () => {
     fireEvent.click(plotButton());
     expect(selectedRows()).toEqual(['3']);
     fireEvent.click(document.querySelector('[data-plot-row="2"]') as HTMLElement);
-    fireEvent.click(document.querySelector('[data-plot-remove="2"]') as HTMLElement);
+    rowMenu(2, 'Remove');
     expect(selectedRows()).toEqual(['3']);
-    fireEvent.click(document.querySelector('[data-plot-remove="3"]') as HTMLElement);
+    rowMenu(3, 'Remove');
     expect(selectedRows()).toEqual(['1']);
     // removing a row that is not the selected one leaves the selection alone
     rerenderWith(B);
     fireEvent.click(plotButton());
     fireEvent.click(document.querySelector('[data-plot-row="1"]') as HTMLElement);
-    fireEvent.click(document.querySelector('[data-plot-remove="4"]') as HTMLElement);
+    rowMenu(4, 'Remove');
     expect(selectedRows()).toEqual(['1']);
   });
 
   // NO SELECT ACTION (2026-12-08, "we can remove the 'Select' functionality
   // where the User can press select to reselect the original selection"):
-  // a row's actions are Remove and its ⋯ menu
-  it("a row has no Select action: Remove, Export and the ⋯ menu", () => {
+  // a row's action is its ⋯ menu (Export and Remove in it since 2026-12-09)
+  it("a row has no Select action: the ⋯ menu alone", () => {
     renderWindow(A);
     // a single curve is filled
     expect(document.querySelector('[data-plot-fill="1"]')).not.toBeNull();
     const actions = document.querySelector('[data-plot-row="1"] .plot-spectrum__actions')!;
     expect(actions.querySelector('[data-plot-select]')).toBeNull();
-    expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Remove Curve 1', 'Export Curve 1', 'Curve 1 options']);
+    expect(Array.from(actions.querySelectorAll('button')).map((b) => b.getAttribute('aria-label') ?? b.textContent)).toEqual(['Curve 1 options']);
   });
 
   // AC9 for the HEIGHT only since 2026-12-09 ("so this window can be nice and
@@ -190,26 +199,21 @@ describe('PlotSpectrumWindow', () => {
     expect(empty.textContent).toBe('Plotted curves appear here');
   });
 
-  it("Remove is the trash icon, named for its curve", () => {
+  it("the row's ⋯ leads with Export and Remove, with their icons, then the colours", () => {
     renderWindow(A);
-    const remove = document.querySelector('[data-plot-remove="1"]') as HTMLButtonElement;
-    expect(remove.textContent).toBe('\uEF2C');
-    expect(remove.getAttribute('aria-label')).toBe('Remove Curve 1');
+    fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
+    const labels = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu .context-menu-item-label')).map((l) => l.textContent);
+    expect(labels.slice(0, 3)).toEqual(['Export', 'Remove', 'Blue']);
+    expect(document.querySelector('.plot-spectrum__colour-menu [role="separator"]')).not.toBeNull();
   });
 
-  it("the row's trash and ⋯ are filled buttons, the toolbar's ToolButton", () => {
+  it("the row's ⋯ is a filled button, the toolbar's ToolButton; a press on it is the button's, not the row's", () => {
     renderWindow(A);
-    const remove = document.querySelector('[data-plot-remove="1"]') as HTMLButtonElement;
     const menu = document.querySelector('[data-plot-menu="1"]') as HTMLButtonElement;
-    [remove, menu].forEach((b) => {
-      expect(b.tagName).toBe('BUTTON');
-      expect(b.classList.contains('tool-button')).toBe(true);
-    });
+    expect(menu.tagName).toBe('BUTTON');
+    expect(menu.classList.contains('tool-button')).toBe(true);
     expect(menu.getAttribute('aria-haspopup')).toBe('menu');
-    // a press on either is the button's, not the row's
-    fireEvent.click(menu);
-    expect(document.querySelector('.plot-spectrum__colour-menu')).not.toBeNull();
-    fireEvent.click(remove);
+    rowMenu(1, 'Remove');
     expect(document.querySelector('[data-plot-row="1"]')).toBeNull();
   });
 
@@ -217,7 +221,7 @@ describe('PlotSpectrumWindow', () => {
     const { plotButton, rerenderWith } = renderWindow(A);
     rerenderWith(B);
     fireEvent.click(plotButton());
-    fireEvent.click(document.querySelector('[data-plot-remove="1"]') as HTMLElement);
+    rowMenu(1, 'Remove');
     fireEvent.keyDown(document.querySelector('[data-plot-row="2"]') as HTMLElement, { key: 'Delete' });
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
   });
@@ -939,9 +943,8 @@ describe('the v2 layout', () => {
     const { plotButton, rerenderWith } = renderWindow(A);
     rerenderWith(B);
     fireEvent.click(plotButton());
-    const exp = document.querySelector('[data-plot-export="2"]') as HTMLButtonElement;
-    expect(exp.textContent).toBe('');
-    fireEvent.click(exp);
+    expect(document.querySelector('[data-plot-export]')).toBeNull();
+    rowMenu(2, 'Export');
     expect(vi.mocked(downloadBlob).mock.calls.map(([, name]) => name)).toEqual(['Curve 2.txt']);
     // the press is the button's, not the row's
     expect(document.querySelector('[data-plot-row="2"][data-focused]')).not.toBeNull();
@@ -1060,7 +1063,7 @@ describe('the window narrowed', () => {
     setWidth(600);
     expect(headers()).toEqual(['', 'Curve', 'Duration', 'Actions']);
     expect(document.querySelectorAll('[data-plot-row="1"] .table__cell[role="cell"]')).toHaveLength(4);
-    expect(document.querySelector('[data-plot-remove="1"]')).not.toBeNull();
+    expect(document.querySelector('[data-plot-menu="1"]')).not.toBeNull();
   });
 
   it('narrow: eye, Curve and Actions; the times a second line under the curve; trash and export in the row\'s ⋯', () => {
@@ -1081,11 +1084,12 @@ describe('the window narrowed', () => {
     expect(document.querySelector('[data-plot-row="1"]')).toBeNull();
   });
 
-  it('wide: the row\'s ⋯ holds the colours alone', () => {
+  it('wide, too, the row\'s ⋯ holds Export and Remove, and there are no row buttons beside it', () => {
     renderWindow(A);
+    expect(document.querySelector('[data-plot-remove]')).toBeNull();
     fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
     const labels = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu .context-menu-item-label')).map((l) => l.textContent);
-    expect(labels).not.toContain('Export');
-    expect(labels).not.toContain('Remove');
+    expect(labels).toContain('Export');
+    expect(labels).toContain('Remove');
   });
 });

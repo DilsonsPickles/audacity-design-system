@@ -123,7 +123,9 @@ const PLOT_TABLE_COLUMNS: { name: string; width?: number; label?: string }[] = [
   { name: 'Start time', width: 140 },
   { name: 'Finish time', width: 140 },
   { name: 'Duration', width: 120 },
-  { name: 'Actions', width: 116 }, // three 28px buttons, 4px apart, the cell's 8px either side
+  // the ⋯ alone (2026-12-09, "let's tuck the export and delete into the 3dot
+  // menu on the table line items"): 68 holds the heading "Actions"
+  { name: 'Actions', width: 68 },
 ];
 const PLOT_TABLE_MAX_BODY = 4 * 41;
 
@@ -134,8 +136,7 @@ const PLOT_TABLE_MAX_BODY = 4 * 41;
  *  688 (a 720 window): the Start and Finish columns go, the settings take
  *  two rows, the readout two lines; NARROW under 488 (a 520 window): each
  *  setting a row of its own, the tool row's checkboxes under its buttons,
- *  the times a second line under the curve, the row's trash and export
- *  folded into its ⋯ */
+ *  the times a second line under the curve */
 export const MIN_WIDTH = 400;
 export type PlotWidthTier = 'wide' | 'medium' | 'narrow';
 export function widthTier(contentPx: number): PlotWidthTier {
@@ -287,9 +288,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const showTimes = tier === 'wide';
   const showDuration = tier !== 'narrow';
   const tableColumns = PLOT_TABLE_COLUMNS
-    .filter((c) => (showTimes || (c.name !== 'Start time' && c.name !== 'Finish time')) && (showDuration || c.name !== 'Duration'))
-    // narrow, the actions are the ⋯ alone
-    .map((c) => (c.name === 'Actions' && tier === 'narrow' ? { ...c, width: 68 } : c));
+    .filter((c) => (showTimes || (c.name !== 'Start time' && c.name !== 'Finish time')) && (showDuration || c.name !== 'Duration'));
   const columnWidth = (name: string) => tableColumns.find((c) => c.name === name)?.width;
   const [notice, setNotice] = React.useState<string | null>(null);
   const nextId = React.useRef(1);
@@ -1077,22 +1076,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   {/* FILLED BUTTONS, the toolbar's ToolButton (2026-12-08,
                       "make the delete and options button actual buttons
                       with bgs") */}
-                  {tier !== 'narrow' && (
-                    <>
-                      <ToolButton
-                        icon="trash"
-                        data-plot-remove={p.id}
-                        ariaLabel={`Remove ${p.name}`}
-                        onClick={(e) => { e.stopPropagation(); removePlot(p.id); }}
-                      />
-                      <ToolButton
-                        icon="export"
-                        data-plot-export={p.id}
-                        ariaLabel={`Export ${p.name}`}
-                        onClick={(e) => { e.stopPropagation(); exportPlots([p]); }}
-                      />
-                    </>
-                  )}
                   <ToolButton
                     icon="menu"
                     data-plot-menu={p.id}
@@ -1122,14 +1105,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           const close = () => setColourMenu(null);
           return (
             <ContextMenu isOpen onClose={close} x={colourMenu.x} y={colourMenu.y} portalTo={colourMenu.doc.body} className="plot-spectrum__colour-menu">
-              {/* NARROW: the row's trash and export are here */}
-              {tier === 'narrow' && (
-                <>
-                  <ContextMenuItem label="Export" icon={<Icon name="export" size={16} />} onClick={() => exportPlots([plot])} onClose={close} />
-                  <ContextMenuItem label="Remove" icon={<Icon name="trash" size={16} />} onClick={() => removePlot(plot.id)} onClose={close} />
-                  <div className="context-menu-separator" role="separator" />
-                </>
-              )}
+              {/* THE ROW'S EXPORT AND REMOVE (2026-12-09, "let's tuck the export
+                  and delete into the 3dot menu"), then the colours */}
+              <ContextMenuItem label="Export" icon={<Icon name="export" size={16} />} onClick={() => exportPlots([plot])} onClose={close} />
+              <ContextMenuItem label="Remove" icon={<Icon name="trash" size={16} />} onClick={() => removePlot(plot.id)} onClose={close} />
+              <div className="context-menu-separator" role="separator" />
               {PLOT_COLOUR_CHOICES.map((c) => (
                 <ContextMenuItem
                   key={c}
