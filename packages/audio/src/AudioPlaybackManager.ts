@@ -48,6 +48,7 @@ interface SpectrumTapEntry {
   from: Tone.ToneAudioNode | null;
 }
 import { applyEnvelopeToChannel, type EnvelopeGainPoint } from './envelopeGain';
+import { disposeEndedSourcesPromptly } from './endedSourceDisposal';
 import { applyGainSegmentsToChannel, computeClipGainSegments } from './crossfadeGain';
 import audioBufferToWav from 'audiobuffer-to-wav';
 
@@ -200,6 +201,13 @@ export class AudioPlaybackManager {
   private onPlaybackComplete?: () => void;
   private midiSynths: Map<number, Tone.PolySynth> = new Map();
   private scheduledMidiEvents: number[] = [];
+
+  constructor() {
+    // Finished grain and player sources are disposed on a timer, not when
+    // the page is next idle — it never is while audio plays, and they piled
+    // up until the renderer ran out of memory (endedSourceDisposal.ts)
+    disposeEndedSourcesPromptly();
+  }
 
   /**
    * Initialize audio context (must be called after user interaction)
