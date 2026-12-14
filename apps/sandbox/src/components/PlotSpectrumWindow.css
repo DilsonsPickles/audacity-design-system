@@ -134,6 +134,10 @@ body[data-spectrum-panning] * { cursor: grabbing !important; user-select: none; 
 .plot-spectrum__curve[data-focused][data-several] { stroke-width: 2; }
 .plot-spectrum__fill { opacity: 0.28; stroke: none; transition: opacity 0.12s; }
 .plot-spectrum__fill[data-several] { opacity: 0.16; }
+/* FILLED CURVES (2026-12-14): a solid body under the line; a little see-through
+   when several overlap, so the one behind still shows through */
+svg[data-curve-style="filled"] .plot-spectrum__fill { opacity: 0.9; }
+svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.55; }
 
 .plot-spectrum__crosshair {
   stroke: rgba(255, 255, 255, 0.45);

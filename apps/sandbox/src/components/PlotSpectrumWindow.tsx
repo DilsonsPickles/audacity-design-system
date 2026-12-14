@@ -95,10 +95,13 @@ const DEFAULT_RANGE_INDEX = 0;
  *  browser (2026-12-08, my call) */
 export const MAX_ANALYSED_SAMPLES = 10 * 1024 * 1024;
 
-type PlotSpectrumSettings = { algorithm: SpectrumAlgorithmId; size: number; windowFn: WindowFunctionId; linear: boolean; grid: boolean; mixTracks: boolean };
-const DEFAULT_SETTINGS: PlotSpectrumSettings = { algorithm: 'spectrum', size: 1024, windowFn: 'hann', linear: false, grid: true, mixTracks: false };
+/** How every curve is drawn (2026-12-14): OUTLINED — the line over a faint
+ *  body, as it always was — or FILLED, a solid body under the line */
+type CurveStyle = 'outlined' | 'filled';
+type PlotSpectrumSettings = { algorithm: SpectrumAlgorithmId; size: number; windowFn: WindowFunctionId; linear: boolean; grid: boolean; mixTracks: boolean; curveStyle: CurveStyle };
+const DEFAULT_SETTINGS: PlotSpectrumSettings = { algorithm: 'spectrum', size: 1024, windowFn: 'hann', linear: false, grid: true, mixTracks: false, curveStyle: 'outlined' };
 /** The stored settings, each field checked: one the window does not know is the default */
-function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: unknown; linear?: unknown; grid?: unknown; mixTracks?: unknown } | undefined): PlotSpectrumSettings {
+function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: unknown; linear?: unknown; grid?: unknown; mixTracks?: unknown; curveStyle?: unknown } | undefined): PlotSpectrumSettings {
   const s = stored ?? {};
   return {
     algorithm: SPECTRUM_ALGORITHMS.find((a) => a.id === s.algorithm)?.id ?? DEFAULT_SETTINGS.algorithm,
@@ -107,6 +110,7 @@ function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: 
     linear: typeof s.linear === 'boolean' ? s.linear : DEFAULT_SETTINGS.linear,
     grid: typeof s.grid === 'boolean' ? s.grid : DEFAULT_SETTINGS.grid,
     mixTracks: typeof s.mixTracks === 'boolean' ? s.mixTracks : DEFAULT_SETTINGS.mixTracks,
+    curveStyle: s.curveStyle === 'filled' || s.curveStyle === 'outlined' ? s.curveStyle : DEFAULT_SETTINGS.curveStyle,
   };
 }
 
@@ -866,7 +870,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             }}
             onMouseLeave={() => setHover(null)}
           >
-            <svg viewBox={`0 0 ${graphW} ${graphH}`} preserveAspectRatio="none" role="img" aria-label={shown.length ? `Spectrum of ${shown.map((p) => p.name).join(', ')}` : 'No spectrum plotted'}>
+            <svg viewBox={`0 0 ${graphW} ${graphH}`} preserveAspectRatio="none" data-curve-style={settings.curveStyle} role="img" aria-label={shown.length ? `Spectrum of ${shown.map((p) => p.name).join(', ')}` : 'No spectrum plotted'}>
               {grid && dbTicks.map((d) => <line key={`h${d}`} className="plot-spectrum__grid" x1={0} x2={graphW} y1={dbToY(d)} y2={dbToY(d)} />)}
               {grid && hzGrid.map((h) => <line key={`v${h}`} className="plot-spectrum__grid" x1={hzToX(h)} x2={hzToX(h)} y1={0} y2={graphH} />)}
               {(() => {
@@ -874,6 +878,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 // transparent body under the curve... can we keep it when we
                 // have multiple curves?"): all the fills first, every line on
                 // top, so no fill hides a line; fainter when several overlap.
+                // OUTLINED keeps that faint body; FILLED makes it solid
+                // (2026-12-14) — the svg's data-curve-style, PlotSpectrumWindow.css
                 // The SELECTED curve is drawn last and, among several, thicker
                 const lines = drawOrder.map((p) => ({ p, d: pathFor(spectra.get(p.id)!) }));
                 return (
@@ -1134,6 +1140,19 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 label="Mix selected tracks into one curve"
                 checked={settings.mixTracks}
                 onClick={() => setSettings({ mixTracks: !settings.mixTracks })}
+                onClose={close}
+              />
+              <div className="context-menu-separator" role="separator" />
+              <ContextMenuItem
+                label="Outlined curves"
+                checked={settings.curveStyle === 'outlined'}
+                onClick={() => setSettings({ curveStyle: 'outlined' })}
+                onClose={close}
+              />
+              <ContextMenuItem
+                label="Filled curves"
+                checked={settings.curveStyle === 'filled'}
+                onClick={() => setSettings({ curveStyle: 'filled' })}
                 onClose={close}
               />
               <div className="context-menu-separator" role="separator" />

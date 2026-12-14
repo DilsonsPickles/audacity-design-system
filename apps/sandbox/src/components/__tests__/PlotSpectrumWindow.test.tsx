@@ -895,7 +895,7 @@ describe('the v2 layout', () => {
     const item = (label: string) => Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
       .find((i) => i.textContent?.includes(label)) as HTMLElement;
     expect(Array.from(document.querySelectorAll('.plot-spectrum__more-menu .context-menu-item-label')).map((l) => l.textContent))
-      .toEqual(['Mix selected tracks into one curve', 'Reset zoom', 'Show all curves', 'Remove all curves']);
+      .toEqual(['Mix selected tracks into one curve', 'Outlined curves', 'Filled curves', 'Reset zoom', 'Show all curves', 'Remove all curves']);
     fireEvent.click(item('Show all curves'));
     expect(document.querySelector('[data-plot-curve="1"]')).not.toBeNull();
     fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
@@ -1091,5 +1091,38 @@ describe('the window narrowed', () => {
     const labels = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu .context-menu-item-label')).map((l) => l.textContent);
     expect(labels).toContain('Export');
     expect(labels).toContain('Remove');
+  });
+});
+
+// OUTLINED OR FILLED (2026-12-14, "add the option ... to change the curve from
+// outlined to filled"): the tool row's ⋯ picks how every curve is drawn —
+// outlined (the line over a faint body, as it always was) or filled (a solid
+// body under the line) — and the choice is remembered
+describe('the curve style', () => {
+  const styleItem = (label: string) => Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
+    .find((i) => i.querySelector('.context-menu-item-label')?.textContent === label) as HTMLElement;
+  const graphStyle = () => document.querySelector('[data-plot-fill="1"]')?.closest('svg')?.getAttribute('data-curve-style');
+
+  it('curves are outlined at first, and Outlined curves is the one checked', () => {
+    renderWindow(A);
+    expect(graphStyle()).toBe('outlined');
+    fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
+    const checked = (label: string) => (styleItem(label).querySelector('.context-menu-item-checkmark')?.childElementCount ?? 0) > 0;
+    expect(checked('Outlined curves')).toBe(true);
+    expect(checked('Filled curves')).toBe(false);
+  });
+
+  it('Filled curves fills every curve, and the choice is remembered', () => {
+    renderWindow(A);
+    fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
+    fireEvent.click(styleItem('Filled curves'));
+    expect(graphStyle()).toBe('filled');
+    expect(JSON.parse(localStorage.getItem('audacity-preferences')!).plotSpectrumSettings.curveStyle).toBe('filled');
+    cleanup();
+    renderWindow(A);
+    expect(graphStyle()).toBe('filled');
+    fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
+    fireEvent.click(styleItem('Outlined curves'));
+    expect(graphStyle()).toBe('outlined');
   });
 });
