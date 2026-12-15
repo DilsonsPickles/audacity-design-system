@@ -37,6 +37,14 @@ export interface TrackControlPanelProps {
    *  track, clear all others). */
   onSoloToggle?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   onEffectsClick?: () => void;
+  /** THE MASTER ROW'S OPTIONS (2026-12-15) — false leaves out the S button
+      (the master is the sum: nothing to solo it against). Default true */
+  showSolo?: boolean;
+  /** false leaves out the pan knob. Default true */
+  showPan?: boolean;
+  /** An "fx" button beside M in the header row, at every height, in place
+      of the Effects row. Default false */
+  headerEffects?: boolean;
   onAddLabelClick?: () => void;
   /** Called when the user commits a new track name. Enter / F2 /
    * double-click on the name text starts the inline edit; Enter
@@ -153,6 +161,9 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
   onMuteToggle,
   onSoloToggle,
   onEffectsClick,
+  showSolo = true,
+  showPan = true,
+  headerEffects = false,
   onAddLabelClick,
   onRename,
   renameRequest,
@@ -428,9 +439,9 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
   // Determine if Effect button should be visible based on actual pixel height (>= 102px)
   // Audio tracks: show when height >= 102px
   // Label tracks: show when height >= 76px
-  const showEffectButton = isLabelTrack
+  const showEffectButton = !headerEffects && (isLabelTrack
     ? (trackHeight ? trackHeight >= 76 : height === 'default')
-    : (trackHeight ? trackHeight >= 102 : height === 'default');
+    : (trackHeight ? trackHeight >= 102 : height === 'default'));
 
   // For label tracks < 76px, show small add button in header instead
   const showLabelHeaderButton = isLabelTrack && trackHeight && trackHeight < 76;
@@ -1182,30 +1193,46 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
               </ToggleButton>
             )}
 
-            {/* Mute and Solo buttons in header for audio tracks <= 70px */}
-            {!isLabelTrack && trackHeight && trackHeight <= 70 && (
+            {/* Mute and Solo buttons in header for audio tracks <= 70px —
+                and the master's fx, at every height */}
+            {!isLabelTrack && ((trackHeight && trackHeight <= 70) || headerEffects) && (
               <div
                 className="track-control-panel__button-group"
                 onClick={(e) => e.stopPropagation()}
               >
-                <ToggleButton
-                  active={isMuted}
-                  onClick={onMuteToggle}
-                  ariaLabel="Mute"
-                  tabIndex={childTabIndex}
-                  size={20}
-                >
-                  M
-                </ToggleButton>
-                <ToggleButton
-                  active={isSolo}
-                  onClick={onSoloToggle}
-                  ariaLabel="Solo"
-                  tabIndex={childTabIndex}
-                  size={20}
-                >
-                  S
-                </ToggleButton>
+                {trackHeight && trackHeight <= 70 && (
+                  <ToggleButton
+                    active={isMuted}
+                    onClick={onMuteToggle}
+                    ariaLabel="Mute"
+                    tabIndex={childTabIndex}
+                    size={20}
+                  >
+                    M
+                  </ToggleButton>
+                )}
+                {trackHeight && trackHeight <= 70 && showSolo && (
+                  <ToggleButton
+                    active={isSolo}
+                    onClick={onSoloToggle}
+                    ariaLabel="Solo"
+                    tabIndex={childTabIndex}
+                    size={20}
+                  >
+                    S
+                  </ToggleButton>
+                )}
+                {headerEffects && (
+                  <ToggleButton
+                    active={false}
+                    onClick={() => onEffectsClick?.()}
+                    ariaLabel="Effects"
+                    tabIndex={childTabIndex}
+                    size={20}
+                  >
+                    fx
+                  </ToggleButton>
+                )}
               </div>
             )}
 
@@ -1224,6 +1251,7 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
             {/* Pan Knob — wrapped in a focusable slot so the outline
                 sits around the whole control; Enter on the slot
                 pushes focus into the knob itself. */}
+{showPan && (
             <div
               className="track-control-panel__slot track-control-panel__slot--pan"
               data-tcp-slot="pan"
@@ -1238,6 +1266,7 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
                 tabIndex={childTabIndex}
               />
             </div>
+            )}
 
             {/* Volume Slider — slot wrapper gives the slider a
                 container-level focus ring. */}
@@ -1271,15 +1300,17 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
               >
                 M
               </ToggleButton>
-              <ToggleButton
-                active={isSolo}
-                onClick={onSoloToggle}
-                ariaLabel="Solo"
-                tabIndex={childTabIndex}
-                size={20}
-              >
-                S
-              </ToggleButton>
+              {showSolo && (
+                <ToggleButton
+                  active={isSolo}
+                  onClick={onSoloToggle}
+                  ariaLabel="Solo"
+                  tabIndex={childTabIndex}
+                  size={20}
+                >
+                  S
+                </ToggleButton>
+              )}
             </div>
           </div>
         )}

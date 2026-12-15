@@ -178,7 +178,8 @@ export function AppContextMenus({
         }
         // Trigger is gone (deleted track). Pick the nearest remaining
         // track's menu button.
-        const panels = document.querySelectorAll<HTMLElement>('.track-control-panel');
+        // Tracks only: the master row's header is drawn by the same component
+        const panels = document.querySelectorAll<HTMLElement>('.track-control-panel[data-track-panel-index]');
         if (panels.length > 0 && deletedTrackIndex !== undefined) {
           const targetIdx = Math.max(0, Math.min(panels.length - 1, deletedTrackIndex));
           const candidate = panels[targetIdx].querySelector<HTMLElement>(

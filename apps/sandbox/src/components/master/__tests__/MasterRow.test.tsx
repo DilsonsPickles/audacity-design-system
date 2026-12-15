@@ -76,17 +76,29 @@ describe('the master header', () => {
     expect(container.querySelector('[data-track-panel-index]')).toBeNull();
   });
 
-  it('is a card on the rail, as a track header is: the controls sit in the card', () => {
-    const { container } = header();
-    const card = container.querySelector('[data-master-header] > [data-master-card]') as HTMLElement;
-    expect(card).not.toBeNull();
-    expect(card.querySelector('[data-master-effects]')).not.toBeNull();
-    expect(card.querySelector('[data-master-menu-button]')).not.toBeNull();
+  it('is drawn by the track header itself: no Solo, no pan knob, the gold as its colour edge', () => {
+    const { container } = header({ height: 114 });
+    const panel = container.querySelector('[data-master-header] > .track-control-panel') as HTMLElement;
+    expect(panel).not.toBeNull();
+    expect(panel.querySelector('button[aria-label="Solo"]')).toBeNull();
+    expect(panel.querySelector('[data-tcp-slot="pan"]')).toBeNull();
+    expect(panel.querySelector('[data-tcp-slot="volume"]')).not.toBeNull();
+    expect(panel.querySelector('[data-track-colour-edge]')).not.toBeNull();
+  });
+
+  it('at the default 64 it is one row, as a collapsed track is: Master, M, fx and the menu', () => {
+    const { container } = header({ height: 64 });
+    const row = container.querySelector('.track-control-panel__header') as HTMLElement;
+    expect(row.textContent).toContain('Master');
+    expect(row.querySelector('button[aria-label="Mute"]')).not.toBeNull();
+    expect(row.querySelector('button[aria-label="Effects"]')).not.toBeNull();
+    expect(row.querySelector('button[aria-label="Track menu"]')).not.toBeNull();
+    expect(container.querySelector('[data-tcp-slot="volume"]')).toBeNull();
   });
 
   it('its menu has Track height and Hide master track; Hide hides', () => {
     const { props, container } = header();
-    fireEvent.click(container.querySelector('[data-master-menu-button]') as HTMLElement);
+    fireEvent.click(container.querySelector('button[aria-label="Track menu"]') as HTMLElement);
     const labels = Array.from(document.querySelectorAll('.context-menu-item-label')).map((l) => l.textContent);
     expect(labels).toEqual(expect.arrayContaining(['Track height', 'Hide master track']));
     const hide = Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item')).find((i) => i.textContent?.includes('Hide master track'))!;
@@ -94,28 +106,29 @@ describe('the master header', () => {
     expect(props.onHide).toHaveBeenCalled();
   });
 
-  it('its volume slider shows the master volume and reports a change', () => {
-    const { props, container } = header({ volume: 0.5 });
-    const slider = container.querySelector('[data-master-header] [role="slider"], [data-master-header] input[type="range"]') as HTMLElement;
+  it('taller, its volume slider shows the master volume and reports a change', () => {
+    const { props, container } = header({ volume: 0.5, height: 114 });
+    const slider = container.querySelector('[data-tcp-slot="volume"] input[type="range"], [data-tcp-slot="volume"] [role="slider"]') as HTMLElement;
     expect(slider.getAttribute('aria-valuenow') ?? (slider as HTMLInputElement).value).toBe('50');
     fireEvent.change(slider, { target: { value: '60' } });
     expect(props.onVolumeChange).toHaveBeenLastCalledWith(0.6);
   });
 
-  it('Mute is an M beside the volume: it reports the press and shows the muted state', () => {
+  it('M reports the press and shows the muted state', () => {
     const { container, props } = header();
-    const mute = container.querySelector('[data-master-header] button[aria-label="Mute master"]') as HTMLElement;
+    const mute = container.querySelector('[data-master-header] button[aria-label="Mute"]') as HTMLElement;
     expect(mute.textContent).toBe('M');
     expect(mute.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(mute);
     expect(props.onMuteToggle).toHaveBeenCalled();
-    const muted = header({ muted: true }).container.querySelector('button[aria-label="Mute master"]') as HTMLElement;
+    cleanup();
+    const muted = header({ muted: true }).container.querySelector('button[aria-label="Mute"]') as HTMLElement;
     expect(muted.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('the fx button opens the effects panel', () => {
     const { props, container } = header();
-    const fx = container.querySelector('[data-master-effects] button') as HTMLElement;
+    const fx = container.querySelector('button[aria-label="Effects"]') as HTMLElement;
     expect(fx.textContent).toBe('fx');
     fireEvent.click(fx);
     expect(props.onOpenEffects).toHaveBeenCalled();

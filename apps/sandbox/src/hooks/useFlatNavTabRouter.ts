@@ -38,7 +38,8 @@ export function useFlatNavTabRouter(deps: UseFlatNavTabRouterDeps): void {
 
       // Panels are rendered in track-index order inside the side panel.
       const panels = Array.from(
-        document.querySelectorAll<HTMLElement>('.track-control-panel'),
+        // Tracks only: the master row's header is drawn by the same component
+        document.querySelectorAll<HTMLElement>('.track-control-panel[data-track-panel-index]'),
       );
 
       for (let i = 0; i < panels.length; i++) {

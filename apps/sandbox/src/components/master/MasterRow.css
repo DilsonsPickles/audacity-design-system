@@ -5,96 +5,17 @@
 .master-header {
   box-sizing: border-box;
   border-top: 1px solid var(--master-gold);
-  /* the rail: the card sits in the track list's own gutter (12px), 2px off
-     the line as a track card is off the row above */
+  /* the rail: the track header card sits in the track list's own gutter
+     (12px), 2px off the line as a track card is off the row above */
   padding: 2px 0 2px 12px;
   display: flex;
   overflow: hidden;
 }
 
-/* A card, as a track's header is: rounded on the left, flush with the
-   canvas on the right */
-.master-header__card {
-  box-sizing: border-box;
-  flex: 1;
-  min-width: 0;
-  border-radius: 4px 0 0 4px;
-  padding: 4px 8px 4px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  position: relative;
-  overflow: hidden;
-}
-
-/* The track header's colour edge, in the master gold */
-.master-header__edge {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  border-radius: 4px 0 0 4px;
-  background: var(--master-gold);
-  pointer-events: none;
-}
-
-.master-header__top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 20px;
-}
-
-.master-header__name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--master-gold);
-}
-
-.master-header__menu-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 2px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.master-header__menu-button:hover {
-  background: color-mix(in srgb, currentColor 10%, transparent);
-}
-
-.master-header__controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-right: 16px;
-}
-
-.master-header__volume {
-  flex: 1;
-}
-
-.master-header__meter {
-  position: absolute;
-  top: 4px;
-  right: 2px;
-  bottom: 4px;
-  width: 6px;
-}
-
-.master-header__meter > * {
-  height: 100%;
-}
-
-.master-header--compact .master-header__meter {
-  display: none;
+/* The track header's own card, as wide as the rail leaves it (a track row
+   sets the same in the side panel's list) */
+.master-header > .track-control-panel {
+  width: 100%;
 }
 
 .master-lane {
@@ -150,12 +71,4 @@
   height: 6px;
   cursor: row-resize;
   z-index: 5;
-}
-
-/* "fx" is two letters: the small button's 80px minimum would leave it mostly
-   empty, so it is a compact 32 × 20, the M beside it's height */
-.master-header__effects .button {
-  min-width: 32px;
-  height: 20px;
-  padding: 0 8px;
 }

@@ -100,6 +100,22 @@ describe('resolveStatusInfo — the status bar\'s info line (2026-11-05, the Fig
     expect(resolveStatusInfo(at(root, '[aria-label="Mute"]'), mac)).toBe('Click and drag to resize the track.');
   });
 
+  it('the master header is the track header but not a track: no track shortcut, no select gesture', () => {
+    const root = dom(`
+      <div data-master-header>
+        <div class="track-control-panel" data-master-panel>
+          <i id="surface"></i>
+          <button aria-label="Track menu"></button>
+          <button aria-label="Mute">M</button>
+          <button aria-label="Effects">fx</button>
+        </div>
+      </div>`);
+    expect(resolveStatusInfo(at(root, '[aria-label="Mute"]'), mac)).toBe('Mute master');
+    expect(resolveStatusInfo(at(root, '[aria-label="Effects"]'), mac)).toBe('Master effects');
+    expect(resolveStatusInfo(at(root, '[aria-label="Track menu"]'), mac)).toBe('Master menu');
+    expect(resolveStatusInfo(at(root, '#surface'), mac)).toBe('Master: the volume of everything you hear.');
+  });
+
   it('clips, the canvas, the rulers, envelopes and the effects panel', () => {
     const root = dom(`
       <div data-canvas-pointer id="canvas">

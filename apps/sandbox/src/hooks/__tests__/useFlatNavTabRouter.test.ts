@@ -51,6 +51,8 @@ function stageTrack0(): {
   // Track control panel (drives the outer loop)
   const panel = document.createElement('div');
   panel.className = 'track-control-panel';
+  // A track's header carries its index (the master row's does not)
+  panel.setAttribute('data-track-panel-index', '0');
   // A focusable button inside the panel (header control)
   const headerBtn = document.createElement('button');
   headerBtn.textContent = 'Mute';
@@ -141,6 +143,28 @@ describe('useFlatNavTabRouter', () => {
     const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
     // nextIndex >= list.length → handler returns without preventing
     expect(document.dispatchEvent(ev)).toBe(true);
+  });
+
+  it('the master row\'s header (same component, no track index) is not a track in the order', () => {
+    const { trackEl, rulerEl } = stageTrack0();
+    // The master header, drawn before the track's in the DOM so that, were
+    // it counted, it would take track 0's place in the walk
+    const master = document.createElement('div');
+    master.className = 'track-control-panel';
+    const masterBtn = document.createElement('button');
+    vi.spyOn(masterBtn, 'getBoundingClientRect').mockReturnValue({
+      width: 40, height: 20, top: 0, left: 0, bottom: 20, right: 40, x: 0, y: 0, toJSON: () => ({}),
+    } as DOMRect);
+    master.appendChild(masterBtn);
+    document.body.insertBefore(master, document.body.firstChild);
+    act(() => { trackEl.focus(); });
+    renderHook(() => useFlatNavTabRouter({ isFlatNavigation: true }));
+    for (let i = 0; i < 3; i++) {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      expect(document.activeElement).not.toBe(masterBtn);
+    }
+    expect(document.activeElement).toBe(rulerEl);
+    master.remove();
   });
 
   it('removes the listener on unmount (Tab no longer intercepted)', () => {

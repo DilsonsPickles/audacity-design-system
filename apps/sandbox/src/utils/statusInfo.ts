@@ -141,6 +141,14 @@ export const STATUS_INFO_RULES: ReadonlyArray<StatusInfoRule> = [
     line: toolbarLine,
   },
 
+  // --- The master header (2026-12-15): drawn by the track header but not a
+  //     track, so no track shortcut and no select gesture. Ahead of the
+  //     track panel's rules: on a tie the earlier rule wins ---
+  { selector: '[data-master-header] [aria-label="Track menu"]', line: 'Master menu' },
+  { selector: '[data-master-header] [aria-label="Mute"]', line: 'Mute master' },
+  { selector: '[data-master-header] [aria-label="Effects"]', line: 'Master effects' },
+  { selector: '[data-master-header] .track-control-panel', line: 'Master: the volume of everything you hear.' },
+
   // --- Track panel ---
   { selector: '.track-control-side-panel__add-group button', line: 'Add new track' },
   { selector: '.track-control-panel [aria-label="Track menu"]', line: 'Track menu' },

@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Button, ContextMenu, ContextMenuItem, Icon, Slider, ToggleButton, TrackMeter, useTheme } from '@audacity-ui/components';
+import React, { useState } from 'react';
+import { ContextMenu, ContextMenuItem, TrackControlPanel, useTheme } from '@audacity-ui/components';
 import './MasterRow.css';
 
 export interface MasterTrackHeaderProps {
@@ -21,28 +21,25 @@ export interface MasterTrackHeaderProps {
 }
 
 /**
- * THE MASTER HEADER (2026-12-15): the master row's part in the track
- * header column, a CARD on the rail as a track's header is (inset, rounded
- * on the left, flush with the canvas), its edge strip in the master gold — "Master" in the master gold, the master volume, its
- * meter, the effects and a menu (Track height ▸, Hide master track). Not a
- * track: it carries no track index, so arrow keys, ⌘A and the track
- * commands never land on it.
+ * THE MASTER HEADER (2026-12-15): the master row's part in the track header
+ * column, drawn BY THE TRACK HEADER ITSELF ("You're butchering the track
+ * header style" — a hand-built lookalike drifted from it), so it is a track
+ * card on the rail at every height: its name, M and fx in the top row, the
+ * volume slider once it is taller than a collapsed track (no pan knob, no
+ * S), its meter, and the gold as its colour edge. Not a track: it carries
+ * no track index, so arrow keys, ⌘A and the track commands never land on it.
  */
 export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
   volume, onVolumeChange, level, muted, onMuteToggle, height, onOpenEffects, onCollapse, onExpand, onResetHeight, onHide,
 }) => {
   const { theme } = useTheme();
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const openMenu = (x: number, y: number) => setMenu({ x, y });
   const close = () => setMenu(null);
   const act = (fn: () => void) => () => { fn(); close(); };
-  // The default 64 holds both rows; under it only the name row shows
-  const compact = height < 60;
 
   return (
     <div
-      className={`master-header${compact ? ' master-header--compact' : ''}`}
+      className="master-header"
       data-master-header=""
       role="group"
       aria-label="Master"
@@ -50,56 +47,31 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
         height,
         ['--master-gold' as string]: theme.accent.secondary,
         background: theme.background.trackHeader.parent,
-        color: theme.foreground.text.primary,
       } as React.CSSProperties}
-      onContextMenu={(e) => { e.preventDefault(); openMenu(e.clientX, e.clientY); }}
+      onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
     >
-      <div
-        className="master-header__card"
-        data-master-card=""
-        style={{ background: theme.background.trackHeader.idle }}
-      >
-      <span aria-hidden="true" className="master-header__edge" />
-      <div className="master-header__top">
-        <span className="master-header__name">Master</span>
-        <button
-          ref={menuButtonRef}
-          type="button"
-          className="master-header__menu-button"
-          data-master-menu-button=""
-          aria-label="Master options"
-          aria-haspopup="menu"
-          aria-expanded={menu !== null}
-          onClick={() => {
-            const r = menuButtonRef.current?.getBoundingClientRect();
-            openMenu(r ? r.left : 0, r ? r.bottom : 0);
-          }}
-        >
-          <Icon name="menu" size={16} />
-        </button>
-      </div>
-      {!compact && (
-        <div className="master-header__controls">
-          <Slider
-            value={Math.round(volume * 100)}
-            min={0}
-            max={100}
-            onChange={(v) => onVolumeChange(v / 100)}
-            ariaLabel="Master volume"
-            className="master-header__volume"
-          />
-          <ToggleButton active={muted} onClick={onMuteToggle} ariaLabel="Mute master" size={20}>
-            M
-          </ToggleButton>
-          <span data-master-effects="" className="master-header__effects">
-            <Button variant="secondary" size="small" onClick={onOpenEffects} ariaLabel="Master effects">fx</Button>
-          </span>
-        </div>
-      )}
-      <div className="master-header__meter">
-        <TrackMeter volume={level} />
-      </div>
-      </div>
+      <TrackControlPanel
+        trackName="Master"
+        trackType="stereo"
+        icon="volume"
+        trackColor={theme.accent.secondary}
+        trackHeight={height - 4}
+        volume={Math.round(volume * 100)}
+        onVolumeChange={(v) => onVolumeChange(v / 100)}
+        isMuted={muted}
+        onMuteToggle={() => onMuteToggle()}
+        showSolo={false}
+        showPan={false}
+        headerEffects
+        onEffectsClick={onOpenEffects}
+        isMenuOpen={menu !== null}
+        onMenuClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setMenu({ x: r.left, y: r.bottom });
+        }}
+        meterLevelLeft={level}
+        meterLevelRight={level}
+      />
       {menu && (
         <ContextMenu isOpen x={menu.x} y={menu.y} onClose={close}>
           <ContextMenuItem label="Track height" onClose={close}>

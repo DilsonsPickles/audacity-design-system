@@ -271,7 +271,8 @@ async function generateTracks(container: HTMLElement, getByText: (text: string) 
 }
 
 function trackPanels(container: HTMLElement): HTMLElement[] {
-  return Array.from(container.querySelectorAll('.track-control-panel')) as HTMLElement[];
+  // Tracks only: the master row's header is drawn by the same component
+  return Array.from(container.querySelectorAll('.track-control-panel[data-track-panel-index]')) as HTMLElement[];
 }
 
 function trackPanelNames(container: HTMLElement): string[] {
@@ -3007,7 +3008,13 @@ describe('the mixer\'s Master column is the master volume', () => {
     await gotoProject(rendered);
     await runFromPalette('Show master track');
     await waitFor(() => expect(container.querySelector('[data-master-header]')).toBeTruthy());
+    // The slider row shows once the row is taller than a collapsed track
+    const edge = container.querySelector('[data-master-resize-edge]') as HTMLElement;
+    fireEvent.mouseDown(edge, { button: 0, clientY: 500 });
+    fireEvent.mouseMove(document, { clientY: 450 });
+    fireEvent.mouseUp(document);
     const headerSlider = () => container.querySelector('[data-master-header] input[type="range"]') as HTMLInputElement;
+    await waitFor(() => expect(headerSlider()).toBeTruthy());
     expect(headerSlider().value).toBe('100');
     openMixer();
     const fader = await waitFor(() => {
