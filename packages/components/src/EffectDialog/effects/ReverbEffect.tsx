@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { ContextMenu } from '../../ContextMenu/ContextMenu';
+import { ContextMenuItem } from '../../ContextMenuItem/ContextMenuItem';
 import { useTheme } from '../../ThemeProvider';
 import { Knob } from '../../Knob';
 import './ReverbEffect.css';
@@ -31,7 +33,22 @@ export interface ReverbEffectProps {
    * does not turn — the curve has the parameter. Absent = its own value.
    */
   automated?: { decay?: number; preDelay?: number; wet?: number };
+  /**
+   * RIGHT-CLICK A KNOB TO AUTOMATE IT (2026-12-15, "we need to be able to
+   * open an effect, right click a parameter and automate that"): with this
+   * a right-click on a knob opens a menu of one item, "Automate Wet/Dry" —
+   * the host gives the parameter an automation lane under its track. For a
+   * parameter that has one already (`hasLane`, or a value in `automated`)
+   * the item reads "Show Wet/Dry automation" and the host shows that lane
+   * rather than make a second. Absent = no menu (a master effect).
+   */
+  onAutomate?: (param: ReverbParam) => void;
+  /** The parameters that already have an automation lane */
+  hasLane?: Partial<Record<ReverbParam, boolean>>;
 }
+
+export type ReverbParam = 'decay' | 'preDelay' | 'wet';
+const PARAM_NAMES: Record<ReverbParam, string> = { decay: 'Decay', preDelay: 'Pre-Delay', wet: 'Wet/Dry' };
 
 /**
  * ReverbEffect - Controls for the Reverb audio effect
@@ -43,7 +60,14 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
   initialWet = 1,
   onChange,
   automated,
+  onAutomate,
+  hasLane,
 }) => {
+  const [menu, setMenu] = useState<{ param: ReverbParam; x: number; y: number } | null>(null);
+  const closeMenu = () => setMenu(null);
+  const menuFor = (param: ReverbParam) => (onAutomate
+    ? (e: React.MouseEvent) => { e.preventDefault(); e.stopPropagation(); setMenu({ param, x: e.clientX, y: e.clientY }); }
+    : undefined);
   const { theme } = useTheme();
   const [decay, setDecay] = useState(initialDecay);
   const [preDelay, setPreDelay] = useState(initialPreDelay);
@@ -81,7 +105,7 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
     <div className="reverb-effect" style={style}>
       {/* Knobs Row */}
       <div className="reverb-effect__knobs">
-        <div className="reverb-effect__knob-container" data-reverb-knob="decay" data-automated={isAutomated('decay') || undefined}>
+        <div className="reverb-effect__knob-container" data-reverb-knob="decay" data-automated={isAutomated('decay') || undefined} onContextMenu={menuFor('decay')}>
           <Knob
             value={shown.decay}
             min={0.1}
@@ -95,7 +119,7 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
           <span className="reverb-effect__knob-value">{shown.decay.toFixed(1)}s</span>
         </div>
 
-        <div className="reverb-effect__knob-container" data-reverb-knob="preDelay" data-automated={isAutomated('preDelay') || undefined}>
+        <div className="reverb-effect__knob-container" data-reverb-knob="preDelay" data-automated={isAutomated('preDelay') || undefined} onContextMenu={menuFor('preDelay')}>
           <Knob
             value={shown.preDelay}
             min={0}
@@ -109,7 +133,7 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
           <span className="reverb-effect__knob-value">{(shown.preDelay * 1000).toFixed(0)}ms</span>
         </div>
 
-        <div className="reverb-effect__knob-container" data-reverb-knob="wet" data-automated={isAutomated('wet') || undefined}>
+        <div className="reverb-effect__knob-container" data-reverb-knob="wet" data-automated={isAutomated('wet') || undefined} onContextMenu={menuFor('wet')}>
           <Knob
             value={shown.wet}
             min={0}
@@ -123,6 +147,17 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
           <span className="reverb-effect__knob-value">{(shown.wet * 100).toFixed(0)}%</span>
         </div>
       </div>
+      {menu && onAutomate && (
+        <ContextMenu isOpen x={menu.x} y={menu.y} onClose={closeMenu}>
+          <ContextMenuItem
+            label={hasLane?.[menu.param] || isAutomated(menu.param)
+              ? `Show ${PARAM_NAMES[menu.param]} automation`
+              : `Automate ${PARAM_NAMES[menu.param]}`}
+            onClick={() => { const { param } = menu; closeMenu(); onAutomate(param); }}
+            onClose={closeMenu}
+          />
+        </ContextMenu>
+      )}
     </div>
   );
 };

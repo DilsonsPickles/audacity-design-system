@@ -3080,6 +3080,56 @@ describe('controls follow their automation (2026-12-15)', () => {
   });
 });
 
+describe('automate a parameter from its effect\'s window (2026-12-15)', () => {
+  it('a right-click on a Reverb knob › Automate gives its track a lane on that parameter; again shows it rather than make a second', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await addTrackType(container, 'Mono');
+    // The track's Effects button opens the effects panel; its own "+ Effects"
+    // opens the picker: Audacity ▸ Reverb
+    fireEvent.click(Array.from(container.querySelectorAll<HTMLElement>('[data-track-panel-index="0"] button')).find((b) => b.textContent?.trim() === 'Effects')!);
+    await waitFor(() => expect(container.querySelector('button[aria-label="Effects menu"]')).toBeTruthy());
+    const byText = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item'))
+      .find((el) => el.querySelector('.context-menu-item-label')?.textContent?.trim() === label);
+    await clickWhenReady(() => {
+      const add = container.querySelector<HTMLElement>('.effects-stack-header__add-button');
+      if (!add) throw new Error('no add-effect button in the effects panel');
+      return add;
+    });
+    await waitFor(() => expect(byText('Audacity')).toBeTruthy());
+    fireEvent.mouseEnter(byText('Audacity')!);
+    fireEvent.click(byText('Audacity')!);
+    await clickWhenReady(() => {
+      const reverb = byText('Reverb');
+      if (!reverb) throw new Error('no Reverb in the effect picker');
+      return reverb;
+    });
+    await clickWhenReady(() => {
+      const name = container.querySelector<HTMLElement>('.effect-slot[aria-label="Reverb"] button[aria-label="Select effect"]');
+      if (!name) throw new Error('no Reverb slot in the effects panel');
+      return name;
+    });
+    await waitFor(() => expect(document.querySelector('[data-reverb-knob="wet"]')).toBeTruthy());
+    const wetKnob = () => document.querySelector('[data-reverb-knob="wet"]') as HTMLElement;
+    const menuLabels = () => Array.from(document.querySelectorAll('.context-menu-item-label')).map((l) => l.textContent);
+    const lanes = () => Array.from(container.querySelectorAll('[data-automation-lane][data-track-index="0"]')).map((l) => l.getAttribute('data-automation-lane'));
+    expect(lanes()).toEqual([]);
+
+    fireEvent.contextMenu(wetKnob());
+    await waitFor(() => expect(menuLabels()).toContain('Automate Wet/Dry'));
+    fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item')).find((i) => i.textContent?.includes('Automate Wet/Dry'))!);
+    await waitFor(() => expect(lanes()).toEqual(['fx:1:wet']));
+    // The window is still open, and the knob now offers to show its lane
+    expect(wetKnob()).toBeTruthy();
+    fireEvent.contextMenu(wetKnob());
+    await waitFor(() => expect(menuLabels()).toContain('Show Wet/Dry automation'));
+    fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item')).find((i) => i.textContent?.includes('Show Wet/Dry automation'))!);
+    await waitFor(() => expect(menuLabels()).not.toContain('Show Wet/Dry automation'));
+    expect(lanes()).toEqual(['fx:1:wet']);
+  });
+});
+
 describe('the master row', () => {
   const masterHeader = (c: HTMLElement) => c.querySelector('[data-master-header]');
   const masterLane = (c: HTMLElement) => c.querySelector('[data-master-lane]');

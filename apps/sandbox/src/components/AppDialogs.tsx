@@ -1,5 +1,5 @@
 import React from 'react';
-import { WelcomeDialog, EffectDialog, EffectHeader, EffectDialogContextMenu, AmplifyEffect, ReverbEffect, Dialog, DialogFooter, SignInActionBar, LabeledInput, Button, LabeledCheckbox, ContextMenuItem, SaveProjectModal, PreferencesModal, PluginBrowserDialog, MacroBuilderDialog, ExportModal, ExportSettings, LabelEditor, PluginManagerDialog, Plugin, VSTEffectOptionsDialog, AlertDialog, toast, useTheme, type PreferencesState, type StoredProject } from '@audacity-ui/components';
+import { WelcomeDialog, EffectDialog, EffectHeader, EffectDialogContextMenu, AmplifyEffect, ReverbEffect, Dialog, DialogFooter, SignInActionBar, LabeledInput, Button, LabeledCheckbox, ContextMenuItem, SaveProjectModal, PreferencesModal, PluginBrowserDialog, MacroBuilderDialog, ExportModal, ExportSettings, LabelEditor, PluginManagerDialog, Plugin, VSTEffectOptionsDialog, AlertDialog, toast, useTheme, type PreferencesState, type StoredProject, type ReverbParam } from '@audacity-ui/components';
 import { EFFECT_REGISTRY } from '@audacity-ui/core';
 import { isSpectrumAnalyzerEffect } from './SpectrumAnalyzerWindow';
 import type { AccessibilityProfile } from '@audacity-ui/core';
@@ -319,9 +319,30 @@ export function AppDialogs(props: AppDialogsProps) {
               };
               const automated = { decay: at('decay', 1), preDelay: at('preDelay', 1 / 1000), wet: at('wet', 1 / 100) };
 
+              // RIGHT-CLICK A KNOB › AUTOMATE (2026-12-15, "we need to be
+              // able to open an effect, right click a parameter and
+              // automate that"): the parameter gets a lane under its
+              // track — the lane it already has is SHOWN (unhidden)
+              // rather than a second one made. A track's effects only:
+              // the master's have no lanes.
+              const trackIndex = effectDialog.trackIndex;
+              const instanceId = effect?.instanceId;
+              const laneOf = (paramId: string) => (typeof instanceId === 'number'
+                ? track?.automationLanes?.find((l) => l.param === effectParam(instanceId, paramId))
+                : undefined);
+              const canAutomate = track !== undefined && trackIndex !== undefined && typeof instanceId === 'number';
+              const automate = (paramId: ReverbParam) => {
+                if (!canAutomate) return;
+                const lane = laneOf(paramId);
+                if (!lane) dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex, param: effectParam(instanceId, paramId) } });
+                else if (lane.hidden) dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex, laneId: lane.id, hidden: false } });
+              };
+
               return (
                 <ReverbEffect
                   automated={automated}
+                  onAutomate={canAutomate ? automate : undefined}
+                  hasLane={{ decay: !!laneOf('decay'), preDelay: !!laneOf('preDelay'), wet: !!laneOf('wet') }}
                   onChange={(params) => {
                     audioEngine.updateReverbParams(effectId, params);
                   }}
