@@ -45,8 +45,9 @@ describe('an automation lane\'s line (2026-12-15)', () => {
       <AutomationLaneLine param="pan" points={[]} onPointsChange={onPointsChange} pixelsPerSecond={100} width={2000} height={103} />,
     );
     const layer = container.querySelector('[data-automation-lane-editor] > div') as HTMLElement;
-    fireEvent.mouseDown(layer, { clientX: 500, clientY: 50 });
-    fireEvent.mouseUp(document, { clientX: 500, clientY: 50 });
+    // The pan scale keeps 5px clear at each end: centre = 5 + (103 − 10) / 2
+    fireEvent.mouseDown(layer, { clientX: 500, clientY: 51.5 });
+    fireEvent.mouseUp(document, { clientX: 500, clientY: 51.5 });
     const [[points]] = onPointsChange.mock.calls;
     expect(points[0].time).toBeCloseTo(5, 3);
     expect(points[0].db).toBeCloseTo(0, 3);

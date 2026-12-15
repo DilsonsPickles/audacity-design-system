@@ -153,8 +153,8 @@ export function scheduleMasterGain(param: MasterGainParam, s: MasterGainSchedule
   }
 }
 
-/** AUTOMATION LANES (2026-12-15): a track's Volume lane points, from the
- *  host's track (`automationLanes`, one lane per parameter); none = [] */
-export function volumeLanePoints(track: { automationLanes?: ReadonlyArray<{ param: string; points: MasterPoint[] }> }): MasterPoint[] {
-  return track.automationLanes?.find((l) => l.param === 'volume')?.points ?? [];
+/** AUTOMATION LANES (2026-12-15): a track's Volume curve, from the host's
+ *  track (`automation.volume`, one curve per parameter); none = [] */
+export function volumeLanePoints(track: { automation?: { volume?: MasterPoint[] } }): MasterPoint[] {
+  return track.automation?.volume ?? [];
 }

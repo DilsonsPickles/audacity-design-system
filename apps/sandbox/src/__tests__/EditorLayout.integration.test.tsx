@@ -2908,16 +2908,36 @@ describe('Focus routing', () => {
 // and the canvas, shown from Tracks › Show master track or the Add new
 // flyout; hidden automation still plays and says so.
 // ---------------------------------------------------------------------------
+/** AUTOMATION LANES: the track menu's Add automation lane adds an EMPTY lane;
+ *  its header's picker ("Choose parameter ▾") gives it a parameter */
+async function addLane(container: HTMLElement, trackIndex: number, param?: string): Promise<void> {
+  const before = container.querySelectorAll(`[data-automation-lane][data-track-index="${trackIndex}"]`).length;
+  fireEvent.click(trackMenuButton(container, trackIndex));
+  await clickWhenReady(() => menuItem(container, 'Add automation lane'));
+  await waitFor(() => expect(container.querySelectorAll(`[data-automation-lane][data-track-index="${trackIndex}"]`).length).toBe(before + 1));
+  if (!param) return;
+  const empty = container.querySelector(`[data-track-row-with-lanes="${trackIndex}"] [data-automation-lane-header="empty"]`) as HTMLElement;
+  fireEvent.click(empty.querySelector('button[data-automation-lane-param]') as HTMLElement);
+  await clickWhenReady(() => menuItem(container, param));
+  await waitFor(() => expect(container.querySelector(`[data-track-row-with-lanes="${trackIndex}"] [data-automation-lane-header="empty"]`)).toBeNull());
+}
+
 describe('automation lanes (2026-12-15)', () => {
-  it('Add automation ▸ Volume puts a lane under the track in all three columns, editable with no tool', async () => {
+  it('Add automation lane adds an EMPTY lane in all three columns; picking Volume in its header makes it editable, no tool', async () => {
     const rendered = renderApp();
     const { container, getByText } = rendered;
     await gotoProject(rendered);
     await generateTracks(container, getByText);
     expect(trackPanels(container).length).toBeGreaterThan(1);
     const tracksBefore = trackPanels(container).length;
-    fireEvent.click(trackMenuButton(container, 0));
-    await clickWhenReady(() => menuItem(container, 'Add automation'));
+    await addLane(container, 0);
+    // Empty: a lane, a header asking for its parameter, a blank ruler cell, no line
+    const empty = container.querySelector('[data-automation-lane="empty"][data-track-index="0"]') as HTMLElement;
+    expect(empty.querySelector('[data-automation-lane-editor]')).toBeNull();
+    expect(container.querySelector('[data-automation-lane-header="empty"]')?.textContent).toContain('Choose parameter');
+    expect(container.querySelectorAll('[data-ruler-lane]')).toHaveLength(1);
+    expect(container.querySelector('[data-ruler-lane] [data-envelope-db-ruler]')).toBeNull();
+    fireEvent.click(container.querySelector('[data-automation-lane-header="empty"] button[data-automation-lane-param]') as HTMLElement);
     await clickWhenReady(() => menuItem(container, 'Volume'));
     // The canvas lane, its header in the header column, its dB ruler
     const lane = await waitFor(() => {
@@ -2944,27 +2964,33 @@ describe('automation lanes (2026-12-15)', () => {
   });
 });
 
-describe('a track takes several lanes (2026-12-15)', () => {
-  it('Volume and Pan stack under the track, each with its own ruler scale; each is checked in the menu', async () => {
+describe('a track takes as many lanes as you like (2026-12-15)', () => {
+  it('lanes are added as many as you like; two Volume lanes are views of one curve', async () => {
     const rendered = renderApp();
     const { container, getByText } = rendered;
     await gotoProject(rendered);
     await generateTracks(container, getByText);
-    for (const param of ['Volume', 'Pan']) {
-      fireEvent.click(trackMenuButton(container, 0));
-      await clickWhenReady(() => menuItem(container, 'Add automation'));
-      await clickWhenReady(() => menuItem(container, param));
-    }
-    await waitFor(() => expect(container.querySelectorAll('[data-automation-lane][data-track-index="0"]')).toHaveLength(2));
-    expect(Array.from(container.querySelectorAll('[data-automation-lane][data-track-index="0"]')).map((l) => l.getAttribute('data-automation-lane'))).toEqual(['volume', 'pan']);
-    expect(container.querySelectorAll('[data-track-row-with-lanes="0"] [data-automation-lane-header]')).toHaveLength(2);
-    expect(Array.from(container.querySelectorAll('[data-ruler-lane] [data-envelope-db-ruler]')).map((r) => r.getAttribute('data-ruler-kind'))).toEqual(['db', 'pan']);
-    fireEvent.click(trackMenuButton(container, 0));
-    await clickWhenReady(() => menuItem(container, 'Add automation'));
-    // A checked item's checkmark slot holds the check glyph
-    const checked = (label: string) => (menuItem(container, label).querySelector('.context-menu-item-checkmark')?.childElementCount ?? 0) > 0;
-    expect(checked('Volume')).toBe(true);
-    expect(checked('Pan')).toBe(true);
+    for (const param of ['Volume', 'Pan', 'Volume']) await addLane(container, 0, param);
+    const lanesOf0 = () => Array.from(container.querySelectorAll('[data-automation-lane][data-track-index="0"]')) as HTMLElement[];
+    await waitFor(() => expect(lanesOf0()).toHaveLength(3));
+    expect(lanesOf0().map((l) => l.getAttribute('data-automation-lane'))).toEqual(['volume', 'pan', 'volume']);
+    expect(container.querySelectorAll('[data-track-row-with-lanes="0"] [data-automation-lane-header]')).toHaveLength(3);
+    expect(Array.from(container.querySelectorAll('[data-ruler-lane] [data-envelope-db-ruler]')).map((r) => r.getAttribute('data-ruler-kind'))).toEqual(['db', 'pan', 'db']);
+    // A point added in the first Volume lane shows in the second
+    const first = lanesOf0()[0];
+    const editor = first.querySelector('[data-automation-lane-editor] > div') as HTMLElement;
+    const h = parseFloat(first.style.height) - 1;
+    const zeroDbY = (h - 3) - ((60 / 72) ** 3) * (h - 3);
+    fireEvent.mouseDown(editor, { clientX: 300, clientY: zeroDbY });
+    fireEvent.mouseUp(document, { clientX: 300, clientY: zeroDbY });
+    await waitFor(() => expect(lanesOf0()[2].querySelectorAll('svg circle').length).toBeGreaterThan(0));
+    expect(lanesOf0()[1].querySelectorAll('svg circle').length).toBe(0);
+    // The Pan lane's picker points it at Volume: it shows that curve too
+    const panHeader = container.querySelectorAll('[data-track-row-with-lanes="0"] [data-automation-lane-header]')[1] as HTMLElement;
+    fireEvent.click(panHeader.querySelector('button[data-automation-lane-param]') as HTMLElement);
+    await clickWhenReady(() => menuItem(container, 'Volume'));
+    await waitFor(() => expect(lanesOf0()[1].getAttribute('data-automation-lane')).toBe('volume'));
+    await waitFor(() => expect(lanesOf0()[1].querySelectorAll('svg circle').length).toBeGreaterThan(0));
   });
 });
 

@@ -1,7 +1,10 @@
 /**
- * AUTOMATION LANES (2026-12-15): a track's lanes are part of the track —
- * adding, editing and removing them are edits (undoable, unsaved); hiding
- * and resizing them are the view (never undone, as track height is not).
+ * AUTOMATION LANES (2026-12-15): a track's automation is ONE CURVE PER
+ * PARAMETER (`track.automation`), and its LANES are VIEWS of those curves —
+ * as many as you like, any parameter, two lanes of one parameter showing and
+ * editing the same line ("a second view of one curve", the user's pick).
+ * Adding, editing, removing and re-pointing lanes are edits (undoable,
+ * unsaved); hiding and resizing a lane are the view (never undone).
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -21,65 +24,112 @@ const seed = (): TracksState => ({
   ],
 });
 const run = (s: TracksState, ...actions: TracksAction[]) => actions.reduce(tracksReducer, s);
-const add: TracksAction = { type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: 0, param: 'volume' } };
-const points = (p: { time: number; db: number }[]): TracksAction => ({
-  type: 'SET_AUTOMATION_POINTS', payload: { trackIndex: 0, param: 'volume', points: p },
+const add = (param: 'volume' | 'pan' = 'volume'): TracksAction => ({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: 0, param } });
+const addEmpty: TracksAction = { type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: 0 } };
+const points = (p: { time: number; db: number }[], param: 'volume' | 'pan' = 'volume'): TracksAction => ({
+  type: 'SET_AUTOMATION_POINTS', payload: { trackIndex: 0, param, points: p },
 });
 const lanes = (s: TracksState, i = 0) => s.tracks[i].automationLanes ?? [];
+const curve = (s: TracksState, param: 'volume' | 'pan' = 'volume', i = 0) => s.tracks[i].automation?.[param];
 
 describe('automation lanes', () => {
-  it('Add automation adds a lane for the parameter, empty and shown', () => {
-    const s = run(seed(), add);
-    expect(lanes(s)).toEqual([{ param: 'volume', points: [] }]);
+  it('Add automation adds a lane for the parameter, shown, with an id of its own', () => {
+    const s = run(seed(), add());
+    expect(lanes(s)).toEqual([{ id: 1, param: 'volume' }]);
     expect(lanes(s, 1)).toEqual([]);
   });
 
-  it('adding a parameter that already has a lane shows that lane rather than adding a second', () => {
-    const s = run(seed(), add, { type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: 0, param: 'volume', hidden: true } }, add);
-    expect(lanes(s)).toHaveLength(1);
-    expect(lanes(s)[0].hidden).toBeFalsy();
+  it('Add automation lane adds an EMPTY lane — no parameter until one is picked in its header', () => {
+    const s = run(seed(), addEmpty, addEmpty);
+    expect(lanes(s)).toEqual([{ id: 1 }, { id: 2 }]);
+    const picked = run(s, { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 2, param: 'pan' } });
+    expect(lanes(picked)).toEqual([{ id: 1 }, { id: 2, param: 'pan' }]);
   });
 
-  it('points are kept in time order, and an edit is undoable and unsaved', () => {
-    const s = run(seed(), add, points([{ time: 4, db: -6 }, { time: 1, db: 0 }]));
-    expect(lanes(s)[0].points.map((p) => p.time)).toEqual([1, 4]);
+  it('an empty lane is removed like any other, and touches no curve', () => {
+    const s = run(seed(), add(), points([{ time: 1, db: -6 }]), addEmpty,
+      { type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: 0, laneId: 2 } });
+    expect(lanes(s)).toEqual([{ id: 1, param: 'volume' }]);
+    expect(curve(s)).toEqual([{ time: 1, db: -6 }]);
+  });
+
+  it('adds a lane EVERY time — as many as you like, the same parameter too', () => {
+    const s = run(seed(), add(), add('pan'), add(), add());
+    expect(lanes(s).map((l) => [l.id, l.param])).toEqual([[1, 'volume'], [2, 'pan'], [3, 'volume'], [4, 'volume']]);
+  });
+
+  it('two lanes of one parameter are one curve: an edit through either is the curve', () => {
+    const s = run(seed(), add(), add(), points([{ time: 4, db: -6 }, { time: 1, db: 0 }]));
+    expect(curve(s)).toEqual([{ time: 1, db: 0 }, { time: 4, db: -6 }]);
+    expect(lanes(s)).toHaveLength(2);
+  });
+
+  it('an edit is undoable and unsaved; a drag is one undo step', () => {
+    const s = run(seed(), add(), points([{ time: 1, db: 0 }]), points([{ time: 1, db: -3 }]), points([{ time: 1, db: -6 }]));
     expect(hasUnsavedChanges(s)).toBe(true);
-    const undone = run(s, { type: 'UNDO' });
-    expect(lanes(undone)[0].points).toEqual([]);
+    expect(curve(run(s, { type: 'UNDO' }))).toBeUndefined();
   });
 
-  it('a drag is one undo step', () => {
-    const s = run(seed(), add, points([{ time: 1, db: 0 }]), points([{ time: 1, db: -3 }]), points([{ time: 1, db: -6 }]));
-    expect(lanes(run(s, { type: 'UNDO' }))[0].points).toEqual([]);
+  it('a lane can be pointed at another parameter; the curves stay', () => {
+    const s = run(seed(), add(), points([{ time: 1, db: -6 }]),
+      { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 1, param: 'pan' } });
+    expect(lanes(s)).toEqual([{ id: 1, param: 'pan' }]);
+    expect(curve(s)).toEqual([{ time: 1, db: -6 }]);
   });
 
-  it('Remove lane deletes the lane and its points; undo brings them back', () => {
-    const s = run(seed(), add, points([{ time: 1, db: -6 }]), { type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: 0, param: 'volume' } });
-    expect(lanes(s)).toEqual([]);
-    expect(lanes(run(s, { type: 'UNDO' }))[0].points).toEqual([{ time: 1, db: -6 }]);
+  it('removing a lane keeps the curve while another lane shows it, and clears it with the last', () => {
+    const base = run(seed(), add(), add(), points([{ time: 1, db: -6 }]));
+    const one = run(base, { type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: 0, laneId: 1 } });
+    expect(lanes(one).map((l) => l.id)).toEqual([2]);
+    expect(curve(one)).toEqual([{ time: 1, db: -6 }]);
+    const none = run(one, { type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: 0, laneId: 2 } });
+    expect(lanes(none)).toEqual([]);
+    expect(curve(none)).toBeUndefined();
+    expect(curve(run(none, { type: 'UNDO' }))).toEqual([{ time: 1, db: -6 }]);
+  });
+
+  it('a hidden lane keeps its curve, which still plays', () => {
+    const s = run(seed(), add(), points([{ time: 1, db: -6 }]),
+      { type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: 0, laneId: 1, hidden: true } });
+    expect(lanes(s)[0].hidden).toBe(true);
+    expect(curve(s)).toEqual([{ time: 1, db: -6 }]);
   });
 
   it('hiding and resizing are the view: not undo steps, and an undo keeps them', () => {
-    const base = run(seed(), add, points([{ time: 1, db: -6 }]));
+    const base = run(seed(), add(), points([{ time: 1, db: -6 }]));
     const viewed = run(base,
-      { type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: 0, param: 'volume', hidden: true } },
-      { type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: 0, param: 'volume', height: 90 } });
+      { type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: 0, laneId: 1, hidden: true } },
+      { type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: 0, laneId: 1, height: 90 } });
     expect(viewed.past.length).toBe(base.past.length);
-    expect(lanes(viewed)[0]).toMatchObject({ hidden: true, height: 90 });
     const undone = run(viewed, { type: 'UNDO' });
-    expect(lanes(undone)[0]).toMatchObject({ hidden: true, height: 90, points: [] });
+    expect(lanes(undone)[0]).toMatchObject({ hidden: true, height: 90 });
+    expect(curve(undone)).toBeUndefined();
   });
 
   it('a lane is no taller than 400 and no shorter than 44', () => {
-    const h = (height: number) => lanes(run(seed(), add, { type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: 0, param: 'volume', height } }))[0].height;
+    const h = (height: number) => lanes(run(seed(), add(), { type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: 0, laneId: 1, height } }))[0].height;
     expect(h(10)).toBe(44);
     expect(h(1000)).toBe(400);
   });
 
-  it('tracks read back from a saved project get their −∞ points back (JSON writes them as null)', () => {
-    const saved = JSON.parse(JSON.stringify([{ id: 1, name: 'A', clips: [], automationLanes: [{ param: 'volume', points: [{ time: 2, db: -Infinity }, { time: 1, db: 0 }] }] }]));
-    expect(saved[0].automationLanes[0].points[0].db).toBeNull();
+  it('lanes are refused on label tracks', () => {
+    const s = { ...seed(), tracks: [{ id: 1, name: 'L', type: 'label' as const, clips: [] as Track['clips'] }] };
+    expect(lanes(run(s, add()))).toEqual([]);
+  });
+
+  it('tracks read back from a save get their −∞ points back (JSON writes them as null)', () => {
+    const saved = JSON.parse(JSON.stringify([{ id: 1, name: 'A', clips: [], automationLanes: [{ id: 1, param: 'volume' }], automation: { volume: [{ time: 2, db: -Infinity }, { time: 1, db: 0 }] } }]));
+    expect(saved[0].automation.volume[0].db).toBeNull();
     const s = run(initialState, { type: 'SET_TRACKS', payload: saved });
-    expect(lanes(s)[0].points).toEqual([{ time: 1, db: 0 }, { time: 2, db: -Infinity }]);
+    expect(curve(s)).toEqual([{ time: 1, db: 0 }, { time: 2, db: -Infinity }]);
+    expect(lanes(s)).toEqual([{ id: 1, param: 'volume' }]);
+  });
+
+  it('a save from before (each lane holding its points) reads as lanes over curves', () => {
+    const old = [{ id: 1, name: 'A', clips: [], automationLanes: [{ param: 'volume', points: [{ time: 1, db: -6 }], hidden: true }, { param: 'pan', points: [] }, { id: 9 }] }];
+    const s = run(initialState, { type: 'SET_TRACKS', payload: old as unknown as Track[] });
+    expect(lanes(s)).toEqual([{ id: 10, param: 'volume', hidden: true }, { id: 11, param: 'pan' }, { id: 9 }]);
+    expect(curve(s)).toEqual([{ time: 1, db: -6 }]);
+    expect(curve(s, 'pan')).toBeUndefined();
   });
 });

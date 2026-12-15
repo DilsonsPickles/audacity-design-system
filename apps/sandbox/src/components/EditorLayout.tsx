@@ -55,7 +55,7 @@ import { usePlayheadClipHotkeys } from '../hooks/usePlayheadClipHotkeys';
 import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS } from './editor/dockPanels';
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
 import { AutomationLaneHeader } from './automation/AutomationLaneHeader';
-import { AUTOMATION_LANE_DEFAULT_HEIGHT, AUTOMATION_PARAMS, type AutomationParam } from '../utils/automationLanes';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT } from '../utils/automationLanes';
 import { isSpectrumAnalyzerEffect } from './SpectrumAnalyzerWindow';
 import {
   findTrackControlPanelByIndex,
@@ -985,12 +985,10 @@ export function EditorLayout(props: EditorLayoutProps) {
           maxWidth={480}
           onResizeEnd={(w) => updateAppearancePreference('trackPanelWidth', Math.round(w))}
           trackHeights={state.tracks.map((_t, i) => effectiveTrackHeight(state.tracks, i, 114))}
-          // AUTOMATION LANES (2026-12-15): the track menu's Add automation ▸ —
-          // a pick adds the parameter's lane, or shows it if hidden
+          // AUTOMATION LANES (2026-12-15): the track menu's Add automation lane
+          // adds an EMPTY lane; its header picks the parameter
           automation={{
-            params: AUTOMATION_PARAMS.map((p) => ({ id: p.param, label: p.label, disabled: !p.available })),
-            isOn: (i, id) => (state.tracks[i]?.automationLanes ?? []).some((l) => l.param === id),
-            onPick: (i, id) => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: i, param: id as AutomationParam } }),
+            onAdd: (i) => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: i } }),
           }}
           // AUTOMATION LANES (2026-12-15): each track's visible lanes' headers,
           // under its own header in its row
@@ -1001,11 +999,12 @@ export function EditorLayout(props: EditorLayoutProps) {
               height: laneStackHeight(t),
               content: shown.map((lane) => (
                 <AutomationLaneHeader
-                  key={lane.param}
+                  key={lane.id}
                   param={lane.param}
                   height={lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT}
-                  onHide={() => dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: i, param: lane.param, hidden: true } })}
-                  onRemove={() => dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: i, param: lane.param } })}
+                  onHide={() => dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: i, laneId: lane.id, hidden: true } })}
+                  onRemove={() => dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id } })}
+                  onParamChange={(param) => dispatch({ type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: i, laneId: lane.id, param } })}
                 />
               )),
             };
@@ -1614,7 +1613,7 @@ export function EditorLayout(props: EditorLayoutProps) {
                   naturalHeight: track.type === 'folder' ? FOLDER_ROW_HEIGHT : (track.height || 114) + laneStackHeight(track),
                   lanes: track.type === 'folder' ? undefined : (track.automationLanes ?? [])
                     .filter((l) => !l.hidden)
-                    .map((l) => ({ height: l.height || AUTOMATION_LANE_DEFAULT_HEIGHT, kind: l.param === 'pan' ? 'pan' as const : 'db' as const })),
+                    .map((l) => ({ height: l.height || AUTOMATION_LANE_DEFAULT_HEIGHT, kind: l.param === 'pan' ? 'pan' as const : l.param ? 'db' as const : 'none' as const })),
                   endPad: (groupLayout[index]?.closing ?? 0) * GROUP_END_PAD,
                   selected: state.selectedTrackIndices.includes(index),
                   focused: state.focusedTrackIndex === index,

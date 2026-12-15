@@ -69,7 +69,7 @@ export interface TrackRulerConfig {
   /** AUTOMATION LANES (2026-12-15): the track's visible lanes, under it in
    *  its row. `height` includes them; the track's ruler keeps the rest and
    *  each lane gets its scale (`EnvelopeDbRuler`, dB unless `kind` says pan). */
-  lanes?: ReadonlyArray<{ height: number; kind?: 'db' | 'pan' }>;
+  lanes?: ReadonlyArray<{ height: number; /** 'none' = an empty lane: a blank cell */ kind?: 'db' | 'pan' | 'none' }>;
   /** Spectrogram scale for this track */
   spectrogramScale?: SpectrogramScale;
   /** Minimum frequency in Hz for spectrogram ruler */
@@ -467,7 +467,9 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
                     className="vertical-ruler-panel__lane"
                     style={{ height: `${h}px`, position: 'relative', overflow: 'hidden', borderTop: `1px solid ${theme.border.onElevated}`, boxSizing: 'border-box', background: 'var(--panel-track-idle)' }}
                   >
-                    <EnvelopeDbRuler height={h - 1} width={width} kind={visibleLanes[li]?.kind ?? 'db'} />
+                    {visibleLanes[li]?.kind !== 'none' && (
+                      <EnvelopeDbRuler height={h - 1} width={width} kind={visibleLanes[li]?.kind === 'pan' ? 'pan' : 'db'} />
+                    )}
                   </div>
                 ))}
               </div>

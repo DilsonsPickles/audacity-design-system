@@ -66,24 +66,20 @@ describe('TrackControlSidePanel — Add automation in the track menu', () => {
     return { ...utils, item };
   };
 
-  it('offers the parameters under Add automation; a pick reports the track and parameter', () => {
-    const onPick = vi.fn();
-    const { item } = openMenu({
-      params: [{ id: 'volume', label: 'Volume' }, { id: 'pan', label: 'Pan', disabled: true }],
-      isOn: (_i, id) => id === 'volume',
-      onPick,
-    });
-    expect(item('Add automation')).toBeTruthy();
-    fireEvent.click(item('Add automation')!); // a click on the parent opens it
-    const volume = item('Volume')!;
-    expect(volume).toBeTruthy();
-    expect(item('Pan')!.getAttribute('aria-disabled') ?? item('Pan')!.className).toMatch(/true|disabled/);
-    fireEvent.click(volume);
-    expect(onPick).toHaveBeenCalledWith(0, 'volume');
+  it('Add automation lane is one item: it adds an empty lane, no parameter asked for', () => {
+    const onAdd = vi.fn();
+    const { item } = openMenu({ onAdd });
+    const add = item('Add automation lane')!;
+    expect(add).toBeTruthy();
+    // A plain item, not a parent of parameters
+    expect(add.querySelector('.context-menu-item-arrow, [data-submenu-arrow]')).toBeNull();
+    expect(item('Volume')).toBeUndefined();
+    fireEvent.click(add);
+    expect(onAdd).toHaveBeenCalledWith(0);
   });
 
   it('no automation prop, no item', () => {
     const { item } = openMenu(undefined);
-    expect(item('Add automation')).toBeUndefined();
+    expect(item('Add automation lane')).toBeUndefined();
   });
 });

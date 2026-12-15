@@ -1264,6 +1264,7 @@ const CanvasTrack = React.memo(function CanvasTrack({
       {/* AUTOMATION LANES (2026-12-15): under the track, inside its row */}
       <AutomationLanesCanvas
         lanes={track.automationLanes}
+        automation={track.automation}
         trackIndex={trackIndex}
         top={trackHeight}
         pixelsPerSecond={pixelsPerSecond}

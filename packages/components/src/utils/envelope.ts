@@ -89,10 +89,14 @@ export const DB_ENVELOPE_SCALE: EnvelopeScale = {
   format: (db) => (db === -Infinity ? '-∞ dB' : `${db >= 0 ? '+' : ''}${db.toFixed(1)} dB`),
 };
 
+/** Kept clear at each end of a pan lane, so a point at hard left or right
+ *  is drawn whole rather than cut by the lane's edge */
+const PAN_INSET = 5;
+
 /** Pan, −100 (hard left, the top) … 100 (hard right, the bottom); centre 0 */
 export const PAN_ENVELOPE_SCALE: EnvelopeScale = {
-  toY: (pan, height) => ((Math.max(-100, Math.min(100, pan)) + 100) / 200) * (height - BOTTOM_MARGIN),
-  fromY: (y, height) => Math.max(-100, Math.min(100, (y / (height - BOTTOM_MARGIN)) * 200 - 100)),
+  toY: (pan, height) => PAN_INSET + ((Math.max(-100, Math.min(100, pan)) + 100) / 200) * (height - 2 * PAN_INSET),
+  fromY: (y, height) => Math.max(-100, Math.min(100, ((y - PAN_INSET) / (height - 2 * PAN_INSET)) * 200 - 100)),
   clamp: (pan) => Math.max(-100, Math.min(100, pan)),
   format: (pan) => {
     const r = Math.round(pan);

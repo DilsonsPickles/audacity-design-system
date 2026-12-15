@@ -43,4 +43,17 @@ describe('VerticalRulerPanel — automation lanes under a track', () => {
     expect(pan.getAttribute('data-ruler-kind')).toBe('pan');
     expect(Array.from(pan.querySelectorAll('.vertical-ruler__label')).map((l) => l.textContent)).toEqual(['L', 'C', 'R']);
   });
+
+  it('an empty lane gets a blank cell, no scale', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <VerticalRulerPanel tracks={[{ id: 'a', height: 114 + 64, lanes: [{ height: 64, kind: 'none' }] }]} />
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const lanes = container.querySelectorAll('[data-ruler-lane]');
+    expect(lanes).toHaveLength(1);
+    expect(lanes[0].querySelector('[data-envelope-db-ruler]')).toBeNull();
+  });
 });

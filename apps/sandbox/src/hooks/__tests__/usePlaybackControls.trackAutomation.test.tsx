@@ -32,16 +32,16 @@ describe('the tracks\' Volume lanes reach the engine', () => {
     const spy = () => getLastAudioManager()!.proxy.setTrackAutomation;
     const { rerender } = render(withTracks([track(1), track(2)]));
     expect(spy()).toHaveBeenLastCalledWith([[], []]);
-    rerender({ s: withTracks([track(1), track(2, { automationLanes: [{ param: 'volume', points: fade, hidden: true }] })]) });
+    rerender({ s: withTracks([track(1), track(2, { automationLanes: [{ id: 1, param: 'volume', hidden: true }], automation: { volume: fade } })]) });
     expect(spy()).toHaveBeenLastCalledWith([[], fade]);
   });
 
   it('is not sent again when a track changes in some other way', () => {
     const spy = () => getLastAudioManager()!.proxy.setTrackAutomation;
-    const lanes = [{ param: 'volume' as const, points: fade }];
-    const { rerender } = render(withTracks([track(1, { automationLanes: lanes })]));
+    const automation = { volume: fade };
+    const { rerender } = render(withTracks([track(1, { automation })]));
     const calls = spy().mock.calls.length;
-    rerender({ s: withTracks([track(1, { automationLanes: lanes, name: 'Renamed' })]) });
+    rerender({ s: withTracks([track(1, { automation, name: 'Renamed' })]) });
     expect(spy().mock.calls.length).toBe(calls);
   });
 
@@ -50,7 +50,7 @@ describe('the tracks\' Volume lanes reach the engine', () => {
     const sweep = [{ time: 1, db: -100 }, { time: 2, db: 100 }];
     const { rerender } = render(withTracks([track(1), track(2)]));
     expect(spy()).toHaveBeenLastCalledWith([[], []]);
-    rerender({ s: withTracks([track(1, { automationLanes: [{ param: 'pan', points: sweep }] }), track(2)]) });
+    rerender({ s: withTracks([track(1, { automationLanes: [{ id: 1, param: 'pan' }], automation: { pan: sweep } }), track(2)]) });
     expect(spy()).toHaveBeenLastCalledWith([sweep, []]);
   });
 

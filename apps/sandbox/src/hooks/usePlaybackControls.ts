@@ -136,12 +136,12 @@ export function usePlaybackControls(options: UsePlaybackControlsOptions): UsePla
   useEffect(() => {
     audioManagerRef.current.setMasterAutomation(state.masterEnvelope);
   }, [state.masterEnvelope]);
-  // AUTOMATION LANES (2026-12-15): each track's Volume lane, by track index
-  // — a hidden lane still plays. Sent only when a lane's points (or the
-  // track order) change, never for any other track edit.
+  // AUTOMATION LANES (2026-12-15): each track's Volume curve, by track
+  // index — a curve plays whether a lane shows it or not. Sent only when a
+  // curve (or the track order) changes, never for any other track edit.
   const sentTrackAutomationRef = useRef<ReadonlyArray<unknown> | null>(null);
   useEffect(() => {
-    const next = state.tracks.map((t) => t.automationLanes?.find((l) => l.param === 'volume')?.points ?? NO_POINTS);
+    const next = state.tracks.map((t) => t.automation?.volume ?? NO_POINTS);
     const prev = sentTrackAutomationRef.current;
     if (prev && prev.length === next.length && prev.every((p, i) => p === next[i])) return;
     sentTrackAutomationRef.current = next;
@@ -159,7 +159,7 @@ export function usePlaybackControls(options: UsePlaybackControlsOptions): UsePla
   // …and each track's Pan lane, the same way
   const sentTrackPanRef = useRef<ReadonlyArray<unknown> | null>(null);
   useEffect(() => {
-    const next = state.tracks.map((t) => t.automationLanes?.find((l) => l.param === 'pan')?.points ?? NO_POINTS);
+    const next = state.tracks.map((t) => t.automation?.pan ?? NO_POINTS);
     const prev = sentTrackPanRef.current;
     if (prev && prev.length === next.length && prev.every((p, i) => p === next[i])) return;
     sentTrackPanRef.current = next;

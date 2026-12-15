@@ -234,16 +234,14 @@ export interface TrackControlSidePanelProps {
    */
   onCollapseTrack?: (trackIndex: number) => void;
   /**
-   * AUTOMATION LANES (2026-12-15): the track menu's *Add automation ▸* —
-   * the parameters a lane can automate (a disabled one is listed dimmed),
-   * which of them this track has a lane for (checked), and the pick, which
-   * adds the lane or shows it.
+   * AUTOMATION LANES (2026-12-15): the track menu's *Add automation lane* —
+   * one item that adds an EMPTY lane under the track, its parameter chosen
+   * later in the lane's own header ("I want to add empty automation lanes").
    */
   automation?: {
-    params: ReadonlyArray<{ id: string; label: string; disabled?: boolean }>;
-    isOn: (trackIndex: number, id: string) => boolean;
-    onPick: (trackIndex: number, id: string) => void;
+    onAdd: (trackIndex: number) => void;
   };
+
   onExpandTrack?: (trackIndex: number) => void;
   onFitTrackToHeight?: (trackIndex: number) => void;
   /** The OS whose glyphs the menu's shortcuts are written in (⌥⌘C /
@@ -1227,21 +1225,14 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
                   Track visualization are ("those need to go into a parent
                   menu item", 2026-10-22); one track, as the parent says */}
               {automation && isAudioTrack && (
-                <ContextMenuItem label="Add automation" onClose={handleMenuClose}>
-                  {automation.params.map((p) => (
-                    <ContextMenuItem
-                      key={p.id}
-                      label={p.label}
-                      checked={automation.isOn(index, p.id)}
-                      disabled={p.disabled}
-                      onClick={() => {
-                        automation.onPick(index, p.id);
-                        handleMenuClose();
-                      }}
-                      onClose={handleMenuClose}
-                    />
-                  ))}
-                </ContextMenuItem>
+                <ContextMenuItem
+                  label="Add automation lane"
+                  onClick={() => {
+                    automation.onAdd(index);
+                    handleMenuClose();
+                  }}
+                  onClose={handleMenuClose}
+                />
               )}
               {heightItems.length > 0 && (
                 <div data-track-height-items="">

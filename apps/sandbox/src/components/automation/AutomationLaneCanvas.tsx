@@ -1,23 +1,26 @@
 import React, { useCallback } from 'react';
 import { useTheme } from '@audacity-ui/components';
-import { AUTOMATION_LANE_DEFAULT_HEIGHT, type AutomationLane, type AutomationPoint } from '../../utils/automationLanes';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT, type AutomationLane, type AutomationPoint, type TrackAutomation } from '../../utils/automationLanes';
 import type { TracksAction } from '../../contexts/TracksContext';
 import { AutomationLaneLine } from './AutomationLaneLine';
 
 /**
  * A track's VISIBLE automation lanes in the canvas column, stacked under
  * the track's own height inside its row (core counts them in the row:
- * `laneStackHeight`). Each is an empty track lane with its line.
+ * `laneStackHeight`). Each is an empty track lane with its parameter's
+ * line; two lanes of one parameter draw and edit the same curve.
  */
 export const AutomationLanesCanvas: React.FC<{
   lanes: readonly AutomationLane[] | undefined;
+  /** The track's curves, one per parameter */
+  automation: TrackAutomation | undefined;
   trackIndex: number;
   /** Where the lanes start: the track's own height */
   top: number;
   pixelsPerSecond: number;
   width: number;
   dispatch: React.Dispatch<TracksAction>;
-}> = ({ lanes, trackIndex, top, pixelsPerSecond, width, dispatch }) => {
+}> = ({ lanes, automation, trackIndex, top, pixelsPerSecond, width, dispatch }) => {
   let y = top;
   return (
     <>
@@ -27,8 +30,9 @@ export const AutomationLanesCanvas: React.FC<{
         y += height;
         return (
           <AutomationLaneCanvas
-            key={lane.param}
+            key={lane.id}
             lane={lane}
+            points={(lane.param && automation?.[lane.param]) || NO_POINTS}
             trackIndex={trackIndex}
             top={at}
             height={height}
@@ -42,25 +46,32 @@ export const AutomationLanesCanvas: React.FC<{
   );
 };
 
+/** One empty curve, so a lane with none gets the same array each render */
+const NO_POINTS: AutomationPoint[] = [];
+
 const AutomationLaneCanvas: React.FC<{
   lane: AutomationLane;
+  points: AutomationPoint[];
   trackIndex: number;
   top: number;
   height: number;
   pixelsPerSecond: number;
   width: number;
   dispatch: React.Dispatch<TracksAction>;
-}> = ({ lane, trackIndex, top, height, pixelsPerSecond, width, dispatch }) => {
+}> = ({ lane, points, trackIndex, top, height, pixelsPerSecond, width, dispatch }) => {
   const { theme } = useTheme();
   // Stable: the envelope layer binds its document listeners on it
+  const param = lane.param;
   const setPoints = useCallback(
-    (points: AutomationPoint[]) =>
-      dispatch({ type: 'SET_AUTOMATION_POINTS', payload: { trackIndex, param: lane.param, points } }),
-    [dispatch, trackIndex, lane.param],
+    (points: AutomationPoint[]) => {
+      if (param) dispatch({ type: 'SET_AUTOMATION_POINTS', payload: { trackIndex, param, points } });
+    },
+    [dispatch, trackIndex, param],
   );
   return (
     <div
-      data-automation-lane={lane.param}
+      data-automation-lane={lane.param ?? 'empty'}
+      data-automation-lane-id={lane.id}
       data-track-index={trackIndex}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
@@ -75,14 +86,15 @@ const AutomationLaneCanvas: React.FC<{
         background: theme.background.canvas.track.idle,
       }}
     >
-      <AutomationLaneLine
-        points={lane.points}
+      {/* An empty lane draws nothing until its header gives it a parameter */}
+      {param && <AutomationLaneLine
+        points={points}
         onPointsChange={setPoints}
         pixelsPerSecond={pixelsPerSecond}
         width={width}
         height={height - 1}
-        param={lane.param}
-      />
+        param={param}
+      />}
     </div>
   );
 };

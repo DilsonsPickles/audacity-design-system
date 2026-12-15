@@ -1437,7 +1437,7 @@ export class AudioPlaybackManager {
       // Same crossfade/occlusion gains live playback bakes (crossfadeGain.ts)
       const trackGainSegments = computeClipGainSegments(track.clips ?? []);
       const laneVolume = volumeLanePoints(track);
-      const lanePan: MasterPoint[] = track.automationLanes?.find((l: { param: string }) => l.param === 'pan')?.points ?? [];
+      const lanePan: MasterPoint[] = track.automation?.pan ?? [];
       for (const clip of track.clips ?? []) {
         const sourceBuffer = this.audioBuffers.get(String(clip.id));
         if (!sourceBuffer) continue;

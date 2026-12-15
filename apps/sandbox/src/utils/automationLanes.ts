@@ -1,13 +1,15 @@
 /**
  * AUTOMATION LANES (2026-12-15, docs/superpowers/specs/2026-12-15-automation-lanes-design.md):
- * timeline automation lives in a lane under its track, one lane per
- * parameter, added from the track header's Add automation. A clip
- * envelope lives on the clip; the two never share a surface or a tool.
+ * timeline automation lives under its track. A track has ONE CURVE PER
+ * PARAMETER (`Track.automation`) and any number of LANES, each a VIEW of one
+ * parameter's curve — two lanes of one parameter show and edit the same line
+ * ("as many automation lanes as you like", the user's pick: "a second view
+ * of one curve"). A clip envelope lives on the clip; the two never share a
+ * surface or a tool.
  */
 import { AUTOMATION_LANE_DEFAULT_HEIGHT } from '@audacity-ui/core';
 
-/** The parameters a lane can automate. Pan is in the picker but not yet
- *  built: the engine has no pan, and its line needs an L–C–R scale. */
+/** The parameters a lane can show */
 export type AutomationParam = 'volume' | 'pan';
 
 export interface AutomationPoint {
@@ -19,13 +21,21 @@ export interface AutomationPoint {
   db: number;
 }
 
+/** A track's curves, one per parameter, in time order; a parameter with
+ *  no points has no entry */
+export type TrackAutomation = Partial<Record<AutomationParam, AutomationPoint[]>>;
+
+/** A lane: a view of one parameter's curve — or EMPTY, added with no
+ *  parameter and given one in its header ("I want to add empty automation
+ *  lanes", 2026-12-15) */
 export interface AutomationLane {
-  /** One lane per parameter, so the parameter is the lane's key */
-  param: AutomationParam;
-  points: AutomationPoint[];
+  /** Unique on its track */
+  id: number;
+  /** Absent = an empty lane: no line, no ruler scale, nothing played */
+  param?: AutomationParam;
   /** Absent = AUTOMATION_LANE_DEFAULT_HEIGHT */
   height?: number;
-  /** Hidden lanes keep their automation, which still plays */
+  /** Hidden: not drawn; the curve still plays */
   hidden?: boolean;
 }
 
@@ -45,30 +55,53 @@ export const AUTOMATION_PARAMS: ReadonlyArray<{ param: AutomationParam; label: s
 export const paramLabel = (param: AutomationParam): string =>
   AUTOMATION_PARAMS.find((p) => p.param === param)?.label ?? param;
 
-/** A track's lane for a parameter, if it has one */
-export const laneOf = (lanes: readonly AutomationLane[] | undefined, param: AutomationParam): AutomationLane | undefined =>
-  lanes?.find((l) => l.param === param);
+const isParam = (v: unknown): v is AutomationParam => v === 'volume' || v === 'pan';
 
-/** Points from a saved project: JSON writes −∞ as null */
-export function readAutomationLanes(raw: unknown): AutomationLane[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const out: AutomationLane[] = [];
-  for (const l of raw) {
-    if (!l || typeof l !== 'object') continue;
-    const lane = l as Record<string, unknown>;
-    if (lane.param !== 'volume' && lane.param !== 'pan') continue;
-    const points = Array.isArray(lane.points)
-      ? (lane.points as Array<Record<string, unknown>>)
-        .filter((p) => p && typeof p.time === 'number')
-        .map((p) => ({ time: p.time as number, db: typeof p.db === 'number' ? p.db : -Infinity }))
-        .sort((a, b) => a.time - b.time)
-      : [];
-    out.push({
-      param: lane.param,
-      points,
-      ...(typeof lane.height === 'number' ? { height: clampLaneHeight(lane.height) } : {}),
-      ...(lane.hidden === true ? { hidden: true } : {}),
-    });
+/** Points from a save: JSON writes −∞ as null */
+function readPoints(raw: unknown): AutomationPoint[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as Array<Record<string, unknown>>)
+    .filter((p) => p && typeof p.time === 'number')
+    .map((p) => ({ time: p.time as number, db: typeof p.db === 'number' ? p.db : -Infinity }))
+    .sort((a, b) => a.time - b.time);
+}
+
+/**
+ * A track's lanes and curves from a save. A save from the first cut (each
+ * lane holding its own points, one lane per parameter) reads as lanes over
+ * curves; lanes without ids get them in order.
+ */
+export function readTrackAutomation(rawLanes: unknown, rawAutomation: unknown): { automationLanes?: AutomationLane[]; automation?: TrackAutomation } {
+  const automation: TrackAutomation = {};
+  if (rawAutomation && typeof rawAutomation === 'object') {
+    for (const [param, pts] of Object.entries(rawAutomation as Record<string, unknown>)) {
+      if (!isParam(param)) continue;
+      const points = readPoints(pts);
+      if (points.length > 0) automation[param] = points;
+    }
   }
-  return out.length > 0 ? out : undefined;
+  const lanes: AutomationLane[] = [];
+  if (Array.isArray(rawLanes)) {
+    let nextId = 1 + rawLanes.reduce((m: number, l) => (l && typeof l.id === 'number' ? Math.max(m, l.id) : m), 0);
+    for (const l of rawLanes) {
+      if (!l || typeof l !== 'object') continue;
+      const lane = l as Record<string, unknown>;
+      if (lane.param !== undefined && !isParam(lane.param)) continue;
+      const param = lane.param as AutomationParam | undefined;
+      if (param && Array.isArray(lane.points) && !automation[param]) {
+        const points = readPoints(lane.points);
+        if (points.length > 0) automation[param] = points;
+      }
+      lanes.push({
+        id: typeof lane.id === 'number' ? lane.id : nextId++,
+        ...(param ? { param } : {}),
+        ...(typeof lane.height === 'number' ? { height: clampLaneHeight(lane.height) } : {}),
+        ...(lane.hidden === true ? { hidden: true } : {}),
+      });
+    }
+  }
+  return {
+    ...(lanes.length > 0 ? { automationLanes: lanes } : {}),
+    ...(Object.keys(automation).length > 0 ? { automation } : {}),
+  };
 }

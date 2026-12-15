@@ -15,7 +15,7 @@ import { clipsReducer } from './reducers/clipsReducer';
 import { envelopeReducer } from './reducers/envelopeReducer';
 import { masterTrackReducer } from './reducers/masterTrackReducer';
 import { automationReducer } from './reducers/automationReducer';
-import type { AutomationLane, AutomationParam, AutomationPoint } from '../utils/automationLanes';
+import type { AutomationLane, AutomationParam, AutomationPoint, TrackAutomation } from '../utils/automationLanes';
 import { MASTER_TRACK_DEFAULT_HEIGHT, type MasterTrackData } from '../utils/masterTrack';
 import { TRACK_COLOR_PALETTE, expandSelectionToGroups, dissolveDegenerateGroups } from './reducers/shared';
 
@@ -140,9 +140,11 @@ export interface Track {
   effectsEnabled?: boolean; // Master toggle for all track effects (independent of individual effect states)
   waveformRulerFormat?: 'linear-amp' | 'logarithmic-db' | 'linear-db'; // Per-track waveform ruler format
   spectrogramScale?: SpectrogramScale; // Per-track spectrogram scale
-  /** AUTOMATION LANES (2026-12-15): one per parameter, under the track,
-   *  in absolute project seconds (utils/automationLanes.ts) */
+  /** AUTOMATION LANES (2026-12-15): views under the track, as many as you
+   *  like, each of one parameter's curve (utils/automationLanes.ts) */
   automationLanes?: AutomationLane[];
+  /** The track's automation curves, one per parameter, absolute project seconds */
+  automation?: TrackAutomation;
   spectrogramMinFreq?: number; // Per-track min frequency in Hz
   spectrogramMaxFreq?: number; // Per-track max frequency in Hz
   gain?: number; // Track gain in dB (-60 to +12, default -6)
@@ -457,11 +459,12 @@ export type TracksAction =
   | { type: 'SET_MASTER_EFFECTS'; payload: Effect[] }
   | { type: 'SET_MASTER_ENVELOPE'; payload: EnvelopePoint[] }
   // Automation lanes (2026-12-15)
-  | { type: 'ADD_AUTOMATION_LANE'; payload: { trackIndex: number; param: AutomationParam } }
+  | { type: 'ADD_AUTOMATION_LANE'; payload: { trackIndex: number; /** absent = an empty lane */ param?: AutomationParam } }
   | { type: 'SET_AUTOMATION_POINTS'; payload: { trackIndex: number; param: AutomationParam; points: AutomationPoint[] } }
-  | { type: 'REMOVE_AUTOMATION_LANE'; payload: { trackIndex: number; param: AutomationParam } }
-  | { type: 'SET_AUTOMATION_LANE_HIDDEN'; payload: { trackIndex: number; param: AutomationParam; hidden: boolean } }
-  | { type: 'SET_AUTOMATION_LANE_HEIGHT'; payload: { trackIndex: number; param: AutomationParam; height: number } }
+  | { type: 'SET_AUTOMATION_LANE_PARAM'; payload: { trackIndex: number; laneId: number; param: AutomationParam } }
+  | { type: 'REMOVE_AUTOMATION_LANE'; payload: { trackIndex: number; laneId: number } }
+  | { type: 'SET_AUTOMATION_LANE_HIDDEN'; payload: { trackIndex: number; laneId: number; hidden: boolean } }
+  | { type: 'SET_AUTOMATION_LANE_HEIGHT'; payload: { trackIndex: number; laneId: number; height: number } }
   | { type: 'SET_SHOW_MASTER_TRACK'; payload: boolean }
   | { type: 'SET_MASTER_TRACK_HEIGHT'; payload: number }
   | { type: 'LOAD_MASTER_TRACK'; payload: MasterTrackData }
@@ -606,6 +609,7 @@ const UNDOABLE_ACTIONS = new Set<TracksAction['type']>([
   'ADD_AUTOMATION_LANE',
   'SET_AUTOMATION_POINTS',
   'REMOVE_AUTOMATION_LANE',
+  'SET_AUTOMATION_LANE_PARAM',
   // Labels
   'ADD_LABEL',
   'UPDATE_LABEL',
@@ -682,7 +686,7 @@ function keepLaneView(restored: AutomationLane[] | undefined, current: Automatio
   if (!restored || !current) return restored;
   let changed = false;
   const out = restored.map((l) => {
-    const now = current.find((c) => c.param === l.param);
+    const now = current.find((c) => c.id === l.id);
     if (!now || (now.hidden === l.hidden && now.height === l.height)) return l;
     changed = true;
     return { ...l, hidden: now.hidden, height: now.height };
