@@ -102,6 +102,15 @@ header in the header column, the line in the canvas, and the lane's dB scale
 in the vertical ruler column (`EnvelopeDbRuler`, already built for the
 master).
 
+**The lanes extend the track header (built 2026-12-15, the user's call after a
+visual pass: "the automation lane really ought to be PART of the track header.
+So it becomes an EXTENDED track header").** In the header column a track with
+lanes is one card: the header, then a row per lane inside it, divided by the
+card's own 1px seam. The track's colour edge, its idle / hover / selected tone
+and its focus frame run the card's full height. The canvas and the ruler use
+the same 1px seam (never a bright line, never the 2px gap between tracks) and
+take the track's selected tone.
+
 **Decided — the way in (2026-12-15, the user's original idea):** the track
 header has an **Add automation** action. It opens a **parameter picker**, and
 picking a parameter adds a lane for it under the track. A track can have

@@ -23,8 +23,10 @@
   top: -2px;
 }
 
+/* Under the track's automation lanes when it has any (2026-12-15, the
+   extended track header): the host sets --track-lanes-height on the row */
 .track-wrapper--focused::after {
-  bottom: -2px;
+  bottom: calc(-2px - var(--track-lanes-height, 0px));
 }
 
 /* KEYBOARD-FOCUSED: the bars turn BLACK AND WHITE (2026-10-12, "I want

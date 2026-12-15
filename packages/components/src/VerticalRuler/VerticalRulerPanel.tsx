@@ -9,7 +9,7 @@ import { getScaleMinFreq } from '../utils/spectrogramScales';
 import { useTheme } from '../ThemeProvider';
 import { useAccessibilityProfile } from '../contexts/AccessibilityProfileContext';
 import { useCollapseTransition } from '../hooks/useCollapseTransition';
-import { GROUP_COLLAPSE_MS, GROUP_COLLAPSE_EASING } from '@audacity-ui/core';
+import { GROUP_COLLAPSE_MS, GROUP_COLLAPSE_EASING, AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
 import './VerticalRulerPanel.css';
 
 
@@ -277,6 +277,9 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
                 track.focused ? 'vertical-ruler-panel__track--focused' : ''
               } ${track.containerFocused ? 'vertical-ruler-panel__track--container-focused' : ''}`}
               style={{
+                // The focused track's bottom bar sits under its lanes (the
+                // extended track header: lanes are part of the track)
+                ...(laneSum > 0 ? { ['--vrp-lanes-height' as string]: `${laneSum}px` } : {}),
                 height: `${outerHeight}px`,
                 // The group floor (core's GROUP_END_PAD) — the panel and
                 // canvas columns add the same below a group's last row.
@@ -457,7 +460,7 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
               )}
             </div>
 
-            {/* The track's automation lanes, each with the envelope's dB scale */}
+            {/* The track's automation lanes: a 1px seam, then the lane's own scale */}
             {laneSum > 0 && !(hidingRow && row.height === 0) && (
               <div style={{ marginBottom: row.endPad && !hidingRow ? `${row.endPad}px` : undefined }}>
                 {laneHeights.map((h, li) => (
@@ -465,11 +468,17 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
                     key={li}
                     data-ruler-lane=""
                     className="vertical-ruler-panel__lane"
-                    style={{ height: `${h}px`, position: 'relative', overflow: 'hidden', borderTop: `1px solid ${theme.border.onElevated}`, boxSizing: 'border-box', background: 'var(--panel-track-idle)' }}
+                    // The lane's 1px seam is its top padding: the floor shows through
+                    style={{ height: `${h}px`, paddingTop: `${AUTOMATION_LANE_SEAM}px`, boxSizing: 'border-box' }}
                   >
-                    {visibleLanes[li]?.kind !== 'none' && (
-                      <EnvelopeDbRuler height={h - 1} width={width} kind={visibleLanes[li]?.kind === 'pan' ? 'pan' : 'db'} />
-                    )}
+                    <div
+                      data-ruler-lane-body=""
+                      style={{ height: `${h - AUTOMATION_LANE_SEAM}px`, position: 'relative', overflow: 'hidden', background: track.selected ? 'var(--panel-track-selected)' : 'var(--panel-track-idle)' }}
+                    >
+                      {visibleLanes[li]?.kind !== 'none' && (
+                        <EnvelopeDbRuler height={h - AUTOMATION_LANE_SEAM} width={width} kind={visibleLanes[li]?.kind === 'pan' ? 'pan' : 'db'} />
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

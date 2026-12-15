@@ -9,19 +9,29 @@ import { TrackControlPanel } from '../../TrackControlPanel';
 
 afterEach(cleanup);
 
-// AUTOMATION LANES (2026-12-15): a track's row holds its header at the
-// track's own height and its lane headers under it; the resize edge is the
-// header's, so dragging it sets the TRACK's height, never the lanes'.
-function renderPanel(onTrackResize = vi.fn()) {
+// AUTOMATION LANES (2026-12-15): THE EXTENDED TRACK HEADER — "the automation
+// lane really ought to be PART of the track header". A track with lanes is
+// ONE card: the header at the track's own height, then a row per lane inside
+// the same card — one colour edge down the whole of it, one tone, one focus
+// frame. The resize edge stays the header's: it sets the TRACK's height.
+function renderPanel(props: { state?: 'idle' | 'active'; focusedTrackIndex?: number | null } = {}) {
+  const onTrackResize = vi.fn();
   const utils = render(
     <ThemeProvider theme={lightTheme}>
       <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
         <TrackControlSidePanel
-          trackHeights={[114 + 64, 114]}
+          trackHeights={[114 + 64 + 80, 114]}
           onTrackResize={onTrackResize}
-          trackLanes={[{ height: 64, content: <div data-test-lane-header>Volume</div> }, undefined]}
+          focusedTrackIndex={props.focusedTrackIndex ?? null}
+          trackLanes={[{
+            height: 144,
+            rows: [
+              { id: 1, height: 64, content: <div data-test-lane>Volume</div> },
+              { id: 2, height: 80, content: <div data-test-lane>Pan</div> },
+            ],
+          }, undefined]}
         >
-          <TrackControlPanel trackName="A" trackIndex={0} />
+          <TrackControlPanel trackName="A" trackIndex={0} trackColor="#50a5ff" state={props.state ?? 'idle'} />
           <TrackControlPanel trackName="B" trackIndex={1} />
         </TrackControlSidePanel>
       </AccessibilityProfileProvider>
@@ -30,17 +40,44 @@ function renderPanel(onTrackResize = vi.fn()) {
   return { ...utils, onTrackResize };
 }
 
-describe('TrackControlSidePanel — automation lanes under a track', () => {
+describe('TrackControlSidePanel — the extended track header', () => {
   it('the row is the track\'s height plus its lanes; the header keeps the track\'s own height', () => {
     const { container } = renderPanel();
     const row = container.querySelector('[data-track-row-with-lanes="0"]') as HTMLElement;
-    expect(row).not.toBeNull();
-    expect(row.style.height).toBe('178px');
-    const header = row.querySelector('.resizable-panel') as HTMLElement;
-    expect(header.style.height).toBe('114px');
-    const lanes = row.querySelector('[data-track-lane-headers]') as HTMLElement;
-    expect(lanes.style.height).toBe('64px');
-    expect(lanes.textContent).toBe('Volume');
+    expect(row.style.height).toBe('258px');
+    expect((row.querySelector('.resizable-panel') as HTMLElement).style.height).toBe('114px');
+    expect((row.querySelector('[data-track-lane-headers]') as HTMLElement).style.height).toBe('144px');
+  });
+
+  it('each lane is a row of the card: a 1px seam, then a main cell with the host\'s controls and a cell under the meter strip', () => {
+    const { container } = renderPanel();
+    const rows = Array.from(container.querySelectorAll('[data-track-row-with-lanes="0"] [data-track-lane-row]')) as HTMLElement[];
+    expect(rows.map((r) => r.style.height)).toEqual(['64px', '80px']);
+    for (const row of rows) {
+      expect(row.style.paddingTop).toBe('1px');
+      expect(row.querySelector('[data-track-lane-main]')).not.toBeNull();
+      expect(row.querySelector('[data-track-lane-strip]')).not.toBeNull();
+    }
+    expect(rows.map((r) => r.querySelector('[data-track-lane-main]')?.textContent)).toEqual(['Volume', 'Pan']);
+  });
+
+  it('ONE colour edge runs down the lanes, in the track\'s colour: muted while the track is not selected, bright while it is', () => {
+    const idle = renderPanel();
+    const edge = idle.container.querySelector('[data-track-row-with-lanes="0"] [data-track-lane-colour-edge]') as HTMLElement;
+    expect(edge.getAttribute('data-track-lane-colour-edge')).toBe('muted');
+    expect(edge.style.getPropertyValue('--tcsp-lane-colour')).toBe('#50a5ff');
+    cleanup();
+    const selected = renderPanel({ state: 'active' });
+    expect(selected.container.querySelector('[data-track-lane-colour-edge]')?.getAttribute('data-track-lane-colour-edge')).toBe('bright');
+  });
+
+  it('the focus frame is the whole card\'s: the row carries the focused state, not only the header', () => {
+    const { container } = renderPanel({ focusedTrackIndex: 0 });
+    const row = container.querySelector('[data-track-row-with-lanes="0"]') as HTMLElement;
+    expect(row.classList.contains('track-control-side-panel__extended--focused')).toBe(true);
+    cleanup();
+    const other = renderPanel({ focusedTrackIndex: 1 });
+    expect((other.container.querySelector('[data-track-row-with-lanes="0"]') as HTMLElement).classList.contains('track-control-side-panel__extended--focused')).toBe(false);
   });
 
   it('a track with no lanes is drawn as before', () => {

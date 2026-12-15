@@ -19,7 +19,7 @@ describe('an automation lane\'s header (2026-12-15)', () => {
     const onHide = vi.fn();
     const onRemove = vi.fn();
     const onParamChange = vi.fn();
-    const utils = wrap(<AutomationLaneHeader param="volume" height={64} onHide={onHide} onRemove={onRemove} onParamChange={onParamChange} />);
+    const utils = wrap(<AutomationLaneHeader param="volume" onHide={onHide} onRemove={onRemove} onParamChange={onParamChange} />);
     return { ...utils, onHide, onRemove, onParamChange };
   };
 
@@ -52,11 +52,31 @@ describe('an automation lane\'s header (2026-12-15)', () => {
 
   it('an empty lane\'s Dropdown asks for its parameter', () => {
     const onParamChange = vi.fn();
-    const { container } = wrap(<AutomationLaneHeader height={64} onHide={vi.fn()} onRemove={vi.fn()} onParamChange={onParamChange} />);
+    const { container } = wrap(<AutomationLaneHeader onHide={vi.fn()} onRemove={vi.fn()} onParamChange={onParamChange} />);
     expect(container.querySelector('[data-automation-lane-header="empty"]')).not.toBeNull();
     expect(trigger(container).textContent).toContain('Choose parameter');
     fireEvent.click(trigger(container));
     fireEvent.click(option('Volume'));
     expect(onParamChange).toHaveBeenCalledWith('volume');
+  });
+
+  // THE EXTENDED TRACK HEADER (2026-12-15): the lane's row is drawn by the
+  // track header's own card (TrackControlSidePanel); this is only what is
+  // IN the row
+  it('draws no card of its own: no background, no margin, and it fills its cell', () => {
+    const { container } = header();
+    const el = container.querySelector('[data-automation-lane-header]') as HTMLElement;
+    expect(el.style.background).toBe('');
+    expect(el.style.marginTop).toBe('');
+    expect(el.style.height).toBe('100%');
+  });
+
+  it('centres its one 24px row in the cell, on the track header\'s own column', () => {
+    const { container } = header();
+    const el = container.querySelector('[data-automation-lane-header]') as HTMLElement;
+    expect(el.style.alignItems).toBe('center');
+    expect(el.style.paddingLeft).toBe('12px');
+    // The cell already stops at the meter strip: 12px, as the header's own padding
+    expect(el.style.paddingRight).toBe('12px');
   });
 });

@@ -73,8 +73,10 @@
   top: -2px;
 }
 
+/* Under the track's automation lanes when it has any (2026-12-15, the
+   extended track header): they are part of the track */
 .vertical-ruler-panel__track--focused::after {
-  bottom: -2px;
+  bottom: calc(-2px - var(--vrp-lanes-height, 0px));
 }
 
 /* Container-focused visual (black/white bars) intentionally removed —

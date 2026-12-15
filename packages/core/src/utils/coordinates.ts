@@ -22,6 +22,16 @@ export const GROUP_END_PAD = 4;
 export const AUTOMATION_LANE_DEFAULT_HEIGHT = 64;
 
 /**
+ * THE SEAM AT A LANE'S TOP (2026-12-15, the extended track header): a lane
+ * is PART of its track, so it is divided from what is above it by 1px —
+ * the header card's own internal seam (as between its controls and its
+ * meter strip) — never by the 2px gap that separates TRACKS. The 1px is
+ * inside the lane's height. The header, the canvas and the ruler all read
+ * this one number.
+ */
+export const AUTOMATION_LANE_SEAM = 1;
+
+/**
  * AUTOMATION LANES (2026-12-15): the room a track's VISIBLE lanes take
  * under it. They are part of the track's row — every y-walk reads them
  * through `effectiveRowHeight` / `computeGroupLayout`, never on its own.

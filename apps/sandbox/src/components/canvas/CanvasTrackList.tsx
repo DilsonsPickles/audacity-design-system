@@ -1,7 +1,7 @@
 import { movingTrackSpan } from '../../utils/groupMoves';
 import React from 'react';
 import { TrackNew, CLIP_CONTENT_OFFSET, scrollIntoViewIfNeeded, announce, useCollapseTransition, type SpectrogramScale, type ClipHandleHint } from '@audacity-ui/components';
-import { GROUP_COLLAPSE_MS, GROUP_COLLAPSE_EASING, computeGroupLayout, groupLabelIndent, type GroupRowLayout } from '@audacity-ui/core';
+import { GROUP_COLLAPSE_MS, GROUP_COLLAPSE_EASING, computeGroupLayout, groupLabelIndent, laneStackHeight, type GroupRowLayout } from '@audacity-ui/core';
 import { type Clip, type Track, type TimeSelection, type TracksAction } from '../../contexts/TracksContext';
 import { useTracksDispatch } from '../../contexts/useTracks';
 import { buildTrimParticipants } from '../../utils/trimParticipants';
@@ -570,6 +570,7 @@ const CanvasTrack = React.memo(function CanvasTrack({
   const trackHeight = track.height || DEFAULT_TRACK_HEIGHT;
   const isSelected = selectedTrackIndices.includes(trackIndex);
   const isFocused = focusedTrackIndex === trackIndex;
+  const lanesHeight = laneStackHeight(track);
   const effectivelyMuted =
     effectiveTrackMuted(tracksRef.current, trackIndex)
     || (anySoloed && !effectiveTrackSoloed(tracksRef.current, trackIndex));
@@ -584,6 +585,10 @@ const CanvasTrack = React.memo(function CanvasTrack({
         width: `${width}px`,
         height: `${trackHeight}px`,
         overflow: 'visible', // Allow focus outline to show
+        // The focused track's bottom bar sits UNDER its automation lanes
+        // (the extended track header: lanes are part of the track) — read
+        // by .track-wrapper--focused::after in Track.css
+        ...(lanesHeight > 0 ? { ['--track-lanes-height' as string]: `${lanesHeight}px` } : {}),
         // Ghosted while this row is the one being dragged — it already
         // sits in its previewed landing spot
         opacity: ghosted ? 0.55 : undefined,
@@ -1270,6 +1275,7 @@ const CanvasTrack = React.memo(function CanvasTrack({
         pixelsPerSecond={pixelsPerSecond}
         width={width - CLIP_CONTENT_OFFSET}
         dispatch={dispatch}
+        selected={isSelected}
       />
     </div>
   );

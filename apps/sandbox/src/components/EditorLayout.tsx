@@ -990,23 +990,26 @@ export function EditorLayout(props: EditorLayoutProps) {
           automation={{
             onAdd: (i) => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: i } }),
           }}
-          // AUTOMATION LANES (2026-12-15): each track's visible lanes' headers,
-          // under its own header in its row
+          // AUTOMATION LANES (2026-12-15): THE EXTENDED TRACK HEADER — each
+          // track's visible lanes are rows of its header's own card; the
+          // panel draws the card, this gives each row its controls
           trackLanes={state.tracks.map((t, i) => {
             const shown = (t.automationLanes ?? []).filter((l) => !l.hidden);
             if (shown.length === 0) return undefined;
             return {
               height: laneStackHeight(t),
-              content: shown.map((lane) => (
-                <AutomationLaneHeader
-                  key={lane.id}
-                  param={lane.param}
-                  height={lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT}
-                  onHide={() => dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: i, laneId: lane.id, hidden: true } })}
-                  onRemove={() => dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id } })}
-                  onParamChange={(param) => dispatch({ type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: i, laneId: lane.id, param } })}
-                />
-              )),
+              rows: shown.map((lane) => ({
+                id: lane.id,
+                height: lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT,
+                content: (
+                  <AutomationLaneHeader
+                    param={lane.param}
+                    onHide={() => dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: i, laneId: lane.id, hidden: true } })}
+                    onRemove={() => dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id } })}
+                    onParamChange={(param) => dispatch({ type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: i, laneId: lane.id, param } })}
+                  />
+                ),
+              })),
             };
           })}
           dragPreview={trackDragPreview}

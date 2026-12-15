@@ -56,4 +56,39 @@ describe('VerticalRulerPanel — automation lanes under a track', () => {
     expect(lanes).toHaveLength(1);
     expect(lanes[0].querySelector('[data-envelope-db-ruler]')).toBeNull();
   });
+
+  it('a lane cell is divided from what is above it by the lane\'s 1px seam (the floor shows through), not a bright line', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <VerticalRulerPanel tracks={[{ id: 'a', height: 114 + 64, lanes: [{ height: 64 }] }]} />
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const lane = container.querySelector('[data-ruler-lane]') as HTMLElement;
+    expect(lane.style.height).toBe('64px');
+    expect(lane.style.borderTop).toBe('');
+    expect(lane.style.paddingTop).toBe('1px');
+    const body = lane.querySelector('[data-ruler-lane-body]') as HTMLElement;
+    expect(body.style.height).toBe('63px');
+  });
+
+  it('a selected track\'s lanes take the selected tone, and a focused track\'s bottom bar is told to sit under them', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <VerticalRulerPanel tracks={[
+            { id: 'a', height: 114 + 64 + 80, selected: true, focused: true, lanes: [{ height: 64 }, { height: 80 }] },
+            { id: 'b', height: 114 + 64, lanes: [{ height: 64 }] },
+          ]} />
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const bodies = Array.from(container.querySelectorAll('[data-ruler-lane-body]')) as HTMLElement[];
+    expect(bodies[0].style.background).toBe('var(--panel-track-selected)');
+    expect(bodies[2].style.background).toBe('var(--panel-track-idle)');
+    const focused = container.querySelector('[data-track-ruler-index="0"]') as HTMLElement;
+    expect(focused.style.getPropertyValue('--vrp-lanes-height')).toBe('144px');
+    expect((container.querySelector('[data-track-ruler-index="1"]') as HTMLElement).style.getPropertyValue('--vrp-lanes-height')).toBe('64px');
+  });
 });

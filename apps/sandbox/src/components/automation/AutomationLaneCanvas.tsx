@@ -1,5 +1,6 @@
 import React, { useCallback } from 'react';
 import { useTheme } from '@audacity-ui/components';
+import { AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
 import { AUTOMATION_LANE_DEFAULT_HEIGHT, type AutomationLane, type AutomationPoint, type TrackAutomation } from '../../utils/automationLanes';
 import type { TracksAction } from '../../contexts/TracksContext';
 import { AutomationLaneLine } from './AutomationLaneLine';
@@ -8,7 +9,10 @@ import { AutomationLaneLine } from './AutomationLaneLine';
  * A track's VISIBLE automation lanes in the canvas column, stacked under
  * the track's own height inside its row (core counts them in the row:
  * `laneStackHeight`). Each is an empty track lane with its parameter's
- * line; two lanes of one parameter draw and edit the same curve.
+ * line; two lanes of one parameter draw and edit the same curve. A lane is
+ * PART of its track (the extended track header): it is divided from what is
+ * above it by its 1px seam — the canvas floor showing through, never a
+ * bright line — and takes the track's selected tone with it.
  */
 export const AutomationLanesCanvas: React.FC<{
   lanes: readonly AutomationLane[] | undefined;
@@ -20,7 +24,9 @@ export const AutomationLanesCanvas: React.FC<{
   pixelsPerSecond: number;
   width: number;
   dispatch: React.Dispatch<TracksAction>;
-}> = ({ lanes, automation, trackIndex, top, pixelsPerSecond, width, dispatch }) => {
+  /** The track is selected: its lanes take the selected track tone */
+  selected?: boolean;
+}> = ({ lanes, automation, trackIndex, top, pixelsPerSecond, width, dispatch, selected = false }) => {
   let y = top;
   return (
     <>
@@ -39,6 +45,7 @@ export const AutomationLanesCanvas: React.FC<{
             pixelsPerSecond={pixelsPerSecond}
             width={width}
             dispatch={dispatch}
+            selected={selected}
           />
         );
       })}
@@ -58,7 +65,8 @@ const AutomationLaneCanvas: React.FC<{
   pixelsPerSecond: number;
   width: number;
   dispatch: React.Dispatch<TracksAction>;
-}> = ({ lane, points, trackIndex, top, height, pixelsPerSecond, width, dispatch }) => {
+  selected: boolean;
+}> = ({ lane, points, trackIndex, top, height, pixelsPerSecond, width, dispatch, selected }) => {
   const { theme } = useTheme();
   // Stable: the envelope layer binds its document listeners on it
   const param = lane.param;
@@ -75,26 +83,32 @@ const AutomationLaneCanvas: React.FC<{
       data-track-index={trackIndex}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
-      style={{
-        position: 'absolute',
-        top,
-        left: 0,
-        width: '100%',
-        height,
-        boxSizing: 'border-box',
-        borderTop: `1px solid ${theme.border.onElevated}`,
-        background: theme.background.canvas.track.idle,
-      }}
+      style={{ position: 'absolute', top, left: 0, width: '100%', height }}
     >
-      {/* An empty lane draws nothing until its header gives it a parameter */}
-      {param && <AutomationLaneLine
-        points={points}
-        onPointsChange={setPoints}
-        pixelsPerSecond={pixelsPerSecond}
-        width={width}
-        height={height - 1}
-        param={param}
-      />}
+      {/* Under the lane's 1px seam: an empty track lane, in its track's tone */}
+      <div
+        data-automation-lane-body=""
+        style={{
+          position: 'absolute',
+          top: AUTOMATION_LANE_SEAM,
+          left: 0,
+          width: '100%',
+          height: height - AUTOMATION_LANE_SEAM,
+          background: selected ? theme.background.canvas.track.selected : theme.background.canvas.track.idle,
+        }}
+      >
+        {/* An empty lane draws nothing until its header gives it a parameter */}
+        {param && (
+          <AutomationLaneLine
+            points={points}
+            onPointsChange={setPoints}
+            pixelsPerSecond={pixelsPerSecond}
+            width={width}
+            height={height - AUTOMATION_LANE_SEAM}
+            param={param}
+          />
+        )}
+      </div>
     </div>
   );
 };

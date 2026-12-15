@@ -7,7 +7,7 @@ import { Icon } from '../Icon';
 import { ContextMenu } from '../ContextMenu';
 import { ContextMenuItem } from '../ContextMenuItem';
 import { AddTrackFlyout, TrackType } from '../AddTrackFlyout';
-import { GROUP_END_PAD, GROUP_COLLAPSE_MS, GROUP_COLLAPSE_EASING } from '@audacity-ui/core';
+import { GROUP_END_PAD, GROUP_COLLAPSE_MS, GROUP_COLLAPSE_EASING, AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
 import { useCollapseTransition } from '../hooks/useCollapseTransition';
 import type { TrackControlPanelProps } from '../TrackControlPanel';
 import { useTabOrder } from '../hooks/useTabOrder';
@@ -115,12 +115,21 @@ export interface TrackControlSidePanelProps {
   trackHeights?: number[];
 
   /**
-   * AUTOMATION LANES (2026-12-15): per track, its visible lanes' headers
-   * and their total height. `trackHeights` includes that height (core's row
-   * rule counts lanes in the row); the track's header keeps the rest, with
-   * its own resize edge, and the lanes' headers sit under it in the row.
+   * AUTOMATION LANES — THE EXTENDED TRACK HEADER (2026-12-15, "the
+   * automation lane really ought to be PART of the track header. So it
+   * becomes an EXTENDED track header"): per track, its visible lanes — a
+   * row each, with the host's controls for it — and their total height.
+   * `trackHeights` includes that height (core's row rule counts lanes in
+   * the row). The track's header keeps the rest, with its own resize edge,
+   * and the lanes are ROWS OF THE SAME CARD under it: this panel draws the
+   * card (the seams, the cell under the meter strip, the track's colour
+   * edge, tone and focus frame carried down); the host draws only what is
+   * in each row.
    */
-  trackLanes?: Array<{ height: number; content: React.ReactNode } | undefined>;
+  trackLanes?: Array<{
+    height: number;
+    rows: Array<{ id: string | number; height: number; content: React.ReactNode }>;
+  } | undefined>;
 
   /**
    * Index of the focused track (shows focus border)
@@ -528,6 +537,10 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
     // (which is calibrated for the light toolbar background).
     '--tcsp-border': theme.border.onElevated,
     '--tcsp-focus-outline': theme.border.focus,
+    // The track header card's own tones, for the lane rows that extend it
+    '--tcsp-card-idle': theme.background.trackHeader.idle,
+    '--tcsp-card-hover': theme.background.trackHeader.hover,
+    '--tcsp-card-active': theme.background.trackHeader.selected,
     // Feeds the scoped !important override in TrackControlSidePanel.css —
     // without these the CSS falls back to light-mode hexes in every theme.
     '--tcsp-add-btn-bg-idle': theme.background.trackHeader.addButton.idle,
@@ -936,10 +949,20 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
             </ResizablePanel>
           );
           if (laneHeight === 0) return panel;
+          // THE EXTENDED TRACK HEADER: the header and its lanes are ONE
+          // card. The header keeps its own height and resize edge; each
+          // lane is a row under it — a 1px seam (the card's own, as between
+          // its controls and its meter strip), a main cell and a cell under
+          // the meter strip. The track's colour edge, its tone (idle /
+          // hover / selected, by :has() on the header's own state class)
+          // and its focus frame all run the card's full height.
+          const trackColour = (child.props as { trackColor?: string }).trackColor;
+          const trackActive = (child.props as { state?: string }).state === 'active';
           return (
             <div
               key={child.key || index}
               data-track-row-with-lanes={index}
+              className={`track-control-side-panel__extended${isFocused ? ' track-control-side-panel__extended--focused' : ''}${isContainerFocused ? ' track-control-side-panel__extended--container-focused' : ''}`}
               style={{
                 position: 'relative',
                 height: rowHeight,
@@ -951,8 +974,30 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
             >
               {groupUnderlay(index)}
               {panel}
-              <div data-track-lane-headers="" style={{ height: laneHeight, flexShrink: 0, position: 'relative' }}>
-                {lanes!.content}
+              <div data-track-lane-headers="" className="track-control-side-panel__lanes" style={{ height: laneHeight }}>
+                {lanes!.rows.map((row, ri) => (
+                  <div
+                    key={row.id}
+                    data-track-lane-row=""
+                    className="track-control-side-panel__lane-row"
+                    style={{ height: row.height, paddingTop: AUTOMATION_LANE_SEAM }}
+                  >
+                    <div
+                      data-track-lane-main=""
+                      className={`track-control-side-panel__lane-main${ri === lanes!.rows.length - 1 ? ' track-control-side-panel__lane-main--last' : ''}`}
+                    >
+                      {row.content}
+                    </div>
+                    <div data-track-lane-strip="" className="track-control-side-panel__lane-strip" />
+                  </div>
+                ))}
+                {trackColour && (
+                  <div
+                    className="track-control-side-panel__lane-colour-edge"
+                    data-track-lane-colour-edge={trackActive ? 'bright' : 'muted'}
+                    style={{ ['--tcsp-lane-colour' as string]: trackColour }}
+                  />
+                )}
               </div>
             </div>
           );
