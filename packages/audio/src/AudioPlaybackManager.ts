@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { mixRegion, clipRenderWindow, type RegionPart, type RegionSamples } from './regionMix';
+import { masterGainAt, planMasterRamps, applyMasterAutomation, type MasterPoint } from './masterAutomation';
 
 /**
  * A LEVEL METER OVER A STEADY WINDOW (2026-11-04, "it's SO jittery"):
@@ -79,6 +80,19 @@ export class AudioPlaybackManager {
   // dropped to silence after the first audio buffer; this gives the
   // playback UI a reliable post-mix level reading.
   private masterMeter: LevelMeter | null = null;
+  /**
+   * THE MASTER GAIN (2026-12-15, the master row): every track passes
+   * through it before the master meter, carrying the master volume × the
+   * master volume automation (absolute project seconds, masterAutomation.ts)
+   * — scheduled from the song position by replanMaster, on play, seek, a
+   * speed change, each loop pass, and every change to either. The
+   * Destination stays at 0 dB; the file preview takes the master volume
+   * through previewGain, never the automation.
+   */
+  private masterGain: Tone.Gain | null = null;
+  private previewGain: Tone.Gain | null = null;
+  private masterVolume = 1;
+  private masterPoints: MasterPoint[] = [];
   private onMasterMeterUpdate?: (level: number) => void;
   /** live spectrum taps, re-attached whenever the chain is rebuilt */
   private spectrumTaps = new Set<SpectrumTapEntry>();
@@ -148,6 +162,7 @@ export class AudioPlaybackManager {
     this.varispeed = next;
     Tone.getTransport().bpm.value = AudioPlaybackManager.BASE_BPM * next;
     this.players.forEach((player) => this.applyVarispeed(player));
+    this.replanMaster();
   }
 
   getPreservePitch(): boolean {
@@ -207,6 +222,46 @@ export class AudioPlaybackManager {
     // the page is next idle — it never is while audio plays, and they piled
     // up until the renderer ran out of memory (endedSourceDisposal.ts)
     disposeEndedSourcesPromptly();
+    // Each loop pass hears the curve from the loop's start again
+    Tone.getTransport().on('loop', (time: number) => {
+      if (this.isPlaying && this.loopStart !== null) this.replanMaster(this.loopStart, time);
+    });
+  }
+
+  /** The master volume automation: one line over the project, absolute seconds */
+  setMasterAutomation(points: MasterPoint[]): void {
+    this.masterPoints = points;
+    this.replanMaster();
+  }
+
+  /**
+   * Schedules the master gain from song time `from` (the transport's
+   * position unless given) at context time `at` (now unless given): the
+   * curve's ramps up to the loop's end while looping, else its last point,
+   * each × the master volume, speed× sooner at a speed. Exponential ramps
+   * between audible gains are the curve's own dB line; a ramp to or from
+   * silence is linear in gain, as the curve is there.
+   */
+  private replanMaster(from?: number, at?: number): void {
+    const param = this.masterGain?.gain;
+    if (!param) return;
+    const now = at ?? Tone.now();
+    const pos = from ?? (this.isPlaying ? this.ticksToSong(Tone.getTransport().ticks) : this.playbackPosition);
+    const volume = this.masterVolume;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(volume * masterGainAt(this.masterPoints, pos), now);
+    if (!this.isPlaying || this.masterPoints.length === 0) return;
+    const looping = Tone.getTransport().loop && this.loopEnd !== null && pos < this.loopEnd;
+    const lastPoint = this.masterPoints.reduce((t, p) => Math.max(t, p.time), -Infinity);
+    const end = looping ? this.loopEnd! : lastPoint;
+    if (!(end > pos)) return;
+    const ramps = planMasterRamps(this.masterPoints, pos, end);
+    for (let i = 1; i < ramps.length; i++) {
+      const when = now + (ramps[i].time - pos) / this.varispeed;
+      const value = volume * ramps[i].gain;
+      if (ramps[i - 1].gain > 0 && ramps[i].gain > 0) param.exponentialRampToValueAtTime(value, when);
+      else param.linearRampToValueAtTime(value, when);
+    }
   }
 
   /**
@@ -221,8 +276,9 @@ export class AudioPlaybackManager {
    * Set master output volume (0 to 1, where 1 = 0dB)
    */
   setMasterVolume(volume: number): void {
-    const db = volume <= 0 ? -Infinity : 20 * Math.log10(volume);
-    (Tone as any).getDestination().volume.value = db; // justified: Tone.js types incomplete — pending audio-package sweep
+    this.masterVolume = Math.max(0, volume);
+    if (this.previewGain) this.previewGain.gain.value = this.masterVolume;
+    this.replanMaster();
   }
 
   /**
@@ -524,12 +580,21 @@ export class AudioPlaybackManager {
       this.masterMeter.dispose();
       this.masterMeter = null;
     }
+    if (this.masterGain) {
+      this.masterGain.dispose();
+      this.masterGain = null;
+    }
 
     // Rebuild a single master meter that all tracks pass through on the
     // way to the destination, so the playback UI can read a reliable
-    // post-mix level. Default smoothing keeps it readable at 60 fps.
+    // post-mix level. Default smoothing keeps it readable at 60 fps. The
+    // master gain (volume × automation) sits before it, so it reads what
+    // is heard.
     this.masterMeter = new LevelMeter();
     this.masterMeter.toDestination();
+    this.masterGain = new Tone.Gain(1);
+    this.masterGain.connect(this.masterMeter);
+    this.replanMaster();
 
     // Create gain nodes and meters for each track
     tracks.forEach((track, trackIndex) => {
@@ -559,7 +624,7 @@ export class AudioPlaybackManager {
         // buffer, so its getValue() collapsed to -∞. Threading it through
         // the master keeps signal flowing and the meter alive.
         lastNode.connect(meter);
-        meter.connect(this.masterMeter);
+        meter.connect(this.masterGain);
 
         this.trackGains.set(trackIndex, gain);
         this.meters.set(trackIndex, meter);
@@ -799,6 +864,7 @@ export class AudioPlaybackManager {
     // Start Tone.js transport from the current position (set above in
     // ticks, so it is right at any varispeed)
     Tone.getTransport().start('+0');
+    this.replanMaster(this.ticksToSong(Tone.getTransport().ticks));
 
     // Start animation loop for position updates
     this.startPositionTracking();
@@ -848,6 +914,7 @@ export class AudioPlaybackManager {
     this.isPlaying = false;
     this.isPaused = true;
     this.playbackEndTime = null;
+    this.replanMaster(currentPosition);
   }
 
   /**
@@ -879,6 +946,7 @@ export class AudioPlaybackManager {
   seek(timeInSeconds: number): void {
     this.playbackPosition = timeInSeconds;
     Tone.getTransport().ticks = this.songToTicks(timeInSeconds);
+    this.replanMaster(timeInSeconds);
 
     // Update paused position if we're paused
     if (this.isPaused) {
@@ -1062,7 +1130,11 @@ export class AudioPlaybackManager {
     if (token !== this.previewToken) return;
     const source = context.createBufferSource();
     source.buffer = buffer;
-    Tone.connect(source, Tone.getDestination());
+    if (!this.previewGain) {
+      this.previewGain = new Tone.Gain(this.masterVolume);
+      this.previewGain.toDestination();
+    }
+    Tone.connect(source, this.previewGain);
     const from = Math.max(0, Math.min(offset, buffer.duration));
     const preview = { source, startedAt: context.currentTime, offset: from };
     source.onended = () => {
@@ -1105,6 +1177,10 @@ export class AudioPlaybackManager {
       this.masterMeter.dispose();
       this.masterMeter = null;
     }
+    if (this.masterGain) {
+      this.masterGain.dispose();
+      this.masterGain = null;
+    }
 
     // Dispose MIDI synths and scheduled events
     this.scheduledMidiEvents.forEach(id => Tone.getTransport().clear(id));
@@ -1132,6 +1208,7 @@ export class AudioPlaybackManager {
       transport.loopStart = this.atTicks(start);
       transport.loopEnd = this.atTicks(end);
     }
+    this.replanMaster();
   }
 
   /**
@@ -1265,7 +1342,7 @@ export class AudioPlaybackManager {
    * Mixdown all clips from the given tracks into a single stereo WAV blob.
    * Applies envelope automation per clip using native OfflineAudioContext.
    */
-  async mixdown(tracks: any[]): Promise<{ blob: Blob; duration: number; waveformData: number[] }> { // justified: Track[] not imported into audio package — pending audio-package sweep
+  async mixdown(tracks: any[], masterAutomation: MasterPoint[] = []): Promise<{ blob: Blob; duration: number; waveformData: number[] }> { // justified: Track[] not imported into audio package — pending audio-package sweep
     await Tone.start();
 
     let totalDuration = 0;
@@ -1320,6 +1397,11 @@ export class AudioPlaybackManager {
     }
 
     const rawBuffer = await offlineCtx.startRendering();
+    // The master volume automation, as playback hears it (not the master
+    // volume: an export is the mix, not the monitoring level)
+    const rendered: Float32Array[] = [];
+    for (let ch = 0; ch < rawBuffer.numberOfChannels; ch++) rendered.push(rawBuffer.getChannelData(ch));
+    applyMasterAutomation(rendered, rawBuffer.sampleRate, masterAutomation);
 
     const wavArrayBuffer = audioBufferToWav(rawBuffer);
     const blob = new Blob([wavArrayBuffer], { type: 'audio/wav' });
@@ -1350,6 +1432,7 @@ export class AudioPlaybackManager {
     this.loopEnabled = enabled;
     const transport = Tone.getTransport();
     transport.loop = enabled;
+    this.replanMaster();
   }
 
   /**

@@ -922,7 +922,7 @@ function CanvasDemoContent() {
       if (s.saveProject) await handleSaveToComputer();
       if (s.exportAudio) {
         try {
-          const { blob } = await audioManagerRef.current.mixdown(state.tracks);
+          const { blob } = await audioManagerRef.current.mixdown(state.tracks, state.masterEnvelope);
           const name = safeFileName((s.exportPath.split('/').pop() || 'timed-recording.wav').replace(/\.[^.]+$/, '')) + '.wav';
           downloadBlob(blob, name);
           toast.success('Audio exported', `Downloads/${name}`);

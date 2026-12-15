@@ -402,7 +402,7 @@ export function AppDialogs(props: AppDialogsProps) {
 
                 (async () => {
                   try {
-                    const { blob, duration, waveformData } = await audioManagerRef.current.mixdown(tracks);
+                    const { blob, duration, waveformData } = await audioManagerRef.current.mixdown(tracks, state.masterEnvelope);
 
                     toast.updateProgress(mixdownToastId, 50, 'Uploading to audio.com…');
 

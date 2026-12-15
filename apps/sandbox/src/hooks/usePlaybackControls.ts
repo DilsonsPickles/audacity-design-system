@@ -128,6 +128,11 @@ export function usePlaybackControls(options: UsePlaybackControlsOptions): UsePla
   const lastVarispeedRef = useRef(VARISPEED_DEFAULT_SPEED);
   const varispeedRef = useRef(varispeed);
   useEffect(() => { varispeedRef.current = varispeed; }, [varispeed]);
+  // THE MASTER VOLUME AUTOMATION (2026-12-15): the engine hears the curve
+  // whether or not the master row is shown
+  useEffect(() => {
+    audioManagerRef.current.setMasterAutomation(state.masterEnvelope);
+  }, [state.masterEnvelope]);
   const setVarispeed = useCallback((speed: number) => {
     const clamped = Math.max(VARISPEED_MIN, Math.min(VARISPEED_MAX, speed));
     audioManagerRef.current.setVarispeed(clamped);
