@@ -34,6 +34,19 @@ describe('the master lane', () => {
     expect(points[0].db).toBeCloseTo(0, 0);
   });
 
+  it('a point dragged to the project\'s start keeps the other points (no clip-origin wipe)', () => {
+    const points = [{ time: 0.5, db: 0 }, { time: 3, db: 0 }];
+    const { props, container } = lane({ points });
+    const layer = container.querySelector('[data-master-lane-editor] > div') as HTMLElement;
+    fireEvent.mouseDown(layer, { clientX: 50, clientY: ZERO_DB_Y });
+    fireEvent.mouseMove(document, { clientX: 20, clientY: ZERO_DB_Y });
+    fireEvent.mouseMove(document, { clientX: 0, clientY: ZERO_DB_Y });
+    fireEvent.mouseUp(document, { clientX: 0, clientY: ZERO_DB_Y });
+    const calls = (props.onPointsChange as ReturnType<typeof vi.fn>).mock.calls;
+    const last = calls[calls.length - 1][0] as { time: number }[];
+    expect(last.map((p) => p.time).sort((a, b) => a - b)).toEqual([0, 3]);
+  });
+
   it('with the tool off, it draws the line and edits nothing', () => {
     const { container } = lane({ envelopeMode: false, points: [{ time: 1, db: -6 }] });
     expect(container.querySelector('[data-master-lane-editor]')).toBeNull();

@@ -78,6 +78,8 @@ export const MasterLane: React.FC<MasterLaneProps> = ({
               height={height}
               duration={duration}
               hiddenPointIndices={hidden}
+              // 0 is the song's start here, not a clip's origin
+              originEatsAll={false}
             />
           </div>
         )}

@@ -48,6 +48,12 @@ export interface EnvelopeInteractionLayerProps {
 
   /** Points to hide during drag (eating behavior) */
   hiddenPointIndices?: number[];
+
+  /** A point dragged to time 0 eats EVERY other point (a clip's origin
+   *  rule; default true). The master lane (2026-12-15) spans the whole
+   *  project, where 0 is the song's start, so it turns this off and a
+   *  drag there eats only what it passes. */
+  originEatsAll?: boolean;
 }
 
 interface DragState {
@@ -159,6 +165,7 @@ function distanceToLineSegment(
  * It can be positioned over any envelope visualization (clip or lane).
  */
 const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps> = ({
+  originEatsAll = true,
   envelopePoints,
   onEnvelopePointsChange,
   onHiddenPointsChange,
@@ -333,7 +340,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
         // Determine hidden points (eating behavior)
         const hiddenIndices: number[] = [];
 
-        if (relativeTime < TIME_EPSILON) {
+        if (originEatsAll && relativeTime < TIME_EPSILON) {
           // At clip origin - hide all other points
           for (let i = 0; i < envelopePoints.length; i++) {
             if (i === dragState.pointIndex) continue;
@@ -497,7 +504,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [envelopePoints, duration, width, height, onEnvelopePointsChange]);
+  }, [envelopePoints, duration, width, height, onEnvelopePointsChange, originEatsAll]);
 
   // Handle hover detection
   const handleContainerMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
