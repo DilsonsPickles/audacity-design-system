@@ -14,7 +14,7 @@ import { tracksDomainReducer } from './reducers/tracksDomainReducer';
 import { clipsReducer } from './reducers/clipsReducer';
 import { envelopeReducer } from './reducers/envelopeReducer';
 import { masterTrackReducer } from './reducers/masterTrackReducer';
-import type { MasterTrackData } from '../utils/masterTrack';
+import { MASTER_TRACK_DEFAULT_HEIGHT, type MasterTrackData } from '../utils/masterTrack';
 import { TRACK_COLOR_PALETTE, expandSelectionToGroups, dissolveDegenerateGroups } from './reducers/shared';
 
 // Re-exported for consumers that historically imported these from TracksContext.
@@ -530,7 +530,7 @@ export const initialState: TracksState = {
   masterEffectsEnabled: true,
   masterEnvelope: [],
   showMasterTrack: false,
-  masterTrackHeight: 114,
+  masterTrackHeight: MASTER_TRACK_DEFAULT_HEIGHT,
   nextTrackColorIndex: 0,
   pianoRollOpen: false,
   pianoRollTrackIndex: null,

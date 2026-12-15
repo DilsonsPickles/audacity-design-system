@@ -27,7 +27,7 @@ describe('the master volume automation', () => {
   it('starts empty, hidden, at the default height', () => {
     expect(initialState.masterEnvelope).toEqual([]);
     expect(initialState.showMasterTrack).toBe(false);
-    expect(initialState.masterTrackHeight).toBe(114);
+    expect(initialState.masterTrackHeight).toBe(64);
   });
 
   it('is an edit: one undo entry, the project unsaved; undo and redo bring it back', () => {

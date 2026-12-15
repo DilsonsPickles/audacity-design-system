@@ -100,6 +100,12 @@ describe('scheduling the master gain', () => {
     expect(p.calls[2]).toBe('exp 0.100@4');
   });
 
+  it('at volume 0 (muted) it holds silence and plans no exponential ramp, which cannot start from 0', () => {
+    const p = fakeParam();
+    scheduleMasterGain(p, { points: [{ time: 0, db: 0 }, { time: 4, db: -20 }], from: 0, to: 4, at: 0, speed: 1, volume: 0, playing: true });
+    expect(p.calls).toEqual(['hold@0', 'set 0.000@0']);
+  });
+
   it('stopped, it only sets the value at the position', () => {
     const p = fakeParam();
     scheduleMasterGain(p, { points: fade, from: 15, to: 30, at: 7, speed: 1, volume: 1, playing: false });

@@ -14,6 +14,8 @@ export interface MasterVolumeProps {
   onVolumeChange: (volume: number) => void;
   /** The master meter, 0–100 */
   level: number;
+  muted: boolean;
+  onMuteToggle: () => void;
 }
 
 /**
@@ -37,6 +39,8 @@ export function MasterHeaderSlot({ master, onOpenEffects }: { master: MasterVolu
         volume={master.volume}
         onVolumeChange={master.onVolumeChange}
         level={master.level}
+        muted={master.muted}
+        onMuteToggle={master.onMuteToggle}
         height={state.masterTrackHeight}
         onOpenEffects={onOpenEffects}
         onCollapse={() => setHeight(MASTER_TRACK_MIN_HEIGHT)}

@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 
 export interface UseMasterMeterOptions {
@@ -12,6 +12,9 @@ export interface UseMasterMeterOptions {
 export interface UseMasterMeterReturn {
   masterVolume: number;
   handleMasterVolumeChange: (vol: number) => void;
+  /** THE MASTER MUTE (2026-12-15): silences the output, the volume kept */
+  masterMuted: boolean;
+  toggleMasterMute: () => void;
   masterLevelLeft: number;
   masterLevelRight: number;
   /** The held recent peak in dB, undefined at silence (2026-11-04) */
@@ -27,9 +30,20 @@ export function useMasterMeter(options: UseMasterMeterOptions): UseMasterMeterRe
   const { masterMeterLevel, masterMeterPeak = 0, audioManagerRef } = options;
 
   const [masterVolume, setMasterVolume] = useState(1);
+  const [masterMuted, setMasterMuted] = useState(false);
+  // Read by both callbacks so neither needs the other's state
+  const volumeRef = useRef(1);
+  const mutedRef = useRef(false);
   const handleMasterVolumeChange = useCallback((vol: number) => {
+    volumeRef.current = vol;
     setMasterVolume(vol);
-    audioManagerRef.current.setMasterVolume(vol);
+    // A volume moved while muted is kept; the output stays silent
+    audioManagerRef.current.setMasterVolume(mutedRef.current ? 0 : vol);
+  }, [audioManagerRef]);
+  const toggleMasterMute = useCallback(() => {
+    mutedRef.current = !mutedRef.current;
+    setMasterMuted(mutedRef.current);
+    audioManagerRef.current.setMasterVolume(mutedRef.current ? 0 : volumeRef.current);
   }, [audioManagerRef]);
 
   // Master meter — read directly from the dedicated master Tone.Meter in
@@ -53,6 +67,8 @@ export function useMasterMeter(options: UseMasterMeterOptions): UseMasterMeterRe
   return {
     masterVolume,
     handleMasterVolumeChange,
+    masterMuted,
+    toggleMasterMute,
     masterLevelLeft,
     masterLevelRight,
     masterRecentPeak,

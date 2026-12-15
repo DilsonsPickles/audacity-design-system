@@ -15,7 +15,9 @@ export interface MasterTrackData {
   height: number;
 }
 
-export const MASTER_TRACK_DEFAULT_HEIGHT = 114;
+// 64 (2026-12-15, "make the master track shorter"): two rows, the name and
+// the controls; it was a track's 114
+export const MASTER_TRACK_DEFAULT_HEIGHT = 64;
 export const MASTER_TRACK_MIN_HEIGHT = 44;
 export const MASTER_TRACK_MAX_HEIGHT = 400;
 

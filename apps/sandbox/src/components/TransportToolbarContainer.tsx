@@ -41,7 +41,7 @@ export type TransportToolbarContainerTimecode = Pick<TransportToolbarProps,
  * decides whether the vertical MasterMeterVertical side-panel renders
  * outside the toolbar.
  */
-export type TransportToolbarContainerMasterMeter = UseMasterMeterReturn & {
+export type TransportToolbarContainerMasterMeter = Omit<UseMasterMeterReturn, 'masterMuted' | 'toggleMasterMute'> & {
   meterOrientation: NonNullable<TransportToolbarProps['meterOrientation']>;
   onMeterOrientationChange: NonNullable<TransportToolbarProps['onMeterOrientationChange']>;
   meterLook: NonNullable<TransportToolbarProps['meterLook']>;

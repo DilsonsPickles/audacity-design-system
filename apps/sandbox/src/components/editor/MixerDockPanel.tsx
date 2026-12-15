@@ -110,6 +110,9 @@ export function MixerDockPanel({ state, theme, trackMeterLevels, audioManagerRef
           onVolumeChange: (db: number) => master.onVolumeChange(db <= -60 ? 0 : Math.min(1, 10 ** (db / 20))),
           meterLeft: master.level,
           meterRight: master.level,
+          // The master row's mute, one value
+          muted: master.muted,
+          onMuteToggle: master.onMuteToggle,
         } : {}),
         effects: (state.masterEffects || []).map((effect, effectIndex: number) => ({
           name: effect.name,

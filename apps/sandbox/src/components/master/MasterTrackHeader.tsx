@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Button, ContextMenu, ContextMenuItem, Icon, Slider, TrackMeter, useTheme } from '@audacity-ui/components';
+import { Button, ContextMenu, ContextMenuItem, Icon, Slider, ToggleButton, TrackMeter, useTheme } from '@audacity-ui/components';
 import './MasterRow.css';
 
 export interface MasterTrackHeaderProps {
@@ -8,6 +8,10 @@ export interface MasterTrackHeaderProps {
   onVolumeChange: (volume: number) => void;
   /** The master meter's level, 0–100 */
   level: number;
+  /** THE MASTER MUTE (2026-12-15): silences the output, the volume kept. No
+      solo: the master is the sum, there is nothing to solo it against */
+  muted: boolean;
+  onMuteToggle: () => void;
   height: number;
   onOpenEffects: () => void;
   onCollapse: () => void;
@@ -25,7 +29,7 @@ export interface MasterTrackHeaderProps {
  * commands never land on it.
  */
 export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
-  volume, onVolumeChange, level, height, onOpenEffects, onCollapse, onExpand, onResetHeight, onHide,
+  volume, onVolumeChange, level, muted, onMuteToggle, height, onOpenEffects, onCollapse, onExpand, onResetHeight, onHide,
 }) => {
   const { theme } = useTheme();
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -33,7 +37,8 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
   const openMenu = (x: number, y: number) => setMenu({ x, y });
   const close = () => setMenu(null);
   const act = (fn: () => void) => () => { fn(); close(); };
-  const compact = height < 72;
+  // The default 64 holds both rows; under it only the name row shows
+  const compact = height < 60;
 
   return (
     <div
@@ -83,8 +88,11 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
             ariaLabel="Master volume"
             className="master-header__volume"
           />
+          <ToggleButton active={muted} onClick={onMuteToggle} ariaLabel="Mute master" size={20}>
+            M
+          </ToggleButton>
           <span data-master-effects="" className="master-header__effects">
-            <Button variant="secondary" size="small" onClick={onOpenEffects}>Effects</Button>
+            <Button variant="secondary" size="small" onClick={onOpenEffects} ariaLabel="Master effects">fx</Button>
           </span>
         </div>
       )}

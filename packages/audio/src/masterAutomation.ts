@@ -132,7 +132,9 @@ export interface MasterGainSchedule {
 export function scheduleMasterGain(param: MasterGainParam, s: MasterGainSchedule): void {
   param.cancelAndHoldAtTime(s.at);
   param.setValueAtTime(s.volume * masterGainAt(s.points, s.from), s.at);
-  if (!s.playing || s.points.length === 0 || !(s.to > s.from)) return;
+  // Silent throughout at volume 0 (muted): nothing to ramp, and an
+  // exponential ramp from 0 is NaN to Tone's next hold
+  if (!s.playing || s.volume <= 0 || s.points.length === 0 || !(s.to > s.from)) return;
   const ramps = planMasterRamps(s.points, s.from, s.to);
   for (let i = 1; i < ramps.length; i++) {
     if (ramps[i].gain === ramps[i - 1].gain) continue;

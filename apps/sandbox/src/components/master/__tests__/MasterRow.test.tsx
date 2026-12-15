@@ -63,7 +63,7 @@ describe('the master lane', () => {
 describe('the master header', () => {
   const header = (over: Partial<React.ComponentProps<typeof MasterTrackHeader>> = {}) => {
     const props: React.ComponentProps<typeof MasterTrackHeader> = {
-      volume: 0.5, onVolumeChange: vi.fn(), level: 0, height: 114,
+      volume: 0.5, onVolumeChange: vi.fn(), level: 0, height: 64, muted: false, onMuteToggle: vi.fn(),
       onOpenEffects: vi.fn(), onCollapse: vi.fn(), onExpand: vi.fn(), onResetHeight: vi.fn(), onHide: vi.fn(), ...over,
     };
     return { props, ...wrap(<MasterTrackHeader {...props} />) };
@@ -102,9 +102,22 @@ describe('the master header', () => {
     expect(props.onVolumeChange).toHaveBeenLastCalledWith(0.6);
   });
 
-  it('Effects opens the effects panel', () => {
+  it('Mute is an M beside the volume: it reports the press and shows the muted state', () => {
+    const { container, props } = header();
+    const mute = container.querySelector('[data-master-header] button[aria-label="Mute master"]') as HTMLElement;
+    expect(mute.textContent).toBe('M');
+    expect(mute.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(mute);
+    expect(props.onMuteToggle).toHaveBeenCalled();
+    const muted = header({ muted: true }).container.querySelector('button[aria-label="Mute master"]') as HTMLElement;
+    expect(muted.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('the fx button opens the effects panel', () => {
     const { props, container } = header();
-    fireEvent.click(container.querySelector('[data-master-effects] button') as HTMLElement);
+    const fx = container.querySelector('[data-master-effects] button') as HTMLElement;
+    expect(fx.textContent).toBe('fx');
+    fireEvent.click(fx);
     expect(props.onOpenEffects).toHaveBeenCalled();
   });
 });

@@ -942,7 +942,7 @@ function CanvasDemoContent() {
 
   // Master meter: compute combined level from all track meters
   const {
-    masterVolume, handleMasterVolumeChange, masterLevelLeft, masterLevelRight, masterRecentPeak,
+    masterVolume, handleMasterVolumeChange, masterMuted, toggleMasterMute, masterLevelLeft, masterLevelRight, masterRecentPeak,
   } = useMasterMeter({ masterMeterLevel, masterMeterPeak, audioManagerRef });
 
   // Loop region
@@ -2400,7 +2400,7 @@ function CanvasDemoContent() {
         >
         <EditorLayout
           // THE MASTER ROW (2026-12-15): its header's volume is the master volume
-          master={{ volume: masterVolume, onVolumeChange: handleMasterVolumeChange, level: masterMeterLevel }}
+          master={{ volume: masterVolume, onVolumeChange: handleMasterVolumeChange, level: masterMeterLevel, muted: masterMuted, onMuteToggle: toggleMasterMute }}
           // THE CUSTOMISE TOOLBARS PANEL (2026-11-18): the tool bank, docked
           toolBank={{
             isOpen: toolBankOpen,
