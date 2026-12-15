@@ -13,7 +13,9 @@ export type AutomationParam = 'volume' | 'pan';
 export interface AutomationPoint {
   /** Absolute project seconds — lane automation stays put when clips move */
   time: number;
-  /** Volume: dB, −∞ = silence (the clip envelope's scale) */
+  /** The value, in the field the envelope parts keep every value in —
+   *  Volume: dB, −∞ = silence (the clip envelope's scale); Pan: −100 hard
+   *  left … 100 hard right */
   db: number;
 }
 
@@ -37,7 +39,7 @@ export const clampLaneHeight = (h: number): number =>
 /** The picker's list, in its order. `available: false` is shown dimmed. */
 export const AUTOMATION_PARAMS: ReadonlyArray<{ param: AutomationParam; label: string; available: boolean }> = [
   { param: 'volume', label: 'Volume', available: true },
-  { param: 'pan', label: 'Pan', available: false },
+  { param: 'pan', label: 'Pan', available: true },
 ];
 
 export const paramLabel = (param: AutomationParam): string =>

@@ -2944,6 +2944,30 @@ describe('automation lanes (2026-12-15)', () => {
   });
 });
 
+describe('a track takes several lanes (2026-12-15)', () => {
+  it('Volume and Pan stack under the track, each with its own ruler scale; each is checked in the menu', async () => {
+    const rendered = renderApp();
+    const { container, getByText } = rendered;
+    await gotoProject(rendered);
+    await generateTracks(container, getByText);
+    for (const param of ['Volume', 'Pan']) {
+      fireEvent.click(trackMenuButton(container, 0));
+      await clickWhenReady(() => menuItem(container, 'Add automation'));
+      await clickWhenReady(() => menuItem(container, param));
+    }
+    await waitFor(() => expect(container.querySelectorAll('[data-automation-lane][data-track-index="0"]')).toHaveLength(2));
+    expect(Array.from(container.querySelectorAll('[data-automation-lane][data-track-index="0"]')).map((l) => l.getAttribute('data-automation-lane'))).toEqual(['volume', 'pan']);
+    expect(container.querySelectorAll('[data-track-row-with-lanes="0"] [data-automation-lane-header]')).toHaveLength(2);
+    expect(Array.from(container.querySelectorAll('[data-ruler-lane] [data-envelope-db-ruler]')).map((r) => r.getAttribute('data-ruler-kind'))).toEqual(['db', 'pan']);
+    fireEvent.click(trackMenuButton(container, 0));
+    await clickWhenReady(() => menuItem(container, 'Add automation'));
+    // A checked item's checkmark slot holds the check glyph
+    const checked = (label: string) => (menuItem(container, label).querySelector('.context-menu-item-checkmark')?.childElementCount ?? 0) > 0;
+    expect(checked('Volume')).toBe(true);
+    expect(checked('Pan')).toBe(true);
+  });
+});
+
 describe('the master row', () => {
   const masterHeader = (c: HTMLElement) => c.querySelector('[data-master-header]');
   const masterLane = (c: HTMLElement) => c.querySelector('[data-master-lane]');

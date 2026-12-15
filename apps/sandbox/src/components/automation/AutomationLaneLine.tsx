@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { EnvelopeInteractionLayer, EnvelopeOverlay, useTheme, CLIP_CONTENT_OFFSET } from '@audacity-ui/components';
-import type { AutomationPoint } from '../../utils/automationLanes';
+import { EnvelopeInteractionLayer, EnvelopeOverlay, useTheme, CLIP_CONTENT_OFFSET, DB_ENVELOPE_SCALE, PAN_ENVELOPE_SCALE } from '@audacity-ui/components';
+import type { AutomationPoint, AutomationParam } from '../../utils/automationLanes';
 
 export interface AutomationLaneLineProps {
   /** Absolute project seconds (the layer's 0 is the project's start) */
@@ -10,6 +10,9 @@ export interface AutomationLaneLineProps {
   /** The timeline's width, without the content's left offset */
   width: number;
   height: number;
+  /** What the line automates: its value scale (dB for Volume, the default;
+   *  L–C–R for Pan) */
+  param?: AutomationParam;
 }
 
 /**
@@ -20,8 +23,9 @@ export interface AutomationLaneLineProps {
  * clips' alone. Shared by track lanes and the master's.
  */
 export const AutomationLaneLine: React.FC<AutomationLaneLineProps> = ({
-  points, onPointsChange, pixelsPerSecond, width, height,
+  points, onPointsChange, pixelsPerSecond, width, height, param = 'volume',
 }) => {
+  const scale = param === 'pan' ? PAN_ENVELOPE_SCALE : DB_ENVELOPE_SCALE;
   const { theme } = useTheme();
   const [hidden, setHidden] = useState<number[]>([]);
   const [hovered, setHovered] = useState<number[]>([]);
@@ -42,6 +46,7 @@ export const AutomationLaneLine: React.FC<AutomationLaneLineProps> = ({
           hiddenPointIndices={hidden}
           hoveredPointIndices={hovered}
           cursorPosition={cursor}
+          scale={scale}
         />
       </div>
       <div data-automation-lane-editor="">
@@ -60,6 +65,7 @@ export const AutomationLaneLine: React.FC<AutomationLaneLineProps> = ({
           hiddenPointIndices={hidden}
           // 0 is the project's start here, not a clip's origin
           originEatsAll={false}
+          scale={scale}
         />
       </div>
     </>

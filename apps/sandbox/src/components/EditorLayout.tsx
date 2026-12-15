@@ -1614,7 +1614,7 @@ export function EditorLayout(props: EditorLayoutProps) {
                   naturalHeight: track.type === 'folder' ? FOLDER_ROW_HEIGHT : (track.height || 114) + laneStackHeight(track),
                   lanes: track.type === 'folder' ? undefined : (track.automationLanes ?? [])
                     .filter((l) => !l.hidden)
-                    .map((l) => ({ height: l.height || AUTOMATION_LANE_DEFAULT_HEIGHT })),
+                    .map((l) => ({ height: l.height || AUTOMATION_LANE_DEFAULT_HEIGHT, kind: l.param === 'pan' ? 'pan' as const : 'db' as const })),
                   endPad: (groupLayout[index]?.closing ?? 0) * GROUP_END_PAD,
                   selected: state.selectedTrackIndices.includes(index),
                   focused: state.focusedTrackIndex === index,

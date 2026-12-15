@@ -38,4 +38,17 @@ describe('an automation lane\'s line (2026-12-15)', () => {
     const calls = onPointsChange.mock.calls;
     expect((calls[calls.length - 1][0] as { time: number }[]).map((p) => p.time).sort((a, b) => a - b)).toEqual([0, 3]);
   });
+
+  it('a Pan lane edits on the pan scale: a click on the empty line is centre', () => {
+    const onPointsChange = vi.fn();
+    const { container } = wrap(
+      <AutomationLaneLine param="pan" points={[]} onPointsChange={onPointsChange} pixelsPerSecond={100} width={2000} height={103} />,
+    );
+    const layer = container.querySelector('[data-automation-lane-editor] > div') as HTMLElement;
+    fireEvent.mouseDown(layer, { clientX: 500, clientY: 50 });
+    fireEvent.mouseUp(document, { clientX: 500, clientY: 50 });
+    const [[points]] = onPointsChange.mock.calls;
+    expect(points[0].time).toBeCloseTo(5, 3);
+    expect(points[0].db).toBeCloseTo(0, 3);
+  });
 });

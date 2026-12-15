@@ -81,6 +81,7 @@ const AutomationLaneCanvas: React.FC<{
         pixelsPerSecond={pixelsPerSecond}
         width={width}
         height={height - 1}
+        param={lane.param}
       />
     </div>
   );
