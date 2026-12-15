@@ -15,7 +15,7 @@ import { clipsReducer } from './reducers/clipsReducer';
 import { envelopeReducer } from './reducers/envelopeReducer';
 import { masterTrackReducer } from './reducers/masterTrackReducer';
 import { automationReducer } from './reducers/automationReducer';
-import type { AutomationLane, AutomationParam, AutomationPoint, TrackAutomation } from '../utils/automationLanes';
+import type { AutomationLane, AutomationParam, AutomationPoint, LaneColour, TrackAutomation } from '../utils/automationLanes';
 import { MASTER_TRACK_DEFAULT_HEIGHT, type MasterTrackData } from '../utils/masterTrack';
 import { TRACK_COLOR_PALETTE, expandSelectionToGroups, dissolveDegenerateGroups } from './reducers/shared';
 
@@ -468,6 +468,7 @@ export type TracksAction =
   | { type: 'REMOVE_AUTOMATION_LANE'; payload: { trackIndex: number; laneId: number } }
   | { type: 'SET_AUTOMATION_LANE_HIDDEN'; payload: { trackIndex: number; laneId: number; hidden: boolean } }
   | { type: 'SET_AUTOMATION_LANE_HEIGHT'; payload: { trackIndex: number; laneId: number; height: number } }
+  | { type: 'SET_AUTOMATION_LANE_COLOR'; payload: { trackIndex: number; laneId: number; /** absent = the envelope's own colour */ color?: LaneColour } }
   | { type: 'SET_SHOW_MASTER_TRACK'; payload: boolean }
   | { type: 'SET_MASTER_TRACK_HEIGHT'; payload: number }
   | { type: 'LOAD_MASTER_TRACK'; payload: MasterTrackData }
@@ -613,6 +614,7 @@ const UNDOABLE_ACTIONS = new Set<TracksAction['type']>([
   'SET_AUTOMATION_POINTS',
   'REMOVE_AUTOMATION_LANE',
   'SET_AUTOMATION_LANE_PARAM',
+  'SET_AUTOMATION_LANE_COLOR',
   // Labels
   'ADD_LABEL',
   'UPDATE_LABEL',

@@ -958,6 +958,22 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
           // and its focus frame all run the card's full height.
           const trackColour = (child.props as { trackColor?: string }).trackColor;
           const trackActive = (child.props as { state?: string }).state === 'active';
+          // A LANE ROW IS PART OF THE HEADER: a click on it is the header's
+          // click (2026-12-15, "Clicking on a automation lane track header
+          // ought to select the parent track header") — plain selects the
+          // track, Shift is the range, Cmd / Ctrl the toggle, as
+          // TrackControlPanel's own handleClick. Never from one of the
+          // lane's controls, nor from a menu or list they opened (those are
+          // portalled out of the row, and React still bubbles them here).
+          const headerClicks = child.props as { onClick?: () => void; onRangeSelection?: () => void; onToggleSelection?: () => void };
+          const onLaneRowClick = (e: React.MouseEvent<HTMLElement>) => {
+            const target = e.target as HTMLElement;
+            if (!e.currentTarget.contains(target)) return;
+            if (target.closest('input, button, [role="slider"], [role="button"], [role="option"], [role="listbox"], [contenteditable="true"]')) return;
+            if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) headerClicks.onRangeSelection?.();
+            else if (e.metaKey || e.ctrlKey) headerClicks.onToggleSelection?.();
+            else headerClicks.onClick?.();
+          };
           return (
             <div
               key={child.key || index}
@@ -981,6 +997,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
                     data-track-lane-row=""
                     className="track-control-side-panel__lane-row"
                     style={{ height: row.height, paddingTop: AUTOMATION_LANE_SEAM }}
+                    onClick={onLaneRowClick}
                   >
                     <div
                       data-track-lane-main=""

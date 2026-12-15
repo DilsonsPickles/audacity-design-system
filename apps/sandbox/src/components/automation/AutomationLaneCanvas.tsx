@@ -86,6 +86,7 @@ const AutomationLaneCanvas: React.FC<{
     <div
       data-automation-lane={lane.param ?? 'empty'}
       data-automation-lane-id={lane.id}
+      data-lane-colour={lane.color}
       data-track-index={trackIndex}
       onMouseDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
@@ -112,6 +113,9 @@ const AutomationLaneCanvas: React.FC<{
             width={width}
             height={height - AUTOMATION_LANE_SEAM}
             scale={info?.scale}
+            // The lane's own line colour: its palette name's clip header
+            // tone, the vivid one that reads on the dark canvas
+            color={lane.color ? theme.audio.clip[lane.color].header : undefined}
           />
         )}
       </div>

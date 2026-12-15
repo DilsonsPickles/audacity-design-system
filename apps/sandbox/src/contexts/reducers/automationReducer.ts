@@ -89,6 +89,15 @@ export function automationReducer(state: TracksState, action: TracksAction): Tra
       const height = clampLaneHeight(action.payload.height);
       return withTrack(state, trackIndex, (track) => withLane(track, laneId, (lane) => (lane.height === height ? lane : { ...lane, height })));
     }
+    // The line's colour in this lane — an edit, as a track's colour is
+    case 'SET_AUTOMATION_LANE_COLOR': {
+      const { trackIndex, laneId, color } = action.payload;
+      return withTrack(state, trackIndex, (track) => withLane(track, laneId, (lane) => {
+        if (lane.color === color) return lane;
+        const { color: _was, ...rest } = lane;
+        return color ? { ...rest, color } : rest;
+      }));
+    }
     default:
       return state;
   }

@@ -14,6 +14,10 @@ afterEach(cleanup);
 // ONE card: the header at the track's own height, then a row per lane inside
 // the same card — one colour edge down the whole of it, one tone, one focus
 // frame. The resize edge stays the header's: it sets the TRACK's height.
+const onClick = vi.fn();
+const onRangeSelection = vi.fn();
+const onToggleSelection = vi.fn();
+
 function renderPanel(props: { state?: 'idle' | 'active'; focusedTrackIndex?: number | null } = {}) {
   const onTrackResize = vi.fn();
   const utils = render(
@@ -26,12 +30,12 @@ function renderPanel(props: { state?: 'idle' | 'active'; focusedTrackIndex?: num
           trackLanes={[{
             height: 144,
             rows: [
-              { id: 1, height: 64, content: <div data-test-lane>Volume</div> },
+              { id: 1, height: 64, content: <div data-test-lane>Volume<button data-test-lane-button>menu</button></div> },
               { id: 2, height: 80, content: <div data-test-lane>Pan</div> },
             ],
           }, undefined]}
         >
-          <TrackControlPanel trackName="A" trackIndex={0} trackColor="#50a5ff" state={props.state ?? 'idle'} />
+          <TrackControlPanel trackName="A" trackIndex={0} trackColor="#50a5ff" state={props.state ?? 'idle'} onClick={onClick} onRangeSelection={onRangeSelection} onToggleSelection={onToggleSelection} />
           <TrackControlPanel trackName="B" trackIndex={1} />
         </TrackControlSidePanel>
       </AccessibilityProfileProvider>
@@ -58,7 +62,7 @@ describe('TrackControlSidePanel — the extended track header', () => {
       expect(row.querySelector('[data-track-lane-main]')).not.toBeNull();
       expect(row.querySelector('[data-track-lane-strip]')).not.toBeNull();
     }
-    expect(rows.map((r) => r.querySelector('[data-track-lane-main]')?.textContent)).toEqual(['Volume', 'Pan']);
+    expect(rows.map((r) => r.querySelector('[data-track-lane-main]')?.textContent)).toEqual(['Volumemenu', 'Pan']);
   });
 
   it('ONE colour edge runs down the lanes, in the track\'s colour: muted while the track is not selected, bright while it is', () => {
@@ -78,6 +82,39 @@ describe('TrackControlSidePanel — the extended track header', () => {
     cleanup();
     const other = renderPanel({ focusedTrackIndex: 1 });
     expect((other.container.querySelector('[data-track-row-with-lanes="0"]') as HTMLElement).classList.contains('track-control-side-panel__extended--focused')).toBe(false);
+  });
+
+  // 2026-12-15, "Clicking on a automation lane track header ought to select
+  // the parent track header": a lane row is part of the header, so a click
+  // on it is the header's click — plain, Shift and Cmd alike
+  describe('a click on a lane row is the track header\'s click', () => {
+    const laneMain = (c: HTMLElement) => c.querySelector('[data-track-row-with-lanes="0"] [data-track-lane-main]') as HTMLElement;
+
+    it('plain selects the track; on the cell under the meter strip too', () => {
+      onClick.mockClear();
+      const { container } = renderPanel();
+      fireEvent.click(laneMain(container));
+      expect(onClick).toHaveBeenCalledTimes(1);
+      fireEvent.click(container.querySelector('[data-track-row-with-lanes="0"] [data-track-lane-strip]') as HTMLElement);
+      expect(onClick).toHaveBeenCalledTimes(2);
+    });
+
+    it('Shift is the range, Cmd / Ctrl the toggle', () => {
+      onClick.mockClear(); onRangeSelection.mockClear(); onToggleSelection.mockClear();
+      const { container } = renderPanel();
+      fireEvent.click(laneMain(container), { shiftKey: true });
+      fireEvent.click(laneMain(container), { metaKey: true });
+      expect(onRangeSelection).toHaveBeenCalledTimes(1);
+      expect(onToggleSelection).toHaveBeenCalledTimes(1);
+      expect(onClick).not.toHaveBeenCalled();
+    });
+
+    it('a click on one of the lane\'s controls selects nothing', () => {
+      onClick.mockClear();
+      const { container } = renderPanel();
+      fireEvent.click(container.querySelector('[data-test-lane-button]') as HTMLElement);
+      expect(onClick).not.toHaveBeenCalled();
+    });
   });
 
   it('a track with no lanes is drawn as before', () => {

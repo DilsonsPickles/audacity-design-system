@@ -70,5 +70,5 @@ export const ACTION_DOMAIN: Record<TracksAction['type'], Domain> = {
   // automation lanes
   ADD_AUTOMATION_LANE: 'automation', SET_AUTOMATION_POINTS: 'automation',
   REMOVE_AUTOMATION_LANE: 'automation', SET_AUTOMATION_LANE_PARAM: 'automation', SET_AUTOMATION_LANE_HIDDEN: 'automation',
-  SET_AUTOMATION_LANE_HEIGHT: 'automation',
+  SET_AUTOMATION_LANE_HEIGHT: 'automation', SET_AUTOMATION_LANE_COLOR: 'automation',
 };

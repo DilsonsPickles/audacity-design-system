@@ -185,3 +185,33 @@ describe('effect parameters in lanes', () => {
   });
 });
 
+// 2026-12-15, "We also want to be able to change the lane's line color"
+describe('a lane\'s line colour', () => {
+  const colour = (color?: 'red' | 'teal'): TracksAction => ({ type: 'SET_AUTOMATION_LANE_COLOR', payload: { trackIndex: 0, laneId: 1, color } });
+
+  it('is the lane\'s own: one of the track palette\'s colours, or none for the default', () => {
+    const s = run(seed(), add(), add(), colour('red'));
+    expect(s.tracks[0].automationLanes).toEqual([{ id: 1, param: 'volume', color: 'red' }, { id: 2, param: 'volume' }]);
+    expect(run(s, colour()).tracks[0].automationLanes![0]).toEqual({ id: 1, param: 'volume' });
+  });
+
+  it('is an edit, as a track\'s colour is: undo takes it back', () => {
+    const s = run(seed(), add(), colour('teal'));
+    expect(hasUnsavedChanges(s)).toBe(true);
+    expect(run(s, { type: 'UNDO' }).tracks[0].automationLanes![0].color).toBeUndefined();
+  });
+
+  it('the same colour again changes nothing', () => {
+    const s = run(seed(), add(), colour('red'));
+    expect(run(s, colour('red')).tracks).toBe(s.tracks);
+  });
+
+  it('is kept by a save; a colour that is not in the palette is dropped', () => {
+    const s = run(seed(), { type: 'SET_TRACKS', payload: [{
+      id: 1, name: 'A', clips: [],
+      automationLanes: [{ id: 1, param: 'volume', color: 'violet' }, { id: 2, param: 'pan', color: 'chartreuse' }],
+    } as unknown as Track] });
+    expect(s.tracks[0].automationLanes).toEqual([{ id: 1, param: 'volume', color: 'violet' }, { id: 2, param: 'pan' }]);
+  });
+});
+

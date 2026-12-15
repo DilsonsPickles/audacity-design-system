@@ -54,6 +54,13 @@ export interface AutomationPoint {
  *  no points has no entry */
 export type TrackAutomation = Partial<Record<AutomationParam, AutomationPoint[]>>;
 
+/** The colours a lane's line can take: the track palette's nine, in the
+ *  Track color menu's order (2026-12-15, "We also want to be able to
+ *  change the lane's line color") */
+export const LANE_COLOURS = ['cyan', 'blue', 'violet', 'magenta', 'red', 'orange', 'yellow', 'green', 'teal'] as const;
+export type LaneColour = typeof LANE_COLOURS[number];
+const isLaneColour = (v: unknown): v is LaneColour => (LANE_COLOURS as readonly unknown[]).includes(v);
+
 /** A lane: a view of one parameter's curve — or EMPTY, added with no
  *  parameter and given one in its header ("I want to add empty automation
  *  lanes", 2026-12-15) */
@@ -66,6 +73,10 @@ export interface AutomationLane {
   height?: number;
   /** Hidden: not drawn; the curve still plays */
   hidden?: boolean;
+  /** The line's colour IN THIS LANE (a lane is a view: two lanes of one
+   *  curve may differ) — a palette name, drawn in its clip header tone.
+   *  Absent = the envelope's own colour */
+  color?: LaneColour;
 }
 
 export const AUTOMATION_LANE_MIN_HEIGHT = 44;
@@ -211,6 +222,7 @@ export function readTrackAutomation(rawLanes: unknown, rawAutomation: unknown): 
         ...(param ? { param } : {}),
         ...(typeof lane.height === 'number' ? { height: clampLaneHeight(lane.height) } : {}),
         ...(lane.hidden === true ? { hidden: true } : {}),
+        ...(isLaneColour(lane.color) ? { color: lane.color } : {}),
       });
     }
   }

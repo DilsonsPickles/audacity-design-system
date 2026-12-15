@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ContextMenu, ContextMenuItem, Dropdown, GhostButton } from '@audacity-ui/components';
-import { AUTOMATION_PARAMS, type AutomationParam } from '../../utils/automationLanes';
+import { ContextMenu, ContextMenuItem, Dropdown, GhostButton, useTheme } from '@audacity-ui/components';
+import { AUTOMATION_PARAMS, LANE_COLOURS, type AutomationParam, type LaneColour } from '../../utils/automationLanes';
 
 /** A track with no list of its own: Volume and Pan */
 const TRACK_PARAMS = AUTOMATION_PARAMS.map((p) => ({ value: p.param, label: p.label }));
@@ -16,7 +16,20 @@ export interface AutomationLaneHeaderProps {
   onRemove: () => void;
   /** The lane shows another parameter's curve */
   onParamChange: (param: AutomationParam) => void;
+  /** The lane's line colour; absent = the envelope's own */
+  color?: LaneColour;
+  /** Line color ▸ in the lane's menu; absent = no such item. `undefined`
+   *  = back to the default */
+  onColorChange?: (color: LaneColour | undefined) => void;
 }
+
+/** A menu row's colour swatch: the Track color menu's round one */
+const Swatch: React.FC<{ color: string }> = ({ color }) => (
+  <span
+    data-lane-colour-swatch=""
+    style={{ display: 'inline-block', width: 12, height: 12, borderRadius: '50%', backgroundColor: color, border: '1px solid rgba(0,0,0,0.2)', flexShrink: 0 }}
+  />
+);
 
 /** The track header's own padding: its cell already stops at the meter
  *  strip, so 12px each side puts the Dropdown on the Effects button's left
@@ -34,7 +47,10 @@ const INSET = 12;
  * header's Effects button is, centred in the lane's height. It is never a
  * track: no track index, so the track commands and arrow-stepping pass it by.
  */
-export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({ param: laneParam, options = TRACK_PARAMS, onHide, onRemove, onParamChange }) => {
+export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
+  param: laneParam, options = TRACK_PARAMS, onHide, onRemove, onParamChange, color, onColorChange,
+}) => {
+  const { theme } = useTheme();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const close = () => setMenu(null);
   // A parameter the track no longer offers (its effect was removed) reads as empty
@@ -46,8 +62,10 @@ export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({ para
       role="group"
       aria-label={label ? `${label} automation` : 'Empty automation lane'}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); }}
+      // A press never starts anything above the row; a CLICK is let through —
+      // on the row's bare space it selects the track (the row is part of
+      // the track's header, TrackControlSidePanel)
       onMouseDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
       style={{
         boxSizing: 'border-box',
         height: '100%',
@@ -81,6 +99,31 @@ export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({ para
         <ContextMenu isOpen x={menu.x} y={menu.y} onClose={close}>
           <ContextMenuItem label="Hide lane" onClick={() => { close(); onHide(); }} onClose={close} />
           <ContextMenuItem label="Remove lane" onClick={() => { close(); onRemove(); }} onClose={close} />
+          {/* THE LINE'S COLOUR (2026-12-15, "We also want to be able to change
+              the lane's line color"): the track palette's nine, as the track
+              menu's Track color ▸ lists them, and Default — the envelope's own */}
+          {onColorChange && <ContextMenuItem isDivider label="" />}
+          {onColorChange && (
+            <ContextMenuItem label="Line color" onClose={close}>
+              <ContextMenuItem
+                label="Default"
+                checked={!color}
+                icon={<Swatch color={theme.audio.envelope.line} />}
+                onClick={() => { onColorChange(undefined); close(); }}
+                onClose={close}
+              />
+              {LANE_COLOURS.map((name) => (
+                <ContextMenuItem
+                  key={name}
+                  label={name.charAt(0).toUpperCase() + name.slice(1)}
+                  checked={color === name}
+                  icon={<Swatch color={theme.audio.clip[name].header} />}
+                  onClick={() => { onColorChange(name); close(); }}
+                  onClose={close}
+                />
+              ))}
+            </ContextMenuItem>
+          )}
         </ContextMenu>
       )}
     </div>

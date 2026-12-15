@@ -1007,6 +1007,8 @@ export function EditorLayout(props: EditorLayoutProps) {
                   <AutomationLaneHeader
                     param={lane.param}
                     options={options}
+                    color={lane.color}
+                    onColorChange={(color) => dispatch({ type: 'SET_AUTOMATION_LANE_COLOR', payload: { trackIndex: i, laneId: lane.id, color } })}
                     onHide={() => dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: i, laneId: lane.id, hidden: true } })}
                     onRemove={() => dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id } })}
                     onParamChange={(param) => dispatch({ type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: i, laneId: lane.id, param } })}

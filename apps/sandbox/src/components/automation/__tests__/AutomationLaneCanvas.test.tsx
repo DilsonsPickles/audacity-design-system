@@ -8,6 +8,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import { PreferencesProvider, ThemeProvider } from '@audacity-ui/components';
+import { lightTheme } from '@audacity-ui/tokens';
 import { AutomationLanesCanvas } from '../AutomationLaneCanvas';
 
 afterEach(cleanup);
@@ -74,6 +75,23 @@ describe('a track\'s lanes in the canvas', () => {
     expect(withCompressor.editor).toBe(true);
     expect(withCompressor.line).toBe(`M 0,${y} L 1000,${y}`);
     expect(draw([])).toEqual({ editor: false, line: undefined });
+  });
+
+  // 2026-12-15, "We also want to be able to change the lane's line color"
+  it('a lane with a colour draws its line and points in that colour; without one, the envelope\'s own', () => {
+    const { container } = render(
+      <PreferencesProvider><ThemeProvider theme={lightTheme}>
+        <AutomationLanesCanvas
+          lanes={[{ id: 1, param: 'volume', color: 'red' }, { id: 2, param: 'volume' }]}
+          automation={{ volume: [{ time: 1, db: 0 }] }}
+          trackIndex={0} top={114} pixelsPerSecond={100} width={1000} dispatch={vi.fn()}
+        />
+      </ThemeProvider></PreferencesProvider>,
+    );
+    const strokes = Array.from(container.querySelectorAll('[data-automation-lane-body]')).map((lane) =>
+      Array.from(lane.querySelectorAll('path')).find((p) => (p.getAttribute('d') ?? '').startsWith('M 0,'))?.getAttribute('stroke'));
+    expect(strokes).toEqual([lightTheme.audio.clip.red.header, lightTheme.audio.envelope.line]);
+    expect(container.querySelector('[data-automation-lane]')?.getAttribute('data-lane-colour')).toBe('red');
   });
 });
 

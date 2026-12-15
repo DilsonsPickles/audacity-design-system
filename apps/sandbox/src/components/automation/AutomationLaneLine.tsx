@@ -16,6 +16,8 @@ export interface AutomationLaneLineProps {
   /** The value scale itself, for a parameter that is neither — an effect's
    *  (`laneParamInfo(track, param).scale`); wins over `param` */
   scale?: EnvelopeScale;
+  /** The line's and its points' colour; absent = the envelope's own */
+  color?: string;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface AutomationLaneLineProps {
  * clips' alone. Shared by track lanes and the master's.
  */
 export const AutomationLaneLine: React.FC<AutomationLaneLineProps> = ({
-  points, onPointsChange, pixelsPerSecond, width, height, param = 'volume', scale: givenScale,
+  points, onPointsChange, pixelsPerSecond, width, height, param = 'volume', scale: givenScale, color,
 }) => {
   const scale = givenScale ?? (param === 'pan' ? PAN_ENVELOPE_SCALE : DB_ENVELOPE_SCALE);
   const { theme } = useTheme();
@@ -43,8 +45,8 @@ export const AutomationLaneLine: React.FC<AutomationLaneLineProps> = ({
           duration={duration}
           width={w}
           height={height}
-          lineColor={theme.audio.envelope.line}
-          pointColor={theme.audio.envelope.point}
+          lineColor={color ?? theme.audio.envelope.line}
+          pointColor={color ?? theme.audio.envelope.point}
           pointCenterColor={theme.audio.envelope.pointCenter}
           hiddenPointIndices={hidden}
           hoveredPointIndices={hovered}

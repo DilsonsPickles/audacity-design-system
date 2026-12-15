@@ -91,6 +91,42 @@ describe('an automation lane\'s header (2026-12-15)', () => {
     expect((container.querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement).textContent).toContain('Choose parameter');
   });
 
+  // 2026-12-15, "We also want to be able to change the lane's line color"
+  describe('Line color in the lane\'s menu', () => {
+    const openColours = (props: Partial<React.ComponentProps<typeof AutomationLaneHeader>> = {}) => {
+      const onColorChange = vi.fn();
+      const utils = wrap(<AutomationLaneHeader param="volume" onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()} onColorChange={onColorChange} {...props} />);
+      fireEvent.click(utils.container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
+      const parent = Array.from(document.querySelectorAll('.context-menu-item')).find((i) => i.querySelector('.context-menu-item-label')?.textContent === 'Line color') as HTMLElement;
+      fireEvent.mouseEnter(parent);
+      fireEvent.click(parent);
+      const item = (label: string) => Array.from(document.querySelectorAll('.context-menu-item')).find((i) => i.querySelector('.context-menu-item-label')?.textContent === label) as HTMLElement;
+      return { ...utils, onColorChange, item };
+    };
+
+    it('lists Default and the track palette\'s nine colours, each with its swatch, and picks one', () => {
+      const { onColorChange, item } = openColours();
+      for (const name of ['Default', 'Cyan', 'Blue', 'Violet', 'Magenta', 'Red', 'Orange', 'Yellow', 'Green', 'Teal']) {
+        expect(item(name), name).toBeTruthy();
+        expect(item(name).querySelector('[data-lane-colour-swatch]'), name).toBeTruthy();
+      }
+      fireEvent.click(item('Red'));
+      expect(onColorChange).toHaveBeenCalledWith('red');
+    });
+
+    it('checks the lane\'s colour — Default when it has none — and Default clears it', () => {
+      const first = openColours();
+      expect(first.item('Default').querySelector('.context-menu-item-checkmark')?.childElementCount).toBeGreaterThan(0);
+      expect(first.item('Teal').querySelector('.context-menu-item-checkmark')?.childElementCount ?? 0).toBe(0);
+      cleanup();
+      const { onColorChange, item } = openColours({ color: 'teal' });
+      expect(item('Teal').querySelector('.context-menu-item-checkmark')?.childElementCount).toBeGreaterThan(0);
+      expect(item('Default').querySelector('.context-menu-item-checkmark')?.childElementCount ?? 0).toBe(0);
+      fireEvent.click(item('Default'));
+      expect(onColorChange).toHaveBeenCalledWith(undefined);
+    });
+  });
+
   // THE EXTENDED TRACK HEADER (2026-12-15): the lane's row is drawn by the
   // track header's own card (TrackControlSidePanel); this is only what is
   // IN the row
