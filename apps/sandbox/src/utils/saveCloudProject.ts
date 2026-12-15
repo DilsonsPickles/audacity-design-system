@@ -8,6 +8,7 @@ import {
 import { encodeBufferMap } from '../lib/binary';
 import { SignInCancelledError } from '../contexts/AdieuContext';
 import { saveProject, getProject, getProjects } from './projectDatabase';
+import { masterTrackOf } from './masterTrack';
 
 export interface SaveCloudProjectDeps {
   currentProjectId: string | null;
@@ -79,6 +80,7 @@ export async function saveCloudProject({
       data: {
         tracks: state.tracks,
         masterEffects: state.masterEffects,
+        masterTrack: masterTrackOf(state),
         playheadPosition: state.playheadPosition,
         audioBuffers,
       },
@@ -97,6 +99,7 @@ export async function saveCloudProject({
       data: {
         tracks: state.tracks,
         masterEffects: state.masterEffects,
+        masterTrack: masterTrackOf(state),
         playheadPosition: state.playheadPosition,
         audioBuffers: audioBuffersRaw,
       },

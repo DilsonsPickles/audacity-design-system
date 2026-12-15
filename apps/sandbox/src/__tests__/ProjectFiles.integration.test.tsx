@@ -4,7 +4,7 @@ import { act, cleanup, configure, fireEvent, waitFor } from '@testing-library/re
 import { audioMockFactory } from './audioMock';
 import { renderApp } from './integrationHarness';
 import { getProjects } from '../utils/projectDatabase';
-import { readProjectFile } from '../lib/projectFile';
+import { buildProjectFile, readProjectFile } from '../lib/projectFile';
 import { bytesToBlob, type ProjectFilesApi } from '../utils/projectFileStore';
 
 vi.mock('@audacity-ui/audio', () => audioMockFactory());
@@ -155,6 +155,32 @@ describe('projects are files (the desktop app)', () => {
   });
 
   // A PROJECT WHOSE FILE HAS GONE (2026-12-09, "MIssing files?")
+  it('the master row opens with the file and is written back with it', async () => {
+    const path = '/Users/someone/Music/Mastered.audacityweb';
+    const masterTrack = { envelope: [{ time: 1, db: 0 }, { time: 4, db: -Infinity }], show: true, height: 150 };
+    const blob = await buildProjectFile({ title: 'Mastered', tracks: [], masterEffects: [], playheadPosition: 0, audioBuffers: {}, masterTrack });
+    disk.set(path, new Uint8Array(await blob.arrayBuffer()));
+    nextOpen = path;
+    const { container, findByLabelText, findByText } = renderApp();
+    fireEvent.click(await findByText('Open other...'));
+    await findByLabelText('Play');
+    await waitFor(() => expect(tabText(container)).toEqual(['Mastered']));
+    disk.delete(path);
+    // ⌘S is the native menu's: the palette runs the same File › Save Project
+    fireEvent.keyDown(document.body, { key: 'p', code: 'KeyP', metaKey: true });
+    const input = await waitFor(() => {
+      const field = document.body.querySelector<HTMLInputElement>('[data-command-palette] .search-field__input');
+      if (!field) throw new Error('palette not open yet');
+      return field;
+    });
+    fireEvent.change(input, { target: { value: 'Save Project' } });
+    await waitFor(() => expect(document.body.querySelector('[data-command-palette] [role="option"]')?.textContent).toContain('Save Project'));
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(disk.has(path)).toBe(true));
+    const written = await readProjectFile(bytesToBlob(disk.get(path)!));
+    expect(written.masterTrack).toEqual(masterTrack);
+  });
+
   describe('a project whose file is missing', () => {
     const SONG = '/Users/someone/Music/First song.audacityweb';
     const card = (container: HTMLElement, title: string) => Array.from(container.querySelectorAll<HTMLElement>('.project-thumbnail'))

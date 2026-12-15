@@ -9,6 +9,7 @@ import { forgetProjectAudio } from '../utils/audioRecovery';
 import { deleteProject as adieuDeleteProject } from '../lib/adieu-client';
 import type { AdieuProjectSummary } from '../lib/adieu-client';
 import { loadCloudProjectAsStored } from '../utils/cloudProjects';
+import { readMasterTrack } from '../utils/masterTrack';
 
 /** Mirrors the inline shape App.tsx uses for the cloud-load progress modal. */
 export type CloudLoadProgress = { progress: number; message: string } | null;
@@ -161,6 +162,8 @@ export function useProjectLifecycle(options: UseProjectLifecycleOptions): UsePro
         type: 'SET_MASTER_EFFECTS',
         payload: Array.isArray(project.data?.masterEffects) ? project.data.masterEffects : [],
       });
+      // The master row (2026-12-15): a project saved before it has the default
+      dispatch({ type: 'LOAD_MASTER_TRACK', payload: readMasterTrack(project.data?.masterTrack) });
 
       // Restore audio buffers from saved WAV data
       if (project.data?.audioBuffers) {

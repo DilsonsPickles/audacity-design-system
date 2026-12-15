@@ -25,6 +25,8 @@ export interface StoredProject {
   data?: {
     tracks: unknown[]; // justified: load boundary — deserialized JSON from IndexedDB, caller casts to Track[] after validation
     masterEffects?: unknown[]; // justified: load boundary — deserialized JSON from IndexedDB, open effect shape
+    /** The master row (2026-12-15) — read with readMasterTrack */
+    masterTrack?: unknown;
     playheadPosition: number;
     audioBuffers?: Record<string, ArrayBuffer>; // WAV data keyed by clip ID
   };

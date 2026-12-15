@@ -30,6 +30,7 @@ import { saveProject as saveProjectLocal, getProjects as getProjectsLocal } from
 import { encodeBufferMap } from '../lib/binary';
 import { usePlayback } from '../contexts/PlaybackContext';
 import { useLoopRegionContext } from '../contexts/LoopRegionContext';
+import { masterTrackOf } from '../utils/masterTrack';
 
 const openAdieu = (path: string) => {
   window.open(`${ADIEU_BASE}${path}`, '_blank', 'noopener,noreferrer');
@@ -554,7 +555,7 @@ export function AppDialogs(props: AppDialogsProps) {
                 toast.updateProgress(uploadToastId, 60, 'Uploading…');
                 await adieuSaveProject(projectId, {
                   title,
-                  data: { tracks, masterEffects, playheadPosition: 0, audioBuffers },
+                  data: { tracks, masterEffects, masterTrack: masterTrackOf(state), playheadPosition: 0, audioBuffers },
                   thumbnailDataUrl,
                 });
 
@@ -573,6 +574,7 @@ export function AppDialogs(props: AppDialogsProps) {
                   data: {
                     tracks,
                     masterEffects,
+                    masterTrack: masterTrackOf(state),
                     playheadPosition: 0,
                     audioBuffers: audioBuffersRaw,
                   },

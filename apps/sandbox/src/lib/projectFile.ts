@@ -12,6 +12,7 @@
 // Audacity 4 — different project format entirely.
 
 import JSZip from 'jszip';
+import { DEFAULT_MASTER_TRACK, readMasterTrack, type MasterTrackData } from '../utils/masterTrack';
 
 const FILE_EXTENSION = 'audacityweb';
 const MANIFEST_NAME = 'project.json';
@@ -26,6 +27,8 @@ export interface ProjectManifest {
   dateModified: number;
   tracks: unknown[];
   masterEffects?: unknown[];
+  /** The master row (2026-12-15); absent in a file saved before it */
+  masterTrack?: unknown;
   playheadPosition: number;
 }
 
@@ -33,6 +36,7 @@ export interface ProjectBundle {
   title: string;
   tracks: unknown[];
   masterEffects?: unknown[];
+  masterTrack?: MasterTrackData;
   playheadPosition: number;
   audioBuffers: Record<string, ArrayBuffer>;
   thumbnailDataUrl?: string;
@@ -69,6 +73,7 @@ export async function buildProjectFile(bundle: ProjectBundle): Promise<Blob> {
     dateModified: now,
     tracks: bundle.tracks,
     masterEffects: bundle.masterEffects ?? [],
+    masterTrack: bundle.masterTrack ?? DEFAULT_MASTER_TRACK,
     playheadPosition: bundle.playheadPosition,
   };
   zip.file(MANIFEST_NAME, JSON.stringify(manifest));
@@ -156,6 +161,7 @@ export async function readProjectFile(file: File | Blob): Promise<ProjectBundle>
     title: manifest.title,
     tracks: manifest.tracks,
     masterEffects: manifest.masterEffects ?? [],
+    masterTrack: readMasterTrack(manifest.masterTrack),
     playheadPosition: manifest.playheadPosition,
     audioBuffers,
     thumbnailDataUrl,

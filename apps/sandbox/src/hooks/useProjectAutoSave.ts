@@ -1,11 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { updateProject } from '../utils/projectDatabase';
 import type { Track, Effect } from '../contexts/TracksContext';
+import type { MasterTrackData } from '../utils/masterTrack';
 
 export interface UseProjectAutoSaveDeps {
   currentProjectId: string | null;
   tracks: Track[];
   masterEffects: Effect[];
+  /** The master row — memoised by the host, or every render saves */
+  masterTrack: MasterTrackData;
   playheadPosition: number;
   /** Whether the project has edits its FILE does not (the desktop app's
    *  projects with a file, or not yet saved to one) — written with the
@@ -14,7 +17,7 @@ export interface UseProjectAutoSaveDeps {
 }
 
 export function useProjectAutoSave(deps: UseProjectAutoSaveDeps): void {
-  const { currentProjectId, tracks, masterEffects, playheadPosition, unsaved } = deps;
+  const { currentProjectId, tracks, masterEffects, masterTrack, playheadPosition, unsaved } = deps;
 
   // Debounced auto-save: whenever the project state changes (tracks or
   // effects), persist it back to IndexedDB so navigating Home → Project and
@@ -35,7 +38,7 @@ export function useProjectAutoSave(deps: UseProjectAutoSaveDeps): void {
 
   useEffect(() => {
     if (!currentProjectId) return;
-    pendingRef.current = { id: currentProjectId, tracks, masterEffects, playheadPosition: playheadRef.current, unsaved };
+    pendingRef.current = { id: currentProjectId, tracks, masterEffects, masterTrack, playheadPosition: playheadRef.current, unsaved };
     const handle = setTimeout(() => {
       const pending = pendingRef.current;
       pendingRef.current = null;
@@ -44,7 +47,7 @@ export function useProjectAutoSave(deps: UseProjectAutoSaveDeps): void {
     return () => clearTimeout(handle);
   // `unsaved` too: a save to file changes it and nothing else, and the
   // draft must not go on saying the file is behind
-  }, [currentProjectId, tracks, masterEffects, unsaved]);
+  }, [currentProjectId, tracks, masterEffects, masterTrack, unsaved]);
 
   useEffect(() => {
     return () => {
@@ -57,7 +60,7 @@ export function useProjectAutoSave(deps: UseProjectAutoSaveDeps): void {
   }, [currentProjectId]);
 }
 
-interface PendingSave { id: string; tracks: Track[]; masterEffects: Effect[]; playheadPosition: number; unsaved?: boolean }
+interface PendingSave { id: string; tracks: Track[]; masterEffects: Effect[]; masterTrack: MasterTrackData; playheadPosition: number; unsaved?: boolean }
 
 async function writeProject(p: PendingSave): Promise<void> {
   try {
@@ -71,6 +74,7 @@ async function writeProject(p: PendingSave): Promise<void> {
         ...(existing.data ?? {}),
         tracks: p.tracks,
         masterEffects: p.masterEffects,
+        masterTrack: p.masterTrack,
         playheadPosition: p.playheadPosition,
         audioBuffers: existing.data?.audioBuffers,
       },

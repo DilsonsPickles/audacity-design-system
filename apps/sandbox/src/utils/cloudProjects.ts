@@ -31,6 +31,7 @@ export async function loadCloudProjectAsStored(
     const rawData = project.data as {
       tracks?: unknown[];
       masterEffects?: unknown[];
+      masterTrack?: unknown;
       playheadPosition?: number;
       audioBuffers?: Record<string, string | ArrayBuffer>;
     } | null;

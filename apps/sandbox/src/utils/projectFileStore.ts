@@ -1,6 +1,7 @@
 import { buildProjectFile, readProjectFile } from '../lib/projectFile';
 import { getProject, saveProject, updateProject, type StoredProject } from './projectDatabase';
 import { markClipAudioSafe } from './audioRecovery';
+import type { MasterTrackData } from './masterTrack';
 
 /**
  * PROJECTS ARE FILES IN THE DESKTOP APP (2026-12-09, "can't we just write
@@ -36,6 +37,7 @@ export function bytesToBlob(bytes: Uint8Array): Blob {
 export interface ProjectContent {
   tracks: unknown[]; // justified: the serialised tracks — the file's own shape
   masterEffects: unknown[]; // justified: the serialised effects — the file's own shape
+  masterTrack?: MasterTrackData;
   playheadPosition: number;
   audioBuffers: Record<string, ArrayBuffer>;
   thumbnailDataUrl?: string;
@@ -60,7 +62,7 @@ export async function writeProjectFile(
     unsaved: false,
     dateModified: Date.now(),
     thumbnailUrl: content.thumbnailDataUrl ?? row.thumbnailUrl,
-    data: { tracks: content.tracks, masterEffects: content.masterEffects, playheadPosition: content.playheadPosition },
+    data: { tracks: content.tracks, masterEffects: content.masterEffects, masterTrack: content.masterTrack, playheadPosition: content.playheadPosition },
   });
   const updated = await updateProject(id, saved);
   if (!updated) {
@@ -94,6 +96,7 @@ async function fromFile(api: ProjectFilesApi, project: StoredProject, filePath: 
     data: {
       tracks: bundle.tracks,
       masterEffects: bundle.masterEffects ?? [],
+      masterTrack: bundle.masterTrack,
       playheadPosition: bundle.playheadPosition,
       audioBuffers: bundle.audioBuffers,
     },

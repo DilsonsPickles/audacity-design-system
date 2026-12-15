@@ -10,6 +10,7 @@ const THUMBNAIL_LIMIT_MS = 1500;
 import { toast } from '@audacity-ui/components';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 import { downloadProjectFile, readProjectFile, projectFileName } from '../lib/projectFile';
+import { masterTrackOf, readMasterTrack } from '../utils/masterTrack';
 
 export interface UseProjectManagementOptions {
   dispatch: React.Dispatch<TracksAction>;
@@ -146,6 +147,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
       const content = {
         tracks: state.tracks,
         masterEffects: state.masterEffects,
+        masterTrack: masterTrackOf(state),
         playheadPosition: state.playheadPosition,
         audioBuffers,
         thumbnailDataUrl: await captureThumbnail(),
@@ -185,7 +187,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
       toast.error('Save failed', 'The project file could not be written. Try again');
       return false;
     }
-  }, [currentProjectId, state.tracks, state.masterEffects, state.playheadPosition, audioManagerRef, captureThumbnail, dispatch, refreshProjects]);
+  }, [currentProjectId, state.tracks, state.masterEffects, state.masterEnvelope, state.showMasterTrack, state.masterTrackHeight, state.playheadPosition, audioManagerRef, captureThumbnail, dispatch, refreshProjects]);
 
   const handleSaveToComputer = useCallback(async () => {
     // The desktop app saves to the project's file, not to a download
@@ -239,6 +241,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
         title,
         tracks: state.tracks,
         masterEffects: state.masterEffects,
+        masterTrack: masterTrackOf(state),
         playheadPosition: state.playheadPosition,
         audioBuffers: wavBuffers,
         thumbnailDataUrl,
@@ -251,6 +254,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
         data: {
           tracks: state.tracks,
           masterEffects: state.masterEffects,
+          masterTrack: masterTrackOf(state),
           playheadPosition: state.playheadPosition,
           audioBuffers: wavBuffers,
         },
@@ -264,7 +268,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
       console.error('Error saving project:', error);
       toast.error('Download failed', 'The project file could not be written. Try again');
     }
-  }, [currentProjectId, state.tracks, state.masterEffects, state.playheadPosition, scrollContainerRef, audioManagerRef, saveProjectToFile]);
+  }, [currentProjectId, state.tracks, state.masterEffects, state.masterEnvelope, state.showMasterTrack, state.masterTrackHeight, state.playheadPosition, scrollContainerRef, audioManagerRef, saveProjectToFile]);
 
   const openProjectFromFile = useCallback(
     async (file: File): Promise<string | null> => {
@@ -288,6 +292,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
           data: {
             tracks: bundle.tracks,
             masterEffects: bundle.masterEffects ?? [],
+            masterTrack: bundle.masterTrack,
             playheadPosition: bundle.playheadPosition,
             audioBuffers: bundle.audioBuffers,
           },
@@ -300,6 +305,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
           type: 'SET_MASTER_EFFECTS',
           payload: (Array.isArray(bundle.masterEffects) ? bundle.masterEffects : []) as TracksState['masterEffects'],
         });
+        dispatch({ type: 'LOAD_MASTER_TRACK', payload: readMasterTrack(bundle.masterTrack) });
         dispatch({ type: 'SET_PLAYHEAD_POSITION', payload: bundle.playheadPosition });
         if (audioManager) audioManager.loadClips(bundle.tracks as TracksState['tracks'], 0);
 

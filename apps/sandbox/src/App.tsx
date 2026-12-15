@@ -139,6 +139,7 @@ import { MobileEditor } from './components/mobile/MobileEditor';
 import { useMobileLayout } from './hooks/useMobileLayout';
 import { WorkspaceNameDialog } from './components/WorkspaceNameDialog';
 import { WORKSPACE_NAMES, isBuiltinWorkspace, activeWorkspaceId, hiddenToolsOf, workspaceResetState, sameWorkspaceState } from './utils/workspaces';
+import { masterTrackOf } from './utils/masterTrack';
 
 /** Never taken off the toolbars by a ⌘-drag: the tabs, the way back to Home */
 const UNREMOVABLE_TOOLS: ReadonlySet<string> = new Set([PROJECT_TAB_TOOL_ID]);
@@ -1255,10 +1256,16 @@ function CanvasDemoContent() {
 
   // The draft's other half (the desktop app): audio in no file yet
   useAudioRecovery({ currentProjectId, tracks: state.tracks, audioManagerRef, isRecording: state.isRecording, enabled: !isCloudProject });
+  const savedMasterTrack = React.useMemo(
+    () => masterTrackOf(state),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the three fields masterTrackOf reads
+    [state.masterEnvelope, state.showMasterTrack, state.masterTrackHeight],
+  );
   useProjectAutoSave({
     currentProjectId,
     tracks: state.tracks,
     masterEffects: state.masterEffects,
+    masterTrack: savedMasterTrack,
     playheadPosition: state.playheadPosition,
     unsaved: projectUsesFile ? hasUnsavedChanges(state) : undefined,
   });
