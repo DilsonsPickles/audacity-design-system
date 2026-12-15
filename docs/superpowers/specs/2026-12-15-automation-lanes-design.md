@@ -15,7 +15,7 @@ once it can be seen and used. The picks, in one place:
 | 2 | Lanes always editable, the clip envelope's gestures, no tool |
 | 3 | The header control follows the automation and is dimmed while a lane has points |
 | 4 | Never follows clip moves; follows time-range edits (built after the lanes) |
-| 5 | Volume and Pan |
+| 5 | Volume; Pan listed dimmed (built: the engine has no pan, see DECIDE 5) |
 | 6 | A range carries the automation of the tracks it spans (built after the lanes) |
 
 ## Intent
@@ -194,7 +194,12 @@ list, so the question is how long it is on day one. Options:
 - (b) Volume and Pan;
 - (c) Volume, Pan and effect parameters.
 
-**Proposal:** (b). Volume and pan are the track's own controls and reuse
+**Built (2026-12-15): Volume, with Pan in the picker dimmed.** Picked (b),
+then found while building: the engine has NO pan at all — the track
+header's pan knob never reaches the audio — so a Pan lane would draw a line
+nothing plays. Pan becomes a lane the day the engine gets a panner.
+
+**Proposal (as written before the build):** (b). Volume and pan are the track's own controls and reuse
 the lane, scale and engine work almost entirely; pan needs its own ruler
 scale (L–C–R) and its own engine node. Effect parameters (c) need the
 effects to be a real per-track chain the engine can address by parameter,
