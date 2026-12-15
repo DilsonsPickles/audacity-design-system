@@ -66,6 +66,40 @@ export function yToDbNonLinear(yPos: number, y: number, height: number): number 
   return minDb + linearNorm * (maxDb - minDb);
 }
 
+/**
+ * AUTOMATION LANES (2026-12-15): how an envelope's VALUE maps to height.
+ * The clip envelope and a Volume lane use the dB curve (the default
+ * everywhere); a Pan lane uses a linear scale, left at the top. The
+ * envelope parts keep the value in a point's `db` field whatever it is.
+ */
+export interface EnvelopeScale {
+  /** y within a lane `height` tall (0 = its top) */
+  toY(value: number, height: number): number;
+  fromY(y: number, height: number): number;
+  /** The scale's range, for drags */
+  clamp(value: number): number;
+  /** The value as the tooltip says it */
+  format(value: number): string;
+}
+
+export const DB_ENVELOPE_SCALE: EnvelopeScale = {
+  toY: (db, height) => dbToYNonLinear(db, 0, height),
+  fromY: (y, height) => (y >= height - BOTTOM_MARGIN ? -Infinity : yToDbNonLinear(y, 0, height)),
+  clamp: (db) => (db === -Infinity ? db : Math.max(-60, Math.min(12, db))),
+  format: (db) => (db === -Infinity ? '-∞ dB' : `${db >= 0 ? '+' : ''}${db.toFixed(1)} dB`),
+};
+
+/** Pan, −100 (hard left, the top) … 100 (hard right, the bottom); centre 0 */
+export const PAN_ENVELOPE_SCALE: EnvelopeScale = {
+  toY: (pan, height) => ((Math.max(-100, Math.min(100, pan)) + 100) / 200) * (height - BOTTOM_MARGIN),
+  fromY: (y, height) => Math.max(-100, Math.min(100, (y / (height - BOTTOM_MARGIN)) * 200 - 100)),
+  clamp: (pan) => Math.max(-100, Math.min(100, pan)),
+  format: (pan) => {
+    const r = Math.round(pan);
+    return r === 0 ? 'Centre' : `${Math.abs(r)}% ${r < 0 ? 'left' : 'right'}`;
+  },
+};
+
 export interface EnvelopePointData {
   time: number;
   db: number;

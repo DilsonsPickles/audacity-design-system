@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTheme } from '../ThemeProvider';
-import { dbToYNonLinear } from '../utils/envelope';
+import { dbToYNonLinear, PAN_ENVELOPE_SCALE } from '../utils/envelope';
 import './VerticalRuler.css';
 
 export interface EnvelopeDbRulerProps {
@@ -10,6 +10,9 @@ export interface EnvelopeDbRulerProps {
   width?: number;
   position?: 'left' | 'right';
   className?: string;
+  /** The lane's scale (automation lanes, 2026-12-15): 'db' (default) the
+   *  envelope's dB curve; 'pan' L at the top, C in the middle, R at the bottom */
+  kind?: 'db' | 'pan';
 }
 
 /** Labels in the order they claim room: 0 dB first, then the ends */
@@ -20,6 +23,11 @@ const MIN_LABEL_SPACING = 14;
 /** A label is 12px tall: the end ones are held inside the row by half that */
 const LABEL_HALF = 6;
 const MIN_TICK_SPACING = 4;
+
+/** Pan's: centre first, then the two ends; a tick at each half */
+const PAN_LABEL_PRIORITY = [0, -100, 100];
+const PAN_TICK_LEVELS = [-50, 50];
+const panLabelOf = (v: number) => (v < 0 ? 'L' : v > 0 ? 'R' : 'C');
 
 const labelOf = (db: number) => (db === -Infinity ? '-∞' : db > 0 ? `+${db}` : `${db}`);
 
@@ -36,19 +44,21 @@ export const EnvelopeDbRuler: React.FC<EnvelopeDbRulerProps> = ({
   width = 32,
   position = 'right',
   className = '',
+  kind = 'db',
 }) => {
   const { theme } = useTheme();
-  const yOf = (db: number) => dbToYNonLinear(db, 0, height);
+  const pan = kind === 'pan';
+  const yOf = (v: number) => (pan ? PAN_ENVELOPE_SCALE.toY(v, height) : dbToYNonLinear(v, 0, height));
 
-  const bottom = yOf(-Infinity);
+  const bottom = pan ? yOf(100) : yOf(-Infinity);
   // Where a label is DRAWN: the top and bottom ones are kept inside the row
   const drawnAt = (db: number) => Math.min(Math.max(yOf(db), LABEL_HALF), bottom - LABEL_HALF);
   const labelled: number[] = [];
-  for (const db of LABEL_PRIORITY) {
+  for (const db of pan ? PAN_LABEL_PRIORITY : LABEL_PRIORITY) {
     const y = drawnAt(db);
     if (labelled.every((d) => Math.abs(drawnAt(d) - y) >= MIN_LABEL_SPACING)) labelled.push(db);
   }
-  const minors = TICK_LEVELS.filter((db) => !labelled.includes(db)).filter((db) => {
+  const minors = (pan ? PAN_TICK_LEVELS : TICK_LEVELS).filter((db) => !labelled.includes(db)).filter((db) => {
     const y = yOf(db);
     return [...labelled].every((d) => Math.abs(yOf(d) - y) >= MIN_TICK_SPACING);
   });
@@ -70,7 +80,7 @@ export const EnvelopeDbRuler: React.FC<EnvelopeDbRulerProps> = ({
   } as React.CSSProperties;
 
   return (
-    <div className={`vertical-ruler vertical-ruler--${position} ${className}`} style={style} data-envelope-db-ruler="">
+    <div className={`vertical-ruler vertical-ruler--${position} ${className}`} style={style} data-envelope-db-ruler="" data-ruler-kind={kind}>
       <div className="vertical-ruler__ticks">
         {ticks.map(({ db, major }) => {
           const y = yOf(db);
@@ -82,7 +92,7 @@ export const EnvelopeDbRuler: React.FC<EnvelopeDbRulerProps> = ({
               style={{ top: `${y}px` }}
             >
               <div className="vertical-ruler__tick-mark" />
-              {major && <div className="vertical-ruler__label">{labelOf(db)}</div>}
+              {major && <div className="vertical-ruler__label">{pan ? panLabelOf(db) : labelOf(db)}</div>}
             </div>
           );
         })}

@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { Tooltip } from '../Tooltip/Tooltip';
+import { DB_ENVELOPE_SCALE, type EnvelopeScale } from '../utils/envelope';
 
 const EMPTY_NUMBER_ARRAY: number[] = [];
 
@@ -54,6 +55,11 @@ export interface EnvelopeInteractionLayerProps {
    *  project, where 0 is the song's start, so it turns this off and a
    *  drag there eats only what it passes. */
   originEatsAll?: boolean;
+
+  /** How a point's value maps to height (automation lanes, 2026-12-15):
+   *  the dB curve by default; a Pan lane passes the linear pan scale. The
+   *  value stays in each point's `db` field whatever it is. */
+  scale?: EnvelopeScale;
 }
 
 interface DragState {
@@ -76,46 +82,6 @@ const ENVELOPE_PROXIMITY_THRESHOLD = 16; // Pixels for cursor change and event c
 const SNAP_THRESHOLD_TIME = 0.05; // Horizontal snapping threshold (50ms)
 const TIME_EPSILON = 0.001; // For detecting clip origin (time = 0)
 const ENVELOPE_MOVE_THRESHOLD = 3; // Pixels to distinguish click from drag
-
-// dB to Y coordinate conversion (non-linear power curve)
-function dbToYNonLinear(db: number, height: number): number {
-  const minDb = -60;
-  const maxDb = 12;
-  const BOTTOM_MARGIN = 3;
-  const usableHeight = height - BOTTOM_MARGIN;
-
-  if (db === -Infinity) {
-    return usableHeight; // Bottom of usable area
-  }
-
-  // Clamp to valid dB range
-  const clampedDb = Math.max(minDb, Math.min(maxDb, db));
-
-  const dbRange = maxDb - minDb;
-  const linear = (clampedDb - minDb) / dbRange;
-  const normalized = Math.pow(linear, 3.0);
-
-  return usableHeight - normalized * usableHeight;
-}
-
-// Y to dB conversion (inverse of dbToYNonLinear)
-function yToDbNonLinear(y: number, height: number): number {
-  const minDb = -60;
-  const maxDb = 12;
-  const BOTTOM_MARGIN = 3;
-  const usableHeight = height - BOTTOM_MARGIN;
-
-  // At or past usable height triggers -infinity
-  if (y >= usableHeight) {
-    return -Infinity;
-  }
-
-  const normalized = (usableHeight - y) / usableHeight;
-  const linear = Math.pow(normalized, 1.0 / 3.0);
-  const db = minDb + linear * (maxDb - minDb);
-
-  return db;
-}
 
 // Calculate distance from point to line segment
 function distanceToLineSegment(
@@ -166,6 +132,7 @@ function distanceToLineSegment(
  */
 const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps> = ({
   originEatsAll = true,
+  scale = DB_ENVELOPE_SCALE,
   envelopePoints,
   onEnvelopePointsChange,
   onHiddenPointsChange,
@@ -194,7 +161,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
     for (let i = 0; i < envelopePoints.length; i++) {
       const point = envelopePoints[i];
       const px = (point.time / duration) * width;
-      const py = dbToYNonLinear(point.db, height);
+      const py = scale.toY(point.db, height);
       const distance = Math.sqrt((mouseX - px) ** 2 + (mouseY - py) ** 2);
       if (distance <= CLICK_THRESHOLD) {
         return true;
@@ -202,7 +169,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
     }
 
     // Check proximity to envelope line segments (4px hit area)
-    const segments = buildEnvelopeSegments(envelopePoints, width, height, duration);
+    const segments = buildEnvelopeSegments(envelopePoints, width, height, duration, scale);
     for (let i = 0; i < segments.length; i++) {
       const segment = segments[i];
       const dist = distanceToLineSegment(mouseX, mouseY, segment.x1, segment.y1, segment.x2, segment.y2);
@@ -235,7 +202,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
     for (let i = 0; i < envelopePoints.length; i++) {
       const point = envelopePoints[i];
       const px = (point.time / duration) * width;
-      const py = dbToYNonLinear(point.db, height);
+      const py = scale.toY(point.db, height);
 
       const distance = Math.sqrt((mouseX - px) ** 2 + (mouseY - py) ** 2);
       if (distance <= CLICK_THRESHOLD) {
@@ -257,7 +224,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
     }
 
     // Check for segment click
-    const segments = buildEnvelopeSegments(envelopePoints, width, height, duration);
+    const segments = buildEnvelopeSegments(envelopePoints, width, height, duration, scale);
     let minDistance = Infinity;
     let closestSegmentIndex = -1;
 
@@ -316,11 +283,11 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
       if (dragState.type === 'point' && dragState.pointIndex !== undefined) {
         // Point drag
         let relativeTime = Math.max(0, Math.min(duration, (mouseX / width) * duration));
-        const db = yToDbNonLinear(mouseY, height);
+        const db = scale.fromY(mouseY, height);
 
         // Calculate tooltip position at the point's position (relative to layer)
         const pointX = (relativeTime / duration) * width;
-        const pointY = dbToYNonLinear(db, height);
+        const pointY = scale.toY(db, height);
 
         // Update tooltip with viewport coordinates (for position: fixed)
         // Allow -Infinity to pass through for display
@@ -368,13 +335,13 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
         const newPoints = [...envelopePoints];
         newPoints[dragState.pointIndex] = {
           time: relativeTime,
-          db: db === -Infinity ? -Infinity : Math.max(-60, Math.min(12, db)),
+          db: scale.clamp(db),
         };
         newPoints.sort((a, b) => a.time - b.time);
 
         // Update the point index after sorting
         const newPointIndex = newPoints.findIndex(
-          (p) => p.time === relativeTime && Math.abs(p.db - Math.max(-60, Math.min(12, db))) < 0.001
+          (p) => p.time === relativeTime && Math.abs(p.db - scale.clamp(db)) < 0.001
         );
         if (newPointIndex !== -1) {
           dragState.pointIndex = newPointIndex;
@@ -383,7 +350,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
         onEnvelopePointsChange(newPoints);
       } else if (dragState.type === 'segment') {
         // Segment drag
-        const deltaDb = yToDbNonLinear(mouseY, height) - yToDbNonLinear(dragState.startY, height);
+        const deltaDb = scale.fromY(mouseY, height) - scale.fromY(dragState.startY, height);
 
         if (dragState.segmentStartIndex !== undefined) {
           // Dragging existing segment with points
@@ -396,8 +363,8 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
             onHoveredPointsChange(hoveredIndices);
           }
 
-          const newDb1 = Math.max(-60, Math.min(12, dragState.startDb1! + deltaDb));
-          const newDb2 = Math.max(-60, Math.min(12, dragState.startDb2! + deltaDb));
+          const newDb1 = scale.clamp(dragState.startDb1! + deltaDb);
+          const newDb2 = scale.clamp(dragState.startDb2! + deltaDb);
 
           // Calculate tooltip position at segment center
           const point1 = envelopePoints[dragState.segmentStartIndex];
@@ -405,7 +372,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
           const centerTime = (point1.time + point2.time) / 2;
           const avgDb = (newDb1 + newDb2) / 2;
           const pointX = (centerTime / duration) * width;
-          const pointY = dbToYNonLinear(avgDb, height);
+          const pointY = scale.toY(avgDb, height);
 
           // Update tooltip with average dB (viewport coordinates)
           setTooltip({ x: rect.left + pointX, y: rect.top + pointY, db: avgDb });
@@ -420,10 +387,10 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
         } else if (envelopePoints.length === 0 || (envelopePoints.length === 2 && envelopePoints[0].time === 0 && Math.abs(envelopePoints[1].time - duration) < TIME_EPSILON)) {
           // Dragging default line (no points, or just the two boundary points we created)
           // Create/update two points at clip boundaries
-          const newDb = Math.max(-60, Math.min(12, 0 + deltaDb));
+          const newDb = scale.clamp(0 + deltaDb);
 
           // Calculate tooltip position at cursor X, line Y
-          const pointY = dbToYNonLinear(newDb, height);
+          const pointY = scale.toY(newDb, height);
 
           // Update tooltip (viewport coordinates)
           setTooltip({ x: rect.left + mouseX, y: rect.top + pointY, db: newDb });
@@ -467,13 +434,13 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
           if (hasBoundaryPoints) {
             // Remove the boundary points and add a single point at click position
             const relativeTime = (dragState.startX / width) * duration;
-            const db = yToDbNonLinear(dragState.startY, height);
+            const db = scale.fromY(dragState.startY, height);
             const newPoint = { time: relativeTime, db };
             onEnvelopePointsChange([newPoint]);
           } else {
             // Normal click - add new point at click position
             const relativeTime = (dragState.startX / width) * duration;
-            const db = yToDbNonLinear(dragState.startY, height);
+            const db = scale.fromY(dragState.startY, height);
             const newPoint = { time: relativeTime, db };
 
             // Check if adding at origin when one already exists
@@ -504,7 +471,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
     };
-  }, [envelopePoints, duration, width, height, onEnvelopePointsChange, originEatsAll]);
+  }, [envelopePoints, duration, width, height, onEnvelopePointsChange, originEatsAll, scale]);
 
   // Handle hover detection
   const handleContainerMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -524,7 +491,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
       for (let i = 0; i < envelopePoints.length; i++) {
         const point = envelopePoints[i];
         const px = (point.time / duration) * width;
-        const py = dbToYNonLinear(point.db, height);
+        const py = scale.toY(point.db, height);
 
         const dx = mouseX - px;
         const dy = mouseY - py;
@@ -544,7 +511,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
 
     // Calculate cursor position on envelope line (for cursor follower dot)
     if (onCursorPositionChange && !dragStateRef.current) {
-      const segments = buildEnvelopeSegments(envelopePoints, width, height, duration);
+      const segments = buildEnvelopeSegments(envelopePoints, width, height, duration, scale);
       let minDistance = Infinity;
       let closestPoint: { time: number; db: number } | null = null;
 
@@ -582,7 +549,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
           minDistance = dist;
           // Convert pixel position back to time/db
           const time = (xx / width) * duration;
-          const db = yToDbNonLinear(yy, height);
+          const db = scale.fromY(yy, height);
           closestPoint = { time, db };
         }
       }
@@ -609,11 +576,8 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
 
   if (!enabled) return null;
 
-  // Format dB value for tooltip
-  const formatDb = (db: number): string => {
-    if (db === -Infinity) return '-∞ dB';
-    return `${db >= 0 ? '+' : ''}${db.toFixed(1)} dB`;
-  };
+  // The value for the tooltip, in the scale's words
+  const formatDb = (db: number): string => scale.format(db);
 
   return (
     <>
@@ -667,21 +631,22 @@ function buildEnvelopeSegments(
   points: EnvelopePoint[],
   width: number,
   height: number,
-  duration: number
+  duration: number,
+  scale: EnvelopeScale,
 ): Array<{ x1: number; y1: number; x2: number; y2: number }> {
   const segments: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
 
   if (points.length === 0) {
     // Default 0dB line
-    const y0 = dbToYNonLinear(0, height);
+    const y0 = scale.toY(0, height);
     segments.push({ x1: 0, y1: y0, x2: width, y2: y0 });
   } else {
     // Segment from start to first point
     const startY = points[0].time === 0
-      ? dbToYNonLinear(points[0].db, height)
-      : dbToYNonLinear(0, height);
+      ? scale.toY(points[0].db, height)
+      : scale.toY(0, height);
     const firstPointX = (points[0].time / duration) * width;
-    const firstPointY = dbToYNonLinear(points[0].db, height);
+    const firstPointY = scale.toY(points[0].db, height);
 
     if (points[0].time > 0) {
       segments.push({ x1: 0, y1: startY, x2: firstPointX, y2: firstPointY });
@@ -690,9 +655,9 @@ function buildEnvelopeSegments(
     // Segments between points
     for (let i = 0; i < points.length - 1; i++) {
       const p1x = (points[i].time / duration) * width;
-      const p1y = dbToYNonLinear(points[i].db, height);
+      const p1y = scale.toY(points[i].db, height);
       const p2x = (points[i + 1].time / duration) * width;
-      const p2y = dbToYNonLinear(points[i + 1].db, height);
+      const p2y = scale.toY(points[i + 1].db, height);
       segments.push({ x1: p1x, y1: p1y, x2: p2x, y2: p2y });
     }
 
@@ -700,7 +665,7 @@ function buildEnvelopeSegments(
     const lastPoint = points[points.length - 1];
     if (lastPoint.time < duration) {
       const lastPointX = (lastPoint.time / duration) * width;
-      const lastPointY = dbToYNonLinear(lastPoint.db, height);
+      const lastPointY = scale.toY(lastPoint.db, height);
       segments.push({ x1: lastPointX, y1: lastPointY, x2: width, y2: lastPointY });
     }
   }

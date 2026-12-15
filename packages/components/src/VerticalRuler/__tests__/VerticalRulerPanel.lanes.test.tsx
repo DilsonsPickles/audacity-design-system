@@ -28,4 +28,19 @@ describe('VerticalRulerPanel — automation lanes under a track', () => {
     expect(lanes[0].querySelector('[data-envelope-db-ruler]')).not.toBeNull();
     expect((container.querySelector('[data-track-ruler-index="1"]') as HTMLElement).style.height).toBe('114px');
   });
+
+  it('a Pan lane gets the pan scale: L at the top, C in the middle, R at the bottom', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <VerticalRulerPanel tracks={[{ id: 'a', height: 114 + 64 + 64, lanes: [{ height: 64 }, { height: 64, kind: 'pan' }] }]} />
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const lanes = container.querySelectorAll('[data-ruler-lane]');
+    expect(lanes[0].querySelector('[data-envelope-db-ruler]')?.getAttribute('data-ruler-kind')).toBe('db');
+    const pan = lanes[1].querySelector('[data-envelope-db-ruler]') as HTMLElement;
+    expect(pan.getAttribute('data-ruler-kind')).toBe('pan');
+    expect(Array.from(pan.querySelectorAll('.vertical-ruler__label')).map((l) => l.textContent)).toEqual(['L', 'C', 'R']);
+  });
 });

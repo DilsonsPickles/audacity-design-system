@@ -200,6 +200,8 @@ export * from './utils/musicalTime';
 export * from './utils/selectionReadout';
 // Note: envelope utilities are available via direct import from '@audacity-ui/components/utils/envelope'
 // Not re-exported here to avoid naming conflicts with EnvelopePoint component
+// — except the value scales an envelope can be drawn on (automation lanes, 2026-12-15)
+export { DB_ENVELOPE_SCALE, PAN_ENVELOPE_SCALE, type EnvelopeScale } from './utils/envelope';
 export { useCollapseTransition, type CollapseTransition } from './hooks/useCollapseTransition';
 export { useValueContextMenu, type ValueContextMenuOptions } from './hooks/useValueContextMenu';
 export { ManualValueDialog, parseManualValue, type ManualValueDialogProps } from './ManualValueDialog/ManualValueDialog';

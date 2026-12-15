@@ -68,8 +68,8 @@ export interface TrackRulerConfig {
   waveformRulerFormat?: WaveformRulerFormat;
   /** AUTOMATION LANES (2026-12-15): the track's visible lanes, under it in
    *  its row. `height` includes them; the track's ruler keeps the rest and
-   *  each lane gets the envelope's dB scale (`EnvelopeDbRuler`). */
-  lanes?: ReadonlyArray<{ height: number }>;
+   *  each lane gets its scale (`EnvelopeDbRuler`, dB unless `kind` says pan). */
+  lanes?: ReadonlyArray<{ height: number; kind?: 'db' | 'pan' }>;
   /** Spectrogram scale for this track */
   spectrogramScale?: SpectrogramScale;
   /** Minimum frequency in Hz for spectrogram ruler */
@@ -237,7 +237,8 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
           // A hidden row is 0 tall and draws nothing — unless it is
           // mid-tween, when it draws at its natural height inside a
           // clipped box so the ruler shrinks away rather than vanishing.
-          const laneHeights = (row.lanes ?? []).map((l) => l.height).filter((h) => h > 0);
+          const visibleLanes = (row.lanes ?? []).filter((l) => l.height > 0);
+          const laneHeights = visibleLanes.map((l) => l.height);
           const laneSum = laneHeights.reduce((a, h) => a + h, 0);
           const fullRow = hidingRow && row.height === 0
             ? { ...row, height: row.naturalHeight ?? row.height }
@@ -466,7 +467,7 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
                     className="vertical-ruler-panel__lane"
                     style={{ height: `${h}px`, position: 'relative', overflow: 'hidden', borderTop: `1px solid ${theme.border.onElevated}`, boxSizing: 'border-box', background: 'var(--panel-track-idle)' }}
                   >
-                    <EnvelopeDbRuler height={h - 1} width={width} />
+                    <EnvelopeDbRuler height={h - 1} width={width} kind={visibleLanes[li]?.kind ?? 'db'} />
                   </div>
                 ))}
               </div>

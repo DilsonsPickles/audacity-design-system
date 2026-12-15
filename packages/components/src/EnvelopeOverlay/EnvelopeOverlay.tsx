@@ -1,5 +1,5 @@
 import React from 'react';
-import { dbToYNonLinear } from '../utils/envelope';
+import { DB_ENVELOPE_SCALE, type EnvelopeScale } from '../utils/envelope';
 import type { EnvelopePointData } from '../utils/envelope';
 import './EnvelopeOverlay.css';
 
@@ -22,6 +22,8 @@ export interface EnvelopeOverlayProps {
   pointCenterColor?: string;
   /** Indices of hidden points (during drag) */
   hiddenPointIndices?: number[];
+  /** How a point's value maps to height (automation lanes, 2026-12-15); the dB curve by default */
+  scale?: EnvelopeScale;
   /** Indices of hovered points (can be multiple during segment drag) */
   hoveredPointIndices?: number[];
   /** Cursor position on envelope (for cursor follower dot) */
@@ -88,6 +90,7 @@ export interface EnvelopeOverlayProps {
  * resolution-independent rendering at all zoom levels.
  */
 export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
+  scale = DB_ENVELOPE_SCALE,
   points,
   duration,
   width,
@@ -110,7 +113,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
   const visiblePoints = points.filter((_, index) => !hiddenPointIndices.includes(index));
 
   // Calculate 0dB Y position
-  const zeroDB_Y = dbToYNonLinear(0, 0, height);
+  const zeroDB_Y = scale.toY(0, height);
 
   // Helper function to calculate point on circle edge
   const getCircleEdgePoint = (centerX: number, centerY: number, targetX: number, targetY: number, radius: number) => {
@@ -142,7 +145,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
       : pointSizes.outerRadius;
 
     // First segment: from start to first point (stop at circle edge)
-    const firstY = dbToYNonLinear(visiblePoints[0].db, 0, height);
+    const firstY = scale.toY(visiblePoints[0].db, height);
     const firstX = (visiblePoints[0].time / duration) * width;
     const firstEdge = getCircleEdgePoint(firstX, firstY, 0, firstY, radius);
     pathSegments.push(`M 0,${firstY}`);
@@ -151,9 +154,9 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
     // Segments between points (skip the circle interiors)
     for (let i = 0; i < visiblePoints.length - 1; i++) {
       const x1 = (visiblePoints[i].time / duration) * width;
-      const y1 = dbToYNonLinear(visiblePoints[i].db, 0, height);
+      const y1 = scale.toY(visiblePoints[i].db, height);
       const x2 = (visiblePoints[i + 1].time / duration) * width;
-      const y2 = dbToYNonLinear(visiblePoints[i + 1].db, 0, height);
+      const y2 = scale.toY(visiblePoints[i + 1].db, height);
 
       // Start from edge of first circle pointing towards second
       const startEdge = getCircleEdgePoint(x1, y1, x2, y2, radius);
@@ -169,7 +172,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
     // Use a small epsilon for floating point comparison
     if (lastPoint.time < duration - 0.001) {
       const lastX = (lastPoint.time / duration) * width;
-      const lastY = dbToYNonLinear(lastPoint.db, 0, height);
+      const lastY = scale.toY(lastPoint.db, height);
       const lastEdge = getCircleEdgePoint(lastX, lastY, width, lastY, radius);
       pathSegments.push(`M ${lastEdge.x},${lastEdge.y}`);
       pathSegments.push(`L ${width},${lastY}`);
@@ -225,14 +228,14 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
             {/* Hide where the rings are: outer radius 6, inner radius 4 (transparent center < 4) */}
             <circle
               cx={(cursorPosition.time / duration) * width}
-              cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+              cy={scale.toY(cursorPosition.db, height)}
               r={pointSizes.solidCircle.cursorFollowerRadius ?? 3}
               fill="black"
             />
             {/* Show center area where there's no ring (radius < 4, but account for 2px line) */}
             <circle
               cx={(cursorPosition.time / duration) * width}
-              cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+              cy={scale.toY(cursorPosition.db, height)}
               r={(pointSizes.solidCircle.cursorFollowerRadius ?? 3) - 2.5}
               fill="white"
             />
@@ -277,7 +280,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
       {/* Control points */}
       {showControlPoints && visiblePoints.map((point, index) => {
         const px = (point.time / duration) * width;
-        const py = dbToYNonLinear(point.db, 0, height);
+        const py = scale.toY(point.db, height);
         const isHovered = hoveredPointIndices.includes(index);
         // Use hover sizes if hovered, otherwise normal sizes
         const outerRadius = isHovered ? pointSizes.outerRadiusHover : pointSizes.outerRadius;
@@ -472,13 +475,13 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
                 <mask id="cursor-follower-outer-mask">
                   <circle
                     cx={(cursorPosition.time / duration) * width}
-                    cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+                    cy={scale.toY(cursorPosition.db, height)}
                     r={pointSizes.solidCircle.cursorFollowerRadius ?? 3}
                     fill="white"
                   />
                   <circle
                     cx={(cursorPosition.time / duration) * width}
-                    cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+                    cy={scale.toY(cursorPosition.db, height)}
                     r={(pointSizes.solidCircle.cursorFollowerRadius ?? 3) - 1}
                     fill="black"
                   />
@@ -486,13 +489,13 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
                 <mask id="cursor-follower-inner-mask">
                   <circle
                     cx={(cursorPosition.time / duration) * width}
-                    cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+                    cy={scale.toY(cursorPosition.db, height)}
                     r={(pointSizes.solidCircle.cursorFollowerRadius ?? 3) - 1}
                     fill="white"
                   />
                   <circle
                     cx={(cursorPosition.time / duration) * width}
-                    cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+                    cy={scale.toY(cursorPosition.db, height)}
                     r={(pointSizes.solidCircle.cursorFollowerRadius ?? 3) - 2}
                     fill="black"
                   />
@@ -501,7 +504,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
               {/* White outer ring */}
               <circle
                 cx={(cursorPosition.time / duration) * width}
-                cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+                cy={scale.toY(cursorPosition.db, height)}
                 r={pointSizes.solidCircle.cursorFollowerRadius ?? 3}
                 fill="#ffffff"
                 mask="url(#cursor-follower-outer-mask)"
@@ -510,7 +513,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
               {/* Black inner ring */}
               <circle
                 cx={(cursorPosition.time / duration) * width}
-                cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+                cy={scale.toY(cursorPosition.db, height)}
                 r={(pointSizes.solidCircle.cursorFollowerRadius ?? 3) - 1}
                 fill="#000000"
                 mask="url(#cursor-follower-inner-mask)"
@@ -520,7 +523,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
           ) : pointSizes.solidCircle ? (
             <circle
               cx={(cursorPosition.time / duration) * width}
-              cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+              cy={scale.toY(cursorPosition.db, height)}
               r={pointSizes.solidCircle.cursorFollowerRadius ?? 3}
               fill={pointSizes.solidCircle.fillColor}
               stroke={pointSizes.solidCircle.strokeColor}
@@ -530,7 +533,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
           ) : (
             <circle
               cx={(cursorPosition.time / duration) * width}
-              cy={dbToYNonLinear(cursorPosition.db, 0, height)}
+              cy={scale.toY(cursorPosition.db, height)}
               r={3}
               fill={pointColor}
               className="cursor-follower"
