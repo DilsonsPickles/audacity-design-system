@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ContextMenu, ContextMenuItem, TrackControlPanel, useTheme } from '@audacity-ui/components';
+import { MASTER_CARD_INSET_BOTTOM, MASTER_CARD_INSET_TOP } from '../../utils/masterTrack';
 import './MasterRow.css';
 
 export interface MasterTrackHeaderProps {
@@ -45,6 +46,10 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
       aria-label="Master"
       style={{
         height,
+        // As far below the line as in from the left
+        paddingTop: MASTER_CARD_INSET_TOP,
+        paddingBottom: MASTER_CARD_INSET_BOTTOM,
+        paddingLeft: 12,
         // The line along the row's top: the panels' own divider
         ['--master-divider' as string]: theme.border.onElevated,
         background: theme.background.trackHeader.parent,
@@ -56,7 +61,7 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
         trackType="stereo"
         icon="volume"
         trackColor={theme.accent.secondary}
-        trackHeight={height - 4}
+        trackHeight={height - MASTER_CARD_INSET_TOP - MASTER_CARD_INSET_BOTTOM}
         volume={Math.round(volume * 100)}
         onVolumeChange={(v) => onVolumeChange(v / 100)}
         isMuted={muted}

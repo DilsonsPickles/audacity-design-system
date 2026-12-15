@@ -18,7 +18,12 @@ export interface MasterTrackData {
 // 64 (2026-12-15, "make the master track shorter"): two rows, the name and
 // the controls; it was a track's 114
 export const MASTER_TRACK_DEFAULT_HEIGHT = 64;
-export const MASTER_TRACK_MIN_HEIGHT = 44;
+/** The card's insets in its row: 12px above (the gutter's 12px to the left, matched — "make sure the
+    space above the track header matches the space to the left") and 2px below */
+export const MASTER_CARD_INSET_TOP = 12;
+export const MASTER_CARD_INSET_BOTTOM = 2;
+/** A collapsed track's 44px card and the insets */
+export const MASTER_TRACK_MIN_HEIGHT = 44 + MASTER_CARD_INSET_TOP + MASTER_CARD_INSET_BOTTOM;
 export const MASTER_TRACK_MAX_HEIGHT = 400;
 
 export const DEFAULT_MASTER_TRACK: MasterTrackData = {

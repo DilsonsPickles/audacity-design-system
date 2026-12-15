@@ -58,6 +58,15 @@ describe('the master lane', () => {
     const content = container.querySelector('[data-master-lane-content]') as HTMLElement;
     expect(content.style.transform).toBe('translateX(-300px)');
   });
+
+  it('its playhead is the tracks\' own cursor (white, edged in black), at the playhead\'s place', () => {
+    const { container } = lane({ playheadPosition: 2 });
+    const cursor = container.querySelector('[data-master-lane-content] .playhead-cursor') as HTMLElement;
+    expect(cursor).not.toBeNull();
+    expect(cursor.style.left).toBe(`${12 + 2 * 100}px`);
+    expect(cursor.querySelector('.playhead-cursor__line')).not.toBeNull();
+    expect(container.querySelector('.master-lane__playhead')).toBeNull();
+  });
 });
 
 describe('the master header', () => {
@@ -84,6 +93,13 @@ describe('the master header', () => {
     expect(panel.querySelector('[data-tcp-slot="pan"]')).toBeNull();
     expect(panel.querySelector('[data-tcp-slot="volume"]')).not.toBeNull();
     expect(panel.querySelector('[data-track-colour-edge]')).not.toBeNull();
+  });
+
+  it('the card sits as far below the line as it does in from the left (12px each)', () => {
+    const { container } = header();
+    const rail = container.querySelector('[data-master-header]') as HTMLElement;
+    expect(rail.style.paddingTop).toBe('12px');
+    expect(rail.style.paddingLeft).toBe('12px');
   });
 
   it('at the default 64 it is one row, as a collapsed track is: Master, M, fx and the menu', () => {

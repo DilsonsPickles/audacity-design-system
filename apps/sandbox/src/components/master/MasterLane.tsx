@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { EnvelopeInteractionLayer, EnvelopeOverlay, useTheme, CLIP_CONTENT_OFFSET } from '@audacity-ui/components';
+import { PlayheadCursor, EnvelopeInteractionLayer, EnvelopeOverlay, useTheme, CLIP_CONTENT_OFFSET } from '@audacity-ui/components';
 import type { MasterEnvelopePoint } from '../../utils/masterTrack';
 import './MasterRow.css';
 
@@ -85,10 +85,9 @@ export const MasterLane: React.FC<MasterLaneProps> = ({
             />
           </div>
         )}
-        <div
-          className="master-lane__playhead"
-          style={{ left: CLIP_CONTENT_OFFSET + playheadPosition * pixelsPerSecond, background: theme.audio.timeline.playhead }}
-        />
+        {/* The tracks' own playhead (white, edged in black) — a plain line
+            in the theme's red was drawn here for the first day */}
+        <PlayheadCursor position={playheadPosition} pixelsPerSecond={pixelsPerSecond} height={height} showTopIcon={false} />
       </div>
     </div>
   );

@@ -102,8 +102,8 @@ describe('showing the row and its height', () => {
     expect(hasUnsavedChanges(s)).toBe(false);
   });
 
-  it('the height stays between 44 and 400', () => {
-    expect(run(seed(), { type: 'SET_MASTER_TRACK_HEIGHT', payload: 10 }).masterTrackHeight).toBe(44);
+  it('the height stays between 58 (a collapsed track\'s 44px card + its 12px and 2px insets) and 400', () => {
+    expect(run(seed(), { type: 'SET_MASTER_TRACK_HEIGHT', payload: 10 }).masterTrackHeight).toBe(58);
     expect(run(seed(), { type: 'SET_MASTER_TRACK_HEIGHT', payload: 900 }).masterTrackHeight).toBe(400);
   });
 
