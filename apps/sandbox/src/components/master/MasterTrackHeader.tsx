@@ -18,7 +18,8 @@ export interface MasterTrackHeaderProps {
 
 /**
  * THE MASTER HEADER (2026-12-15): the master row's part in the track
- * header column — "Master" in the master gold, the master volume, its
+ * header column, a CARD on the rail as a track's header is (inset, rounded
+ * on the left, flush with the canvas), its edge strip in the master gold — "Master" in the master gold, the master volume, its
  * meter, the effects and a menu (Track height ▸, Hide master track). Not a
  * track: it carries no track index, so arrow keys, ⌘A and the track
  * commands never land on it.
@@ -43,11 +44,17 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
       style={{
         height,
         ['--master-gold' as string]: theme.accent.secondary,
-        background: theme.background.surface.default,
+        background: theme.background.trackHeader.parent,
         color: theme.foreground.text.primary,
       } as React.CSSProperties}
       onContextMenu={(e) => { e.preventDefault(); openMenu(e.clientX, e.clientY); }}
     >
+      <div
+        className="master-header__card"
+        data-master-card=""
+        style={{ background: theme.background.trackHeader.idle }}
+      >
+      <span aria-hidden="true" className="master-header__edge" />
       <div className="master-header__top">
         <span className="master-header__name">Master</span>
         <button
@@ -83,6 +90,7 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
       )}
       <div className="master-header__meter">
         <TrackMeter volume={level} />
+      </div>
       </div>
       {menu && (
         <ContextMenu isOpen x={menu.x} y={menu.y} onClose={close}>

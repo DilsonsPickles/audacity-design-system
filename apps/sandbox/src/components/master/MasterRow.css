@@ -5,12 +5,38 @@
 .master-header {
   box-sizing: border-box;
   border-top: 1px solid var(--master-gold);
+  /* the rail: the card sits in the track list's own gutter (12px), 2px off
+     the line as a track card is off the row above */
+  padding: 2px 0 2px 12px;
+  display: flex;
+  overflow: hidden;
+}
+
+/* A card, as a track's header is: rounded on the left, flush with the
+   canvas on the right */
+.master-header__card {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  border-radius: 4px 0 0 4px;
   padding: 6px 8px 6px 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
   position: relative;
   overflow: hidden;
+}
+
+/* The track header's colour edge, in the master gold */
+.master-header__edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 4px 0 0 4px;
+  background: var(--master-gold);
+  pointer-events: none;
 }
 
 .master-header__top {

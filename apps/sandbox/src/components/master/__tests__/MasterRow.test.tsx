@@ -76,6 +76,14 @@ describe('the master header', () => {
     expect(container.querySelector('[data-track-panel-index]')).toBeNull();
   });
 
+  it('is a card on the rail, as a track header is: the controls sit in the card', () => {
+    const { container } = header();
+    const card = container.querySelector('[data-master-header] > [data-master-card]') as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.querySelector('[data-master-effects]')).not.toBeNull();
+    expect(card.querySelector('[data-master-menu-button]')).not.toBeNull();
+  });
+
   it('its menu has Track height and Hide master track; Hide hides', () => {
     const { props, container } = header();
     fireEvent.click(container.querySelector('[data-master-menu-button]') as HTMLElement);
