@@ -147,6 +147,24 @@ export function usePlaybackControls(options: UsePlaybackControlsOptions): UsePla
     sentTrackAutomationRef.current = next;
     audioManagerRef.current.setTrackAutomation(next);
   }, [state.tracks]);
+  // The knob's pan as it turns, mid-play too (a reload waits for a stop)
+  const sentPansRef = useRef<string>('');
+  useEffect(() => {
+    const pans = state.tracks.map((t) => t.pan ?? 0);
+    const key = pans.join(',');
+    if (key === sentPansRef.current) return;
+    sentPansRef.current = key;
+    pans.forEach((pan, index) => audioManagerRef.current.setTrackPan(index, pan));
+  }, [state.tracks]);
+  // …and each track's Pan lane, the same way
+  const sentTrackPanRef = useRef<ReadonlyArray<unknown> | null>(null);
+  useEffect(() => {
+    const next = state.tracks.map((t) => t.automationLanes?.find((l) => l.param === 'pan')?.points ?? NO_POINTS);
+    const prev = sentTrackPanRef.current;
+    if (prev && prev.length === next.length && prev.every((p, i) => p === next[i])) return;
+    sentTrackPanRef.current = next;
+    audioManagerRef.current.setTrackPanAutomation(next);
+  }, [state.tracks]);
   const setVarispeed = useCallback((speed: number) => {
     const clamped = Math.max(VARISPEED_MIN, Math.min(VARISPEED_MAX, speed));
     audioManagerRef.current.setVarispeed(clamped);
@@ -263,6 +281,8 @@ export function usePlaybackControls(options: UsePlaybackControlsOptions): UsePla
   const applyTrackGains = (audioManager: AudioPlaybackManager, tracks: TracksState['tracks']) => {
     tracks.forEach((track, index) => {
       if (track.type === 'label' || track.type === 'folder') return;
+      // The knob's pan (2026-12-15 — the engine had no pan until the lanes)
+      audioManager.setTrackPan(index, track.pan ?? 0);
       const gain = track.gain ?? -6;
       // Folder mute CASCADES to children (folders v1 — behaviour
       // ganging; the folder row itself carries no audio)

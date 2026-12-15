@@ -1,6 +1,7 @@
 import * as Tone from 'tone';
 import { mixRegion, clipRenderWindow, type RegionPart, type RegionSamples } from './regionMix';
 import { masterGainAt, applyMasterAutomation, scheduleMasterGain, volumeLanePoints, type MasterPoint } from './masterAutomation';
+import { panAt, schedulePan } from './panAutomation';
 
 /**
  * A LEVEL METER OVER A STEADY WINDOW (2026-11-04, "it's SO jittery"):
@@ -66,6 +67,11 @@ export class AudioPlaybackManager {
   /** AUTOMATION LANES (2026-12-15): each track's Volume lane, after its gain */
   private trackAutomationGains: Map<number, Tone.Gain> = new Map();
   private trackPoints: MasterPoint[][] = [];
+  /** Each track's panner (the engine had no pan before 2026-12-15): the
+   *  knob's value, or the Pan lane's curve where it has points */
+  private trackPanners: Map<number, Tone.Panner> = new Map();
+  private trackPanPoints: MasterPoint[][] = [];
+  private trackPanBase: number[] = [];
   private trackEffectChains: Map<number, Tone.ToneAudioNode[]> = new Map(); // Track index -> Effect chain
   private masterEffectChain: Tone.ToneAudioNode[] = []; // Master effects applied to all tracks
   private frozenMeterLevels: Map<number, number> = new Map(); // Frozen levels for pause
@@ -275,6 +281,32 @@ export class AudioPlaybackManager {
         playing: this.isPlaying,
       });
     });
+    this.trackPanners.forEach((panner, trackIndex) => {
+      const points = this.trackPanPoints[trackIndex] ?? [];
+      const last = points.reduce((t, p) => Math.max(t, p.time), -Infinity);
+      schedulePan(panner.pan, {
+        points,
+        base: this.trackPanBase[trackIndex] ?? 0,
+        from: pos,
+        to: looping ? this.loopEnd! : last,
+        at: when,
+        speed: this.varispeed,
+        playing: this.isPlaying,
+      });
+    });
+  }
+
+  /** Each track's knob pan, −100…100 (the Pan lane wins where it has points) */
+  setTrackPan(trackIndex: number, pan: number): void {
+    this.trackPanBase[trackIndex] = pan;
+    this.replanMaster();
+  }
+
+  /** AUTOMATION LANES (2026-12-15): each track's Pan lane points, by track
+   *  index (empty = none); −100…100 in each point's `db` field */
+  setTrackPanAutomation(points: MasterPoint[][]): void {
+    this.trackPanPoints = points;
+    this.replanMaster();
   }
 
   /** AUTOMATION LANES (2026-12-15): each track's Volume lane points, by track
@@ -595,6 +627,8 @@ export class AudioPlaybackManager {
     this.trackGains.forEach(gain => gain.dispose());
     this.trackAutomationGains.forEach(gain => gain.dispose());
     this.trackAutomationGains.clear();
+    this.trackPanners.forEach(panner => panner.dispose());
+    this.trackPanners.clear();
     this.meters.forEach(meter => meter.dispose());
     this.trackGains.clear();
     this.meters.clear();
@@ -630,9 +664,13 @@ export class AudioPlaybackManager {
         const automationGain = new Tone.Gain(masterGainAt(this.trackPoints[trackIndex] ?? [], at));
         gain.connect(automationGain);
         this.trackAutomationGains.set(trackIndex, automationGain);
+        // Then its pan: the knob's, or the Pan lane's at the position
+        const panner = new Tone.Panner(Math.max(-1, Math.min(1, (panAt(this.trackPanPoints[trackIndex] ?? [], at) ?? this.trackPanBase[trackIndex] ?? 0) / 100)));
+        automationGain.connect(panner);
+        this.trackPanners.set(trackIndex, panner);
 
         // Connect through effect chain
-        let lastNode: Tone.ToneAudioNode = automationGain;
+        let lastNode: Tone.ToneAudioNode = panner;
 
         // Apply track-specific effects
         const trackEffects = this.trackEffectChains.get(trackIndex) || [];
@@ -1206,6 +1244,8 @@ export class AudioPlaybackManager {
     this.trackGains.forEach(gain => gain.dispose());
     this.trackAutomationGains.forEach(gain => gain.dispose());
     this.trackAutomationGains.clear();
+    this.trackPanners.forEach(panner => panner.dispose());
+    this.trackPanners.clear();
     this.meters.forEach(meter => meter.dispose());
     if (this.masterMeter) {
       this.masterMeter.dispose();
@@ -1397,6 +1437,7 @@ export class AudioPlaybackManager {
       // Same crossfade/occlusion gains live playback bakes (crossfadeGain.ts)
       const trackGainSegments = computeClipGainSegments(track.clips ?? []);
       const laneVolume = volumeLanePoints(track);
+      const lanePan: MasterPoint[] = track.automationLanes?.find((l: { param: string }) => l.param === 'pan')?.points ?? [];
       for (const clip of track.clips ?? []) {
         const sourceBuffer = this.audioBuffers.get(String(clip.id));
         if (!sourceBuffer) continue;
@@ -1429,7 +1470,12 @@ export class AudioPlaybackManager {
 
         const source = offlineCtx.createBufferSource();
         source.buffer = offlineBuffer;
-        source.connect(offlineCtx.destination);
+        // The track's pan: the knob's, or its Pan lane's curve, on the
+        // project's clock (automation lanes, 2026-12-15)
+        const panner = offlineCtx.createStereoPanner();
+        schedulePan(panner.pan, { points: lanePan, base: track.pan ?? 0, from: 0, to: totalDuration, at: 0, speed: 1, playing: true });
+        source.connect(panner);
+        panner.connect(offlineCtx.destination);
         // Honor trimStart, matching live playback's
         // player.sync().start(clip.start, trimStart, clip.duration) —
         // the previous offset of 0 exported the wrong audio for

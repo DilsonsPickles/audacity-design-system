@@ -10,3 +10,4 @@ export * from './crossfadeGain';
 export * from './regionMix';
 export { disposeEndedSourcesPromptly, ENDED_SOURCE_DISPOSE_MS } from './endedSourceDisposal';
 export * from './masterAutomation';
+export * from './panAutomation';

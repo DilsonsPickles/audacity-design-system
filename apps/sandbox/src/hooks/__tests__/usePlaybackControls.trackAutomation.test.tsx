@@ -44,4 +44,20 @@ describe('the tracks\' Volume lanes reach the engine', () => {
     rerender({ s: withTracks([track(1, { automationLanes: lanes, name: 'Renamed' })]) });
     expect(spy().mock.calls.length).toBe(calls);
   });
+
+  it('each track\'s Pan lane goes too, by track index', () => {
+    const spy = () => getLastAudioManager()!.proxy.setTrackPanAutomation;
+    const sweep = [{ time: 1, db: -100 }, { time: 2, db: 100 }];
+    const { rerender } = render(withTracks([track(1), track(2)]));
+    expect(spy()).toHaveBeenLastCalledWith([[], []]);
+    rerender({ s: withTracks([track(1, { automationLanes: [{ param: 'pan', points: sweep }] }), track(2)]) });
+    expect(spy()).toHaveBeenLastCalledWith([sweep, []]);
+  });
+
+  it('the knob\'s pan reaches the engine as it turns', () => {
+    const spy = () => getLastAudioManager()!.proxy.setTrackPan;
+    const { rerender } = render(withTracks([track(1), track(2)]));
+    rerender({ s: withTracks([track(1), track(2, { pan: -40 })]) });
+    expect(spy()).toHaveBeenCalledWith(1, -40);
+  });
 });
