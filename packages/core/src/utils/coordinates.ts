@@ -36,7 +36,10 @@ export const AUTOMATION_LANE_SEAM = 1;
  * under it. They are part of the track's row — every y-walk reads them
  * through `effectiveRowHeight` / `computeGroupLayout`, never on its own.
  */
-export function laneStackHeight(track: Pick<RowHeightTrackLike, 'automationLanes'>): number {
+export function laneStackHeight(track: Pick<RowHeightTrackLike, 'automationLanes' | 'automationLanesCollapsed'>): number {
+  // FOLDED AWAY (2026-12-15, "how can I collapse the lanes to save
+  // height?"): the track's chevron hides every lane at once — no room
+  if (track.automationLanesCollapsed) return 0;
   let sum = 0;
   for (const lane of track.automationLanes ?? []) {
     if (!lane.hidden) sum += lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT;
@@ -70,6 +73,8 @@ export interface RowHeightTrackLike {
   type?: string;
   /** AUTOMATION LANES (2026-12-15): open under the track, inside its row */
   automationLanes?: ReadonlyArray<{ height?: number; hidden?: boolean }>;
+  /** The track's lanes folded away by its chevron: they take no room */
+  automationLanesCollapsed?: boolean;
   /** The folder this row belongs to. Folder rows may carry one too:
    *  groups NEST (2026-09-28), to any depth. */
   folderId?: number;

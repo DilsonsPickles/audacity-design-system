@@ -335,7 +335,8 @@ export function AppDialogs(props: AppDialogsProps) {
                 if (!canAutomate) return;
                 const lane = laneOf(paramId);
                 if (!lane) dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex, param: effectParam(instanceId, paramId) } });
-                else if (lane.hidden) dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex, laneId: lane.id, hidden: false } });
+                // Hidden on its own, or with the track's lanes folded away: shown
+                else if (lane.hidden || track.automationLanesCollapsed) dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex, laneId: lane.id, hidden: false } });
               };
 
               return (

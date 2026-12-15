@@ -3080,6 +3080,87 @@ describe('controls follow their automation (2026-12-15)', () => {
   });
 });
 
+// 2026-12-15, "how can I collapse the lanes to save height?"
+describe('folding a track\'s automation lanes away (2026-12-15)', () => {
+  const laneCounts = (container: HTMLElement) => ({
+    canvas: container.querySelectorAll('[data-automation-lane][data-track-index="0"]').length,
+    header: container.querySelectorAll('[data-track-row-with-lanes="0"] [data-track-lane-row]').length,
+    ruler: container.querySelectorAll('[data-ruler-lane]').length,
+  });
+  const chevron = (container: HTMLElement) => container.querySelector('[data-track-panel-index="0"] [data-lanes-chevron]') as HTMLElement | null;
+
+  it('the header\'s chevron hides every lane in all three columns and brings them back; the track menu does the same', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await addTrackType(container, 'Mono');
+    // No lanes, no chevron
+    expect(chevron(container)).toBeNull();
+    await addLane(container, 0, 'Volume');
+    await addLane(container, 0, 'Pan');
+    expect(laneCounts(container)).toEqual({ canvas: 2, header: 2, ruler: 2 });
+    expect(chevron(container)!.getAttribute('aria-expanded')).toBe('true');
+
+    fireEvent.click(chevron(container)!);
+    await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 0, header: 0, ruler: 0 }));
+    expect(chevron(container)!.getAttribute('aria-label')).toBe('Show 2 automation lanes');
+
+    fireEvent.click(chevron(container)!);
+    await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 2, header: 2, ruler: 2 }));
+
+    // The track menu: Hide automation lanes, then Show automation lanes
+    fireEvent.click(trackMenuButton(container, 0));
+    await clickWhenReady(() => menuItem(container, 'Hide automation lanes'));
+    await waitFor(() => expect(laneCounts(container).canvas).toBe(0));
+    fireEvent.click(trackMenuButton(container, 0));
+    await clickWhenReady(() => menuItem(container, 'Show automation lanes'));
+    await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 2, header: 2, ruler: 2 }));
+  });
+
+  // "Should I be able to resize each one?"
+  it('a drag on a lane\'s bottom edge resizes THAT lane in all three columns, inside 44–400; a double-click puts it back to 64', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await addTrackType(container, 'Mono');
+    await addLane(container, 0, 'Volume');
+    await addLane(container, 0, 'Pan');
+    const heights = () => ({
+      header: Array.from(container.querySelectorAll<HTMLElement>('[data-track-row-with-lanes="0"] [data-track-lane-row]')).map((r) => r.style.height),
+      canvas: Array.from(container.querySelectorAll<HTMLElement>('[data-automation-lane][data-track-index="0"]')).map((r) => r.style.height),
+      ruler: Array.from(container.querySelectorAll<HTMLElement>('[data-ruler-lane]')).map((r) => r.style.height),
+    });
+    expect(heights()).toEqual({ header: ['64px', '64px'], canvas: ['64px', '64px'], ruler: ['64px', '64px'] });
+    const edge = () => container.querySelectorAll<HTMLElement>('[data-track-row-with-lanes="0"] [data-track-lane-resize]')[0];
+    fireEvent.mouseDown(edge(), { button: 0, clientY: 200 });
+    fireEvent.mouseMove(document, { clientY: 240 });
+    fireEvent.mouseUp(document);
+    await waitFor(() => expect(heights()).toEqual({ header: ['104px', '64px'], canvas: ['104px', '64px'], ruler: ['104px', '64px'] }));
+    // The floor and the ceiling
+    fireEvent.mouseDown(edge(), { button: 0, clientY: 200 });
+    fireEvent.mouseMove(document, { clientY: 0 });
+    await waitFor(() => expect(heights().header[0]).toBe('44px'));
+    fireEvent.mouseMove(document, { clientY: 900 });
+    await waitFor(() => expect(heights().header[0]).toBe('400px'));
+    fireEvent.mouseUp(document);
+    fireEvent.doubleClick(edge());
+    await waitFor(() => expect(heights()).toEqual({ header: ['64px', '64px'], canvas: ['64px', '64px'], ruler: ['64px', '64px'] }));
+  });
+
+  it('a lane added to a track whose lanes are folded away unfolds them, so it is seen', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await addTrackType(container, 'Mono');
+    await addLane(container, 0, 'Volume');
+    fireEvent.click(chevron(container)!);
+    await waitFor(() => expect(laneCounts(container).canvas).toBe(0));
+    fireEvent.click(trackMenuButton(container, 0));
+    await clickWhenReady(() => menuItem(container, 'Add automation lane'));
+    await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 2, header: 2, ruler: 2 }));
+  });
+});
+
 describe('automate a parameter from its effect\'s window (2026-12-15)', () => {
   it('a right-click on a Reverb knob › Automate gives its track a lane on that parameter; again shows it rather than make a second', async () => {
     const rendered = renderApp();

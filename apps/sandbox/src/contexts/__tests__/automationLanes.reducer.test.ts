@@ -215,3 +215,56 @@ describe('a lane\'s line colour', () => {
   });
 });
 
+// 2026-12-15, "how can I collapse the lanes to save height? Should I be
+// able to resize each one?"
+describe('folding a track\'s lanes away', () => {
+  const fold = (collapsed: boolean): TracksAction => ({ type: 'SET_AUTOMATION_LANES_COLLAPSED', payload: { trackIndex: 0, collapsed } });
+
+  it('folds every lane of the track away; the lanes and their curves stay', () => {
+    const s = run(seed(), add(), add('pan'), points([{ time: 1, db: -6 }]), fold(true));
+    expect(s.tracks[0].automationLanesCollapsed).toBe(true);
+    expect(s.tracks[0].automationLanes).toHaveLength(2);
+    expect(s.tracks[0].automation).toEqual({ volume: [{ time: 1, db: -6 }] });
+  });
+
+  it('unfolding shows EVERY lane, the ones hidden one by one too', () => {
+    const s = run(seed(), add(), add('pan'),
+      { type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: 0, laneId: 2, hidden: true } },
+      fold(true), fold(false));
+    expect(s.tracks[0].automationLanesCollapsed).toBeUndefined();
+    expect(s.tracks[0].automationLanes!.map((l) => l.hidden)).toEqual([undefined, undefined]);
+  });
+
+  it('is the view: not an undo step, not an unsaved change, and an undo keeps it', () => {
+    const s0 = run(seed(), add());
+    const s = run({ ...s0, savedRevision: s0.revision }, fold(true));
+    expect(hasUnsavedChanges(s)).toBe(false);
+    expect(s.past.length).toBe(s0.past.length);
+    const edited = run(s, points([{ time: 1, db: -6 }]));
+    expect(run(edited, { type: 'UNDO' }).tracks[0].automationLanesCollapsed).toBe(true);
+  });
+
+  it('adding a lane, or showing one, unfolds: what was asked for is seen', () => {
+    const added = run(seed(), add(), fold(true), add('pan'));
+    expect(added.tracks[0].automationLanesCollapsed).toBeUndefined();
+    expect(added.tracks[0].automationLanes).toHaveLength(2);
+    // Showing ONE lane unfolds and leaves the other hidden lanes hidden
+    const shown = run(seed(), add(), add('pan'),
+      { type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: 0, laneId: 2, hidden: true } },
+      fold(true),
+      { type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: 0, laneId: 1, hidden: false } });
+    expect(shown.tracks[0].automationLanesCollapsed).toBeUndefined();
+    expect(shown.tracks[0].automationLanes!.map((l) => !!l.hidden)).toEqual([false, true]);
+  });
+
+  it('a track with no lanes has nothing to fold', () => {
+    const s = seed();
+    expect(run(s, fold(true))).toBe(s);
+  });
+
+  it('a save keeps the fold', () => {
+    const s = run(seed(), { type: 'SET_TRACKS', payload: [{ id: 1, name: 'A', clips: [], automationLanes: [{ id: 1, param: 'volume' }], automationLanesCollapsed: true } as unknown as Track] });
+    expect(s.tracks[0].automationLanesCollapsed).toBe(true);
+  });
+});
+

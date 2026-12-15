@@ -289,3 +289,17 @@ describe('groupLabelIndent', () => {
     expect(groupLabelIndent(-1)).toBe(0);
   });
 });
+
+// 2026-12-15, "how can I collapse the lanes to save height?"
+describe('a track whose automation lanes are folded away', () => {
+  it('takes no room for them: its row is the track alone', async () => {
+    const { laneStackHeight, effectiveRowHeight } = await import('../coordinates');
+    const lanes = [{}, { height: 80 }];
+    expect(laneStackHeight({ automationLanes: lanes })).toBe(144);
+    expect(laneStackHeight({ automationLanes: lanes, automationLanesCollapsed: true })).toBe(0);
+    const open = effectiveRowHeight([{ height: 114, automationLanes: lanes }], 0, 114);
+    const folded = effectiveRowHeight([{ height: 114, automationLanes: lanes, automationLanesCollapsed: true }], 0, 114);
+    expect(open - folded).toBe(144);
+  });
+});
+

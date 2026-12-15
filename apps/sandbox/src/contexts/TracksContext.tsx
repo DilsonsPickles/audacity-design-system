@@ -146,6 +146,11 @@ export interface Track {
   /** AUTOMATION LANES (2026-12-15): views under the track, as many as you
    *  like, each of one parameter's curve (utils/automationLanes.ts) */
   automationLanes?: AutomationLane[];
+  /** THE LANES FOLDED AWAY (2026-12-15, "how can I collapse the lanes to
+   *  save height?"): the header's chevron hides every lane of the track at
+   *  once; they take no room in any column, and still play. The view —
+   *  not on the undo chain, not an unsaved change; saved with the track. */
+  automationLanesCollapsed?: boolean;
   /** The track's automation curves, one per parameter, absolute project seconds */
   automation?: TrackAutomation;
   spectrogramMinFreq?: number; // Per-track min frequency in Hz
@@ -468,6 +473,7 @@ export type TracksAction =
   | { type: 'REMOVE_AUTOMATION_LANE'; payload: { trackIndex: number; laneId: number } }
   | { type: 'SET_AUTOMATION_LANE_HIDDEN'; payload: { trackIndex: number; laneId: number; hidden: boolean } }
   | { type: 'SET_AUTOMATION_LANE_HEIGHT'; payload: { trackIndex: number; laneId: number; height: number } }
+  | { type: 'SET_AUTOMATION_LANES_COLLAPSED'; payload: { trackIndex: number; collapsed: boolean } }
   | { type: 'SET_AUTOMATION_LANE_COLOR'; payload: { trackIndex: number; laneId: number; /** absent = the envelope's own colour */ color?: LaneColour } }
   | { type: 'SET_SHOW_MASTER_TRACK'; payload: boolean }
   | { type: 'SET_MASTER_TRACK_HEIGHT'; payload: number }
@@ -678,9 +684,17 @@ function keepTrackView(restored: Track[], current: Track[]): Track[] {
     const now = view.get(t.id);
     if (!now) return t;
     const lanes = keepLaneView(t.automationLanes, now.automationLanes);
-    if (now.height === t.height && now.channelSplitRatio === t.channelSplitRatio && lanes === t.automationLanes) return t;
+    // The lanes' fold is the view too — kept only while there are lanes to fold
+    const folded = !!now.automationLanesCollapsed && !!lanes && lanes.length > 0;
+    if (now.height === t.height && now.channelSplitRatio === t.channelSplitRatio && lanes === t.automationLanes
+      && folded === !!t.automationLanesCollapsed) return t;
     changed = true;
-    return { ...t, height: now.height, channelSplitRatio: now.channelSplitRatio, ...(lanes ? { automationLanes: lanes } : {}) };
+    const { automationLanesCollapsed: _fold, ...rest } = t;
+    return {
+      ...rest, height: now.height, channelSplitRatio: now.channelSplitRatio,
+      ...(lanes ? { automationLanes: lanes } : {}),
+      ...(folded ? { automationLanesCollapsed: true } : {}),
+    };
   });
   return changed ? out : restored;
 }

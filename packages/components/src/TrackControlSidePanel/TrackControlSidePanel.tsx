@@ -132,6 +132,17 @@ export interface TrackControlSidePanelProps {
   } | undefined>;
 
   /**
+   * EACH LANE RESIZES (2026-12-15, "Should I be able to resize each one?"):
+   * a lane row's BOTTOM EDGE drags that lane's height — the height it had
+   * at the press plus the pointer's travel, so past a limit and back is
+   * where it began (the host clamps) — and a double-click on it resets the
+   * lane. Absent = no edge. The header's own bottom edge still resizes the
+   * TRACK.
+   */
+  onLaneResize?: (trackIndex: number, laneId: string | number, height: number) => void;
+  onLaneResizeReset?: (trackIndex: number, laneId: string | number) => void;
+
+  /**
    * Index of the focused track (shows focus border)
    */
   focusedTrackIndex?: number | null;
@@ -249,6 +260,18 @@ export interface TrackControlSidePanelProps {
    */
   automation?: {
     onAdd: (trackIndex: number) => void;
+    /**
+     * HIDE / SHOW A TRACK'S LANES (2026-12-15, "how can I collapse the
+     * lanes to save height?"): per track, how many lanes it has, whether
+     * they are folded away, and how many are hidden one by one (undefined
+     * = a track with no lanes). The menu then offers *Hide automation
+     * lanes* under Add automation lane, *Show automation lanes* while
+     * folded, and *Show hidden automation lanes* for lanes hidden from
+     * their own menus — the header's chevron as menu items, and the
+     * keyboard's way to it.
+     */
+    lanes?: Array<{ count: number; collapsed: boolean; hidden?: number } | undefined>;
+    onLanesShown?: (trackIndex: number, shown: boolean) => void;
   };
 
   onExpandTrack?: (trackIndex: number) => void;
@@ -356,6 +379,8 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   maxWidth = 280,
   trackHeights = [],
   trackLanes,
+  onLaneResize,
+  onLaneResizeReset,
   focusedTrackIndex = null,
   onResize,
   onResizeEnd,
@@ -635,7 +660,36 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
     }, 0);
   };
 
-  const handleMenuClose = () => {
+// A LANE'S RESIZE DRAG: self-cleaning document listeners (attached at the
+  // press, removed at the release), the height measured from the press
+  const laneResizedRef = React.useRef(false);
+  const beginLaneResize = (e: React.MouseEvent<HTMLElement>, trackIndex: number, laneId: string | number, startHeight: number) => {
+    if (e.button !== 0 || !onLaneResize) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const doc = e.currentTarget.ownerDocument;
+    const startY = e.clientY;
+    let moved = false;
+    const wasCursor = doc.body.style.cursor;
+    doc.body.style.cursor = 'ns-resize';
+    const onMove = (ev: MouseEvent) => {
+      moved = true;
+      onLaneResize(trackIndex, laneId, Math.max(1, Math.round(startHeight + ev.clientY - startY)));
+    };
+    const onUp = () => {
+      doc.removeEventListener('mousemove', onMove);
+      doc.removeEventListener('mouseup', onUp);
+      doc.body.style.cursor = wasCursor;
+      if (!moved) return;
+      // The browser's click after the release lands on the row
+      laneResizedRef.current = true;
+      window.setTimeout(() => { laneResizedRef.current = false; }, 0);
+    };
+    doc.addEventListener('mousemove', onMove);
+    doc.addEventListener('mouseup', onUp);
+  };
+
+    const handleMenuClose = () => {
     setMenuState({ isOpen: false, trackIndex: -1, x: 0, y: 0 });
     restoreMenuTriggerFocus();
   };
@@ -969,6 +1023,8 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
           const onLaneRowClick = (e: React.MouseEvent<HTMLElement>) => {
             const target = e.target as HTMLElement;
             if (!e.currentTarget.contains(target)) return;
+            // The click that ends a resize drag let go off its edge
+            if (laneResizedRef.current) return;
             if (target.closest('input, button, [role="slider"], [role="button"], [role="option"], [role="listbox"], [contenteditable="true"]')) return;
             if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) headerClicks.onRangeSelection?.();
             else if (e.metaKey || e.ctrlKey) headerClicks.onToggleSelection?.();
@@ -1006,6 +1062,15 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
                       {row.content}
                     </div>
                     <div data-track-lane-strip="" className="track-control-side-panel__lane-strip" />
+                    {onLaneResize && (
+                      <div
+                        data-track-lane-resize=""
+                        className="track-control-side-panel__lane-resize"
+                        onMouseDown={(e) => beginLaneResize(e, index, row.id, row.height)}
+                        onDoubleClick={(e) => { e.stopPropagation(); onLaneResizeReset?.(index, row.id); }}
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                    )}
                   </div>
                 ))}
                 {trackColour && (
@@ -1296,6 +1361,37 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
                   onClose={handleMenuClose}
                 />
               )}
+              {(() => {
+                const lanes = isAudioTrack ? automation?.lanes?.[index] : undefined;
+                const set = automation?.onLanesShown;
+                if (!lanes || !set) return null;
+                const anyShown = !lanes.collapsed && lanes.count > (lanes.hidden ?? 0);
+                return (
+                  <>
+                    {anyShown && (
+                      <ContextMenuItem
+                        label="Hide automation lanes"
+                        onClick={() => { set(index, false); handleMenuClose(); }}
+                        onClose={handleMenuClose}
+                      />
+                    )}
+                    {!anyShown && (
+                      <ContextMenuItem
+                        label="Show automation lanes"
+                        onClick={() => { set(index, true); handleMenuClose(); }}
+                        onClose={handleMenuClose}
+                      />
+                    )}
+                    {anyShown && (lanes.hidden ?? 0) > 0 && (
+                      <ContextMenuItem
+                        label="Show hidden automation lanes"
+                        onClick={() => { set(index, true); handleMenuClose(); }}
+                        onClose={handleMenuClose}
+                      />
+                    )}
+                  </>
+                );
+              })()}
               {heightItems.length > 0 && (
                 <div data-track-height-items="">
                   <ContextMenuItem label="Track height" onClose={handleMenuClose}>

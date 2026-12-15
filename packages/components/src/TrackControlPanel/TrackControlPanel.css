@@ -224,6 +224,34 @@
   outline: none;
 }
 
+/* THE AUTOMATION LANES CHEVRON (2026-12-15): the group row's chevron — a
+   bare 10px glyph in a 14px box — leading the header row of a track that
+   has lanes; down = lanes showing, turned to the right = folded away */
+.track-control-panel__lanes-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 20px;
+  margin-left: -2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--tcp-radius-sm);
+  background: transparent;
+  color: var(--tcp-icon-default);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease;
+}
+
+.track-control-panel__lanes-chevron[data-collapsed] {
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-control-panel__lanes-chevron { transition: none; }
+}
+
 .track-control-panel__icon-button:focus-visible {
   outline: 2px solid var(--tcp-focus-color);
   outline-offset: 2px;

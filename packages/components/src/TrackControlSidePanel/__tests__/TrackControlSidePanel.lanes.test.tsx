@@ -123,6 +123,122 @@ describe('TrackControlSidePanel — the extended track header', () => {
   });
 });
 
+// 2026-12-15, "Should I be able to resize each one?"
+describe('TrackControlSidePanel — each lane resizes by its bottom edge', () => {
+  const setup = (handlers: {
+    onLaneResize?: (trackIndex: number, laneId: string | number, height: number) => void;
+    onLaneResizeReset?: (trackIndex: number, laneId: string | number) => void;
+    onClick?: () => void;
+  }) => render(
+    <ThemeProvider theme={lightTheme}>
+      <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+        <TrackControlSidePanel
+          trackHeights={[114 + 64 + 80]}
+          onLaneResize={handlers.onLaneResize}
+          onLaneResizeReset={handlers.onLaneResizeReset}
+          trackLanes={[{ height: 144, rows: [{ id: 1, height: 64, content: <div>Volume</div> }, { id: 2, height: 80, content: <div>Pan</div> }] }]}
+        >
+          <TrackControlPanel trackName="A" trackIndex={0} trackType="mono" onClick={handlers.onClick} />
+        </TrackControlSidePanel>
+      </AccessibilityProfileProvider>
+    </ThemeProvider>,
+  );
+  const edges = (c: HTMLElement) => Array.from(c.querySelectorAll('[data-track-lane-row] [data-track-lane-resize]')) as HTMLElement[];
+
+  it('every lane row has a resize edge when the host takes resizes, none when it does not', () => {
+    expect(edges(setup({ onLaneResize: vi.fn() }).container)).toHaveLength(2);
+    cleanup();
+    expect(edges(setup({}).container)).toHaveLength(0);
+  });
+
+  it('a drag reports that lane\'s height from the press: down is taller, up shorter, and back is where it began', () => {
+    const onLaneResize = vi.fn();
+    const { container } = setup({ onLaneResize });
+    const edge = edges(container)[1];
+    fireEvent.mouseDown(edge, { button: 0, clientY: 300 });
+    fireEvent.mouseMove(document, { clientY: 330 });
+    expect(onLaneResize).toHaveBeenLastCalledWith(0, 2, 110);
+    fireEvent.mouseMove(document, { clientY: 280 });
+    expect(onLaneResize).toHaveBeenLastCalledWith(0, 2, 60);
+    fireEvent.mouseMove(document, { clientY: 300 });
+    expect(onLaneResize).toHaveBeenLastCalledWith(0, 2, 80);
+    fireEvent.mouseUp(document);
+    onLaneResize.mockClear();
+    fireEvent.mouseMove(document, { clientY: 400 });
+    expect(onLaneResize).not.toHaveBeenCalled();
+  });
+
+  it('a double-click on the edge resets that lane; neither gesture selects the track', async () => {
+    const onLaneResize = vi.fn();
+    const onLaneResizeReset = vi.fn();
+    const onClick = vi.fn();
+    const { container } = setup({ onLaneResize, onLaneResizeReset, onClick });
+    const edge = edges(container)[0];
+    fireEvent.doubleClick(edge);
+    expect(onLaneResizeReset).toHaveBeenCalledWith(0, 1);
+    fireEvent.click(edge);
+    expect(onClick).not.toHaveBeenCalled();
+    // The click the browser fires on the ROW after a drag let go off the edge
+    fireEvent.mouseDown(edge, { button: 0, clientY: 100 });
+    fireEvent.mouseMove(document, { clientY: 120 });
+    fireEvent.mouseUp(document);
+    fireEvent.click(container.querySelector('[data-track-lane-main]') as HTMLElement);
+    expect(onClick).not.toHaveBeenCalled();
+    // …and a plain click on the row afterwards still selects
+    await new Promise((r) => setTimeout(r, 0));
+    fireEvent.click(container.querySelector('[data-track-lane-main]') as HTMLElement);
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+// 2026-12-15, "how can I collapse the lanes to save height?"
+describe('TrackControlSidePanel — hide and show a track\'s lanes from its menu', () => {
+  const menuLabels = (lanes: Array<{ count: number; collapsed: boolean; hidden?: number } | undefined>, onToggle = vi.fn()) => {
+    const utils = render(
+      <ThemeProvider theme={lightTheme}>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <TrackControlSidePanel trackHeights={[114]} automation={{ onAdd: vi.fn(), lanes, onLanesShown: onToggle }}>
+            <TrackControlPanel trackName="A" trackIndex={0} trackType="mono" />
+          </TrackControlSidePanel>
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    fireEvent.contextMenu(utils.container.querySelector('.track-control-panel') as HTMLElement);
+    const labels = Array.from(document.querySelectorAll('.context-menu-item-label')).map((l) => l.textContent);
+    return { ...utils, labels, onToggle };
+  };
+  const item = (label: string) => Array.from(document.querySelectorAll('.context-menu-item')).find((i) => i.querySelector('.context-menu-item-label')?.textContent === label) as HTMLElement;
+
+  it('a track with lanes showing offers to hide them, right under Add automation lane', () => {
+    const { labels, onToggle } = menuLabels([{ count: 2, collapsed: false }]);
+    expect(labels[labels.indexOf('Add automation lane') + 1]).toBe('Hide automation lanes');
+    fireEvent.click(item('Hide automation lanes'));
+    expect(onToggle).toHaveBeenCalledWith(0, false);
+  });
+
+  it('with them folded away it offers to show them', () => {
+    const { labels, onToggle } = menuLabels([{ count: 2, collapsed: true }]);
+    expect(labels).toContain('Show automation lanes');
+    expect(labels).not.toContain('Hide automation lanes');
+    fireEvent.click(item('Show automation lanes'));
+    expect(onToggle).toHaveBeenCalledWith(0, true);
+  });
+
+  it('with some lanes hidden one by one it offers both: hide the rest, or bring the hidden ones back', () => {
+    const { labels, onToggle } = menuLabels([{ count: 3, collapsed: false, hidden: 1 }]);
+    expect(labels).toContain('Hide automation lanes');
+    expect(labels).toContain('Show hidden automation lanes');
+    fireEvent.click(item('Show hidden automation lanes'));
+    expect(onToggle).toHaveBeenCalledWith(0, true);
+  });
+
+  it('a track with no lanes has neither', () => {
+    const { labels } = menuLabels([undefined]);
+    expect(labels).toContain('Add automation lane');
+    expect(labels.some((l) => l === 'Hide automation lanes' || l === 'Show automation lanes')).toBe(false);
+  });
+});
+
 describe('TrackControlSidePanel — Add automation in the track menu', () => {
   const openMenu = (automation: React.ComponentProps<typeof TrackControlSidePanel>['automation']) => {
     const utils = render(

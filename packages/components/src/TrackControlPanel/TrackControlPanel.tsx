@@ -70,6 +70,15 @@ export interface TrackControlPanelProps {
   /** Folder rows: collapsed state + chevron toggle (folders v1) */
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  /**
+   * THE AUTOMATION LANES CHEVRON (2026-12-15, "how can I collapse the lanes
+   * to save height?"): a track with automation lanes leads its header row
+   * with a chevron — a group row's own — that folds every lane away and
+   * brings them back. `count` is the track's lanes, `collapsed` whether
+   * none is showing. Absent = no lanes, no chevron. Not a tab stop: the
+   * track menu's Hide / Show automation lanes is the keyboard's way.
+   */
+  automationLanes?: { count: number; collapsed: boolean; onToggle: () => void };
   /** How many groups contain this row. On a GROUP row it indents the
    *  label (chevron, icon, name) so group names read as a tree; the
    *  row's M/S and kebab stay in their column. Track rows ignore it —
@@ -175,6 +184,7 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
   onMenuClick,
   isCollapsed,
   onToggleCollapse,
+  automationLanes,
   indentLevel = 0,
   groupPosition,
   trackIndex,
@@ -1006,6 +1016,26 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
         {/* Header */}
         <div className="track-control-panel__header">
           <div className="track-control-panel__track-name">
+            {automationLanes && (
+              <button
+                type="button"
+                className="track-control-panel__lanes-chevron"
+                data-lanes-chevron
+                data-collapsed={automationLanes.collapsed ? '' : undefined}
+                aria-label={automationLanes.collapsed
+                  ? `Show ${automationLanes.count} automation ${automationLanes.count === 1 ? 'lane' : 'lanes'}`
+                  : 'Hide automation lanes'}
+                aria-expanded={!automationLanes.collapsed}
+                tabIndex={-1}
+                onMouseDown={(e) => e.stopPropagation()}
+                onDoubleClick={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); automationLanes.onToggle(); }}
+              >
+                <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                  <path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+              </button>
+            )}
             <span style={{ position: 'relative' }}>
             <button
               ref={iconButtonRef}

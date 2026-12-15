@@ -114,6 +114,8 @@ export interface TrackLike {
   height?: number;
   /** AUTOMATION LANES (2026-12-15): their room is part of the track's row */
   automationLanes?: ReadonlyArray<{ height?: number; hidden?: boolean }>;
+  /** The track's lanes folded away by its chevron: they take no room */
+  automationLanesCollapsed?: boolean;
   viewMode?: 'waveform' | 'spectrogram' | 'split';
   /** Track folders (v1): a `type: 'folder'` row renders slim, and a
    *  child (carrying `folderId`) of a COLLAPSED folder renders at zero

@@ -13,6 +13,8 @@ function withTrack(
   const next = edit(track);
   if (next === track) return state;
   if (next.automationLanes && next.automationLanes.length === 0) delete next.automationLanes;
+  // No lanes, nothing folded
+  if (!next.automationLanes && next.automationLanesCollapsed) delete next.automationLanesCollapsed;
   if (next.automation && Object.keys(next.automation).length === 0) delete next.automation;
   const tracks = state.tracks.slice();
   tracks[trackIndex] = next;
@@ -53,8 +55,11 @@ export function automationReducer(state: TracksState, action: TracksAction): Tra
       return withTrack(state, trackIndex, (track) => {
         const lanes = track.automationLanes ?? [];
         const id = 1 + lanes.reduce((m, l) => Math.max(m, l.id), 0);
-        // No parameter = an empty lane, picked later in its header
-        return { ...track, automationLanes: [...lanes, param ? { id, param } : { id }] };
+        // No parameter = an empty lane, picked later in its header. A lane
+        // added to a track whose lanes are folded away UNFOLDS them: what
+        // was asked for is seen.
+        const { automationLanesCollapsed: _fold, ...open } = track;
+        return { ...open, automationLanes: [...lanes, param ? { id, param } : { id }] };
       });
     }
     // A parameter the track does not have — an effect's that is not in its
@@ -82,12 +87,41 @@ export function automationReducer(state: TracksState, action: TracksAction): Tra
     }
     case 'SET_AUTOMATION_LANE_HIDDEN': {
       const { trackIndex, laneId, hidden } = action.payload;
-      return withTrack(state, trackIndex, (track) => withLane(track, laneId, (lane) => (!!lane.hidden === hidden ? lane : { ...lane, hidden })));
+      return withTrack(state, trackIndex, (track) => {
+        const out = withLane(track, laneId, (lane) => {
+          if (!!lane.hidden === hidden) return lane;
+          if (hidden) return { ...lane, hidden: true };
+          const { hidden: _was, ...shown } = lane;
+          return shown;
+        });
+        // Showing a lane unfolds the track's lanes, or it would not be seen
+        if (hidden || !out.automationLanesCollapsed || !out.automationLanes?.some((l) => l.id === laneId)) return out;
+        const { automationLanesCollapsed: _fold, ...open } = out;
+        return open;
+      });
     }
     case 'SET_AUTOMATION_LANE_HEIGHT': {
       const { trackIndex, laneId } = action.payload;
       const height = clampLaneHeight(action.payload.height);
       return withTrack(state, trackIndex, (track) => withLane(track, laneId, (lane) => (lane.height === height ? lane : { ...lane, height })));
+    }
+    // THE TRACK'S CHEVRON (2026-12-15, "how can I collapse the lanes to save
+    // height?"): every lane of the track away at once, or back. UNFOLDING
+    // SHOWS EVERY LANE — the ones hidden one by one too — so the chevron
+    // is also the way back to a lane hidden from its own menu.
+    case 'SET_AUTOMATION_LANES_COLLAPSED': {
+      const { trackIndex, collapsed } = action.payload;
+      return withTrack(state, trackIndex, (track) => {
+        const lanes = track.automationLanes;
+        if (!lanes || lanes.length === 0) return track;
+        if (collapsed) return track.automationLanesCollapsed ? track : { ...track, automationLanesCollapsed: true };
+        const anyHidden = lanes.some((l) => l.hidden);
+        if (!track.automationLanesCollapsed && !anyHidden) return track;
+        const { automationLanesCollapsed: _was, ...rest } = track;
+        return anyHidden
+          ? { ...rest, automationLanes: lanes.map((l) => { if (!l.hidden) return l; const { hidden: _h, ...lane } = l; return lane; }) }
+          : rest;
+      });
     }
     // The line's colour in this lane — an edit, as a track's colour is
     case 'SET_AUTOMATION_LANE_COLOR': {

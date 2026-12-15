@@ -989,12 +989,25 @@ export function EditorLayout(props: EditorLayoutProps) {
           // adds an EMPTY lane; its header picks the parameter
           automation={{
             onAdd: (i) => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: i } }),
+            // Hide / Show automation lanes: the header's chevron as menu items
+            lanes: state.tracks.map((t) => {
+              const lanes = t.automationLanes ?? [];
+              if (lanes.length === 0) return undefined;
+              return { count: lanes.length, collapsed: !!t.automationLanesCollapsed, hidden: lanes.filter((l) => l.hidden).length };
+            }),
+            onLanesShown: (i, shown) => dispatch({ type: 'SET_AUTOMATION_LANES_COLLAPSED', payload: { trackIndex: i, collapsed: !shown } }),
           }}
           // AUTOMATION LANES (2026-12-15): THE EXTENDED TRACK HEADER — each
           // track's visible lanes are rows of its header's own card; the
           // panel draws the card, this gives each row its controls
+          // EACH LANE RESIZES by its bottom edge (44–400, the reducer's
+          // clamp); a double-click on the edge puts it back to 64. The
+          // view: not on the undo chain.
+          onLaneResize={(i, laneId, height) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: i, laneId: Number(laneId), height } })}
+          onLaneResizeReset={(i, laneId) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: i, laneId: Number(laneId), height: AUTOMATION_LANE_DEFAULT_HEIGHT } })}
           trackLanes={state.tracks.map((t, i) => {
-            const shown = (t.automationLanes ?? []).filter((l) => !l.hidden);
+            // Folded away by the header's chevron: no rows, the header alone
+            const shown = t.automationLanesCollapsed ? [] : (t.automationLanes ?? []).filter((l) => !l.hidden);
             if (shown.length === 0) return undefined;
             // Volume, Pan, then each of this track's effects' parameters
             const options = automationParamOptions(t);
@@ -1244,6 +1257,17 @@ export function EditorLayout(props: EditorLayoutProps) {
             return (
               <MeteredTrackControlPanel
                 key={track.id}
+                // THE LANES CHEVRON (2026-12-15): a track with automation
+                // lanes folds them away, and brings every one back, from
+                // its header. Folded = the flag, or every lane hidden.
+                automationLanes={track.automationLanes && track.automationLanes.length > 0 ? {
+                  count: track.automationLanes.length,
+                  collapsed: !!track.automationLanesCollapsed || track.automationLanes.every((l) => l.hidden),
+                  onToggle: () => dispatch({
+                    type: 'SET_AUTOMATION_LANES_COLLAPSED',
+                    payload: { trackIndex: index, collapsed: !(track.automationLanesCollapsed || track.automationLanes!.every((l) => l.hidden)) },
+                  }),
+                } : undefined}
                 trackName={track.name}
                 trackType={trackType}
                 icon={track.icon as any} // justified: Track.icon is a loose string; TrackControlPanel narrows to IconName at render
@@ -1625,7 +1649,7 @@ export function EditorLayout(props: EditorLayoutProps) {
                   id: track.id.toString(),
                   height: effectiveTrackHeight(state.tracks, index, 114),
                   naturalHeight: track.type === 'folder' ? FOLDER_ROW_HEIGHT : (track.height || 114) + laneStackHeight(track),
-                  lanes: track.type === 'folder' ? undefined : (track.automationLanes ?? [])
+                  lanes: track.type === 'folder' || track.automationLanesCollapsed ? undefined : (track.automationLanes ?? [])
                     .filter((l) => !l.hidden)
                     .map((l) => {
                       // An effect parameter's lane: its own range, the maximum at the top
