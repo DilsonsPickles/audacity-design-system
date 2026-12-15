@@ -46,8 +46,8 @@ With them, they are two clearly labelled tools.
 
 ## Goals
 
-- Timeline volume automation on any audio track and on the master, heard in
-  playback and export.
+- Timeline automation on any audio track and on the master, added per
+  parameter from the track header, heard in playback and export.
 - The clip envelope workflow unchanged: same tool, same gestures, same
   meaning, never armed by anything else.
 - Lanes read as part of their track: same three columns (header, canvas,
@@ -56,7 +56,7 @@ With them, they are two clearly labelled tools.
 
 ## Non-goals (v1)
 
-- Automating anything but volume. See **DECIDE 5**.
+- Automating effect parameters (the picker is built to take them later). See **DECIDE 5**.
 - Automation recording modes (touch, latch, write).
 - Automation on label, MIDI or group (folder) rows.
 - Converting between clip envelopes and lane automation.
@@ -92,20 +92,47 @@ header in the header column, the line in the canvas, and the lane's dB scale
 in the vertical ruler column (`EnvelopeDbRuler`, already built for the
 master).
 
-**DECIDE 1 — the way in.** Options:
-- (a) an automation toggle on the track header (an "A" or the envelope glyph
-  beside M / S);
-- (b) a **Show automation ▸ Volume** item in the track's menu;
-- (c) both.
+**Decided — the way in (2026-12-15, the user's original idea):** the track
+header has an **Add automation** action. It opens a **parameter picker**, and
+picking a parameter adds a lane for it under the track. A track can have
+several lanes, **one per parameter**.
 
-**Proposal:** (c). The menu is the door that scales to more parameters later.
-The toggle is the quick one, and it shows a lit state when a lane is open or a
-track has automation. A track with automation and its lane hidden should still
-say so (a lit toggle, or a dot), the way the master's "automation is on" strip
-does now.
+What follows from that:
+- **The picker** lists the track's automatable parameters, grouped: the
+  track's own (Volume, Pan), then each effect in its chain with its
+  parameters, when effects become automatable (DECIDE 5). A parameter that
+  already has a lane is shown checked, and picking it again reveals or
+  focuses that lane rather than adding a second one.
+- **Removing a lane:** from the lane header (its menu: *Remove lane* — with a
+  confirmation, or an undoable step, if the lane has points), and by
+  unticking it in the picker. **Proposal:** removing deletes the automation
+  and is undoable; *hiding* a lane keeps it. These are two different actions
+  and both need to exist.
+- **Hiding and showing:** a track whose lanes are hidden still shows that it
+  has automation (a lit state on the Add automation control, or a count), and
+  the picker is how you get them back. **Proposal:** the track menu also has
+  **Show automation / Hide automation** for all of a track's lanes at once.
+- **Lane order:** in the order added. **Proposal:** draggable within the
+  track later, not in v1.
+- **The master** gets the same action on its header. Its picker lists Volume
+  in v1, then the master effects' parameters when those are automatable.
 
-**Lane header:** parameter name ("Volume"), the current value at the playhead,
-and a **bypass** (play the track as if it had no automation, without deleting
+**DECIDE 1 — where the action sits on the header.** The header is tight. At
+the collapsed height a track is one row (name · M · S · ⋯) and the master one
+row (name · M · fx · ⋯). Options:
+- (a) a small button in the header row beside fx / the Effects button, at
+  every height (as the master's fx is);
+- (b) only in the track's ⋯ menu (*Add automation ▸ Volume, Pan, …*), the
+  picker being a submenu;
+- (c) a button on taller headers and the menu item at every height.
+
+**Proposal:** (c). The menu works at every height and is the keyboard and
+screen-reader route. The button is the visible, discoverable one wherever
+there is room for it. The picker is the same list in both: a flyout from the
+button, a submenu in the menu.
+
+**Lane header:** parameter name ("Volume", "Pan"), the current value at the
+playhead, a menu (Remove lane, Hide lane), and a **bypass** (play the track as if it had no automation, without deleting
 any). Its own height, resized like a track's. It collapses with its track and
 hides inside a collapsed group.
 
@@ -123,7 +150,7 @@ line parks the playhead, as on a track.
 
 ## The track's volume control and the automation
 
-**DECIDE 3 — what the header's volume slider does once a lane has points.**
+**DECIDE 3 — what the header's control does once its parameter has a lane with points** (the volume slider for Volume, the pan knob for Pan).
 Options:
 - (a) **read only:** during playback the slider follows the automation and is
   dimmed while automation is on; to change the level, edit the line;
@@ -151,11 +178,18 @@ it is a second number on every track.
 
 ## Parameters
 
-**DECIDE 5 — v1's parameters.** **Proposal:** volume only, on audio tracks
-and the master. Pan is the obvious second lane and reuses everything, but it
-needs its own scale and its own engine node. Effect parameters need the
-effects to be a real per-track chain the engine can address by parameter.
-That is a separate project.
+**DECIDE 5 — what the picker offers in v1.** The picker makes parameters a
+list, so the question is how long it is on day one. Options:
+- (a) Volume only, the picker shown anyway so the model is in place;
+- (b) Volume and Pan;
+- (c) Volume, Pan and effect parameters.
+
+**Proposal:** (b). Volume and pan are the track's own controls and reuse
+the lane, scale and engine work almost entirely; pan needs its own ruler
+scale (L–C–R) and its own engine node. Effect parameters (c) need the
+effects to be a real per-track chain the engine can address by parameter,
+plus a scale per parameter type. That is a project of its own, and the picker
+is built so it can grow into it without changing.
 
 ## Navigation, focus and selection
 
@@ -241,8 +275,9 @@ row-height work is deferred until tracks get lanes.
 1. **Decouple the master now:** take master automation off the Clip envelope
    tool. Either pull the lane's editing out of this branch, or make the
    master lane always editable as a stand-in. Nothing ships that arms both.
-2. **Lane component + the master's lane:** lane header (name, value,
-   bypass), always-editable line, `EnvelopeDbRuler`, hidden-automation sign.
+2. **Lane component + the master's lane:** Add automation and its picker on
+   the master's header, lane header (name, value, menu, bypass),
+   always-editable line, `EnvelopeDbRuler`, hidden-automation sign.
 3. **Engine:** per-track gain automation (generalise the master's scheduling),
    mixdown.
 4. **Track lanes:** the row-height rule in core, the three columns, hit-testing,
@@ -254,7 +289,7 @@ row-height work is deferred until tracks get lanes.
 
 - The lane header's exact look and heights, within the track header's
   family.
-- The automation toggle's glyph and lit state.
+- The Add automation control's glyph and its "has hidden automation" state.
 - Lane default height and limits (proposal: the master row's 64 default, 58
   minimum).
 - Status-bar lines for the lane and its controls.
