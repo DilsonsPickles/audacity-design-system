@@ -1,0 +1,98 @@
+/**
+ * The master volume automation: one line of points over the whole
+ * project, in ABSOLUTE PROJECT SECONDS. Linear in dB between points; the
+ * first value held before the first point, the last after the last; no
+ * points = 0 dB. A −∞ point is silence: a dB line to −∞ is undefined, so
+ * a segment with a −∞ end is interpolated in linear gain toward 0.
+ *
+ * Shared by playback (planMasterRamps → the master gain's schedule) and
+ * mixdown (applyMasterAutomation on the rendered channels), so the two
+ * hear one curve.
+ */
+
+export interface MasterPoint {
+  time: number;
+  db: number;
+}
+
+export interface MasterRamp {
+  /** Song time, seconds. */
+  time: number;
+  /** Linear gain. */
+  gain: number;
+}
+
+const dbToGain = (db: number): number => (db === -Infinity ? 0 : 10 ** (db / 20));
+
+function sorted(points: MasterPoint[]): MasterPoint[] {
+  for (let i = 1; i < points.length; i++) {
+    if (points[i].time < points[i - 1].time) return [...points].sort((a, b) => a.time - b.time);
+  }
+  return points;
+}
+
+function gainBetween(a: MasterPoint, b: MasterPoint, time: number): number {
+  const span = b.time - a.time;
+  const f = span <= 0 ? 1 : (time - a.time) / span;
+  if (a.db === -Infinity || b.db === -Infinity) {
+    const ga = dbToGain(a.db);
+    const gb = dbToGain(b.db);
+    return ga + (gb - ga) * f;
+  }
+  return dbToGain(a.db + (b.db - a.db) * f);
+}
+
+function gainIn(points: MasterPoint[], time: number): number {
+  if (points.length === 0) return 1;
+  if (time <= points[0].time) return dbToGain(points[0].db);
+  const last = points[points.length - 1];
+  if (time >= last.time) return dbToGain(last.db);
+  // The segment holding `time` (binary search — playback asks per ramp,
+  // mixdown per sample).
+  let lo = 0;
+  let hi = points.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (points[mid].time <= time) lo = mid;
+    else hi = mid;
+  }
+  return gainBetween(points[lo], points[hi], time);
+}
+
+/** The curve's linear gain at a project time. */
+export function masterGainAt(points: MasterPoint[], time: number): number {
+  return gainIn(sorted(points), time);
+}
+
+/**
+ * The breakpoints of [from, to]: the curve's value at `from`, every point
+ * strictly inside, and its value at `to`. Playback ramps between them; a
+ * loop passes its end as `to`.
+ */
+export function planMasterRamps(points: MasterPoint[], from: number, to: number): MasterRamp[] {
+  const pts = sorted(points);
+  const ramps: MasterRamp[] = [{ time: from, gain: gainIn(pts, from) }];
+  for (const p of pts) {
+    if (p.time > from && p.time < to) ramps.push({ time: p.time, gain: dbToGain(p.db) });
+  }
+  if (to > from) ramps.push({ time: to, gain: gainIn(pts, to) });
+  return ramps;
+}
+
+/** Multiplies rendered channels by the curve, in place; sample i is at i / sampleRate. */
+export function applyMasterAutomation(
+  channels: Float32Array[],
+  sampleRate: number,
+  points: MasterPoint[],
+): void {
+  if (points.length === 0) return;
+  const pts = sorted(points);
+  const length = channels.reduce((n, ch) => Math.max(n, ch.length), 0);
+  for (let i = 0; i < length; i++) {
+    const g = gainIn(pts, i / sampleRate);
+    if (g === 1) continue;
+    for (const ch of channels) {
+      if (i < ch.length) ch[i] *= g;
+    }
+  }
+}
