@@ -4,9 +4,19 @@ Status: draft for review, 2026-12-15. Supersedes the "lane" half of
 `2026-12-14-master-track-row-design.md`; the master row's header, mute, fx,
 meter and engine gain stand.
 
-Open decisions are marked **DECIDE**. Where I lean one way, it says
-**Proposal**, with the reason. Nothing marked DECIDE should be built
-until it is decided.
+**Every DECIDE below is now PICKED (2026-12-15, "just pick something and we
+can revisit once we see it"):** each takes its **Proposal**, to be revisited
+once it can be seen and used. The picks, in one place:
+
+| | Pick |
+|---|---|
+| 0 | Timeline automation on audio tracks **and** the master |
+| 1 | *Add automation ▸* in the track's ⋯ menu at every height; a button on taller headers |
+| 2 | Lanes always editable, the clip envelope's gestures, no tool |
+| 3 | The header control follows the automation and is dimmed while a lane has points |
+| 4 | Never follows clip moves; follows time-range edits (built after the lanes) |
+| 5 | Volume and Pan |
+| 6 | A range carries the automation of the tracks it spans (built after the lanes) |
 
 ## Intent
 
