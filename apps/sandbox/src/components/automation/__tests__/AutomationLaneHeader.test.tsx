@@ -7,6 +7,10 @@ import { AutomationLaneHeader } from '../AutomationLaneHeader';
 afterEach(cleanup);
 
 const wrap = (ui: React.ReactElement) => render(<PreferencesProvider><ThemeProvider>{ui}</ThemeProvider></PreferencesProvider>);
+/** The parameter Dropdown's trigger, and an option of its open list (portalled to the body) */
+const trigger = (c: HTMLElement) => c.querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement;
+const option = (label: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>('.dropdown__menu [role="option"]')).find((o) => o.textContent?.trim() === label)!;
 const item = (label: string) =>
   Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item')).find((i) => i.textContent?.includes(label))!;
 
@@ -36,24 +40,23 @@ describe('an automation lane\'s header (2026-12-15)', () => {
     expect(onRemove).toHaveBeenCalled();
   });
 
-  it('its name is a picker: the lane can show another parameter', () => {
+  it('its parameter is a Dropdown: the lane can show another parameter', () => {
     const { container, onParamChange } = header();
-    const picker = container.querySelector('button[data-automation-lane-param]') as HTMLElement;
-    expect(picker.textContent).toContain('Volume');
-    expect(picker.getAttribute('aria-haspopup')).toBe('menu');
-    fireEvent.click(picker);
-    fireEvent.click(item('Pan'));
+    expect(trigger(container).textContent).toContain('Volume');
+    expect(trigger(container).getAttribute('aria-haspopup')).toBe('listbox');
+    fireEvent.click(trigger(container));
+    expect(option('Volume').getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(option('Pan'));
     expect(onParamChange).toHaveBeenCalledWith('pan');
   });
 
-  it('an empty lane asks for its parameter', () => {
+  it('an empty lane\'s Dropdown asks for its parameter', () => {
     const onParamChange = vi.fn();
     const { container } = wrap(<AutomationLaneHeader height={64} onHide={vi.fn()} onRemove={vi.fn()} onParamChange={onParamChange} />);
     expect(container.querySelector('[data-automation-lane-header="empty"]')).not.toBeNull();
-    const picker = container.querySelector('button[data-automation-lane-param]') as HTMLElement;
-    expect(picker.textContent).toContain('Choose parameter');
-    fireEvent.click(picker);
-    fireEvent.click(item('Volume'));
+    expect(trigger(container).textContent).toContain('Choose parameter');
+    fireEvent.click(trigger(container));
+    fireEvent.click(option('Volume'));
     expect(onParamChange).toHaveBeenCalledWith('volume');
   });
 });

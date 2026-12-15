@@ -2908,8 +2908,19 @@ describe('Focus routing', () => {
 // and the canvas, shown from Tracks › Show master track or the Add new
 // flyout; hidden automation still plays and says so.
 // ---------------------------------------------------------------------------
+/** A lane header's parameter Dropdown: open it and pick an option (its list
+ *  is portalled to the body) */
+async function pickLaneParam(header: HTMLElement, param: string): Promise<void> {
+  fireEvent.click(header.querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement);
+  await clickWhenReady(() => {
+    const option = Array.from(document.querySelectorAll<HTMLElement>('.dropdown__menu [role="option"]')).find((o) => o.textContent?.trim() === param);
+    if (!option) throw new Error(`no "${param}" in the lane's parameter dropdown`);
+    return option;
+  });
+}
+
 /** AUTOMATION LANES: the track menu's Add automation lane adds an EMPTY lane;
- *  its header's picker ("Choose parameter ▾") gives it a parameter */
+ *  its header's Dropdown ("Choose parameter") gives it a parameter */
 async function addLane(container: HTMLElement, trackIndex: number, param?: string): Promise<void> {
   const before = container.querySelectorAll(`[data-automation-lane][data-track-index="${trackIndex}"]`).length;
   fireEvent.click(trackMenuButton(container, trackIndex));
@@ -2917,8 +2928,7 @@ async function addLane(container: HTMLElement, trackIndex: number, param?: strin
   await waitFor(() => expect(container.querySelectorAll(`[data-automation-lane][data-track-index="${trackIndex}"]`).length).toBe(before + 1));
   if (!param) return;
   const empty = container.querySelector(`[data-track-row-with-lanes="${trackIndex}"] [data-automation-lane-header="empty"]`) as HTMLElement;
-  fireEvent.click(empty.querySelector('button[data-automation-lane-param]') as HTMLElement);
-  await clickWhenReady(() => menuItem(container, param));
+  await pickLaneParam(empty, param);
   await waitFor(() => expect(container.querySelector(`[data-track-row-with-lanes="${trackIndex}"] [data-automation-lane-header="empty"]`)).toBeNull());
 }
 
@@ -2937,8 +2947,7 @@ describe('automation lanes (2026-12-15)', () => {
     expect(container.querySelector('[data-automation-lane-header="empty"]')?.textContent).toContain('Choose parameter');
     expect(container.querySelectorAll('[data-ruler-lane]')).toHaveLength(1);
     expect(container.querySelector('[data-ruler-lane] [data-envelope-db-ruler]')).toBeNull();
-    fireEvent.click(container.querySelector('[data-automation-lane-header="empty"] button[data-automation-lane-param]') as HTMLElement);
-    await clickWhenReady(() => menuItem(container, 'Volume'));
+    await pickLaneParam(container.querySelector('[data-automation-lane-header="empty"]') as HTMLElement, 'Volume');
     // The canvas lane, its header in the header column, its dB ruler
     const lane = await waitFor(() => {
       const el = container.querySelector('[data-automation-lane="volume"][data-track-index="0"]');
@@ -2985,10 +2994,9 @@ describe('a track takes as many lanes as you like (2026-12-15)', () => {
     fireEvent.mouseUp(document, { clientX: 300, clientY: zeroDbY });
     await waitFor(() => expect(lanesOf0()[2].querySelectorAll('svg circle').length).toBeGreaterThan(0));
     expect(lanesOf0()[1].querySelectorAll('svg circle').length).toBe(0);
-    // The Pan lane's picker points it at Volume: it shows that curve too
+    // The Pan lane's Dropdown points it at Volume: it shows that curve too
     const panHeader = container.querySelectorAll('[data-track-row-with-lanes="0"] [data-automation-lane-header]')[1] as HTMLElement;
-    fireEvent.click(panHeader.querySelector('button[data-automation-lane-param]') as HTMLElement);
-    await clickWhenReady(() => menuItem(container, 'Volume'));
+    await pickLaneParam(panHeader, 'Volume');
     await waitFor(() => expect(lanesOf0()[1].getAttribute('data-automation-lane')).toBe('volume'));
     await waitFor(() => expect(lanesOf0()[1].querySelectorAll('svg circle').length).toBeGreaterThan(0));
   });
