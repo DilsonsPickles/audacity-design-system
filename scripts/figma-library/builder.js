@@ -53,6 +53,7 @@ const textStyle = (size, wt) => { const name = 'Body/' + size + (wt > 400 ? ' ' 
 // Nodes
 const layout = (n, node) => { node.layoutMode = n.dir === 'V' ? 'VERTICAL' : 'HORIZONTAL'; node.minWidth = null; node.resize(n.w, n.h);
   node.primaryAxisSizingMode = 'FIXED'; node.counterAxisSizingMode = 'FIXED'; node.clipsContent = false;
+  node.strokesIncludedInLayout = false; // extract.py already adds the border to the padding
   node.counterAxisAlignItems = n.al === 'flex-start' ? 'MIN' : n.al === 'flex-end' ? 'MAX' : 'CENTER';
   node.primaryAxisAlignItems = { center: 'CENTER', 'space-between': 'SPACE_BETWEEN', 'flex-end': 'MAX' }[n.ju] || 'MIN';
   node.itemSpacing = n.gap || 0; [node.paddingTop, node.paddingRight, node.paddingBottom, node.paddingLeft] = n.pad || [0, 0, 0, 0];
