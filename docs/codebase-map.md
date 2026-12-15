@@ -25,6 +25,8 @@ For background on any section, follow the deep-dive doc links at the bottom.
 | `@audacity-ui/docs` | `apps/docs/` | Storybook component documentation site |
 | `@audacity-ui/static-smoke` | `apps/static-smoke/` | Standalone-render regression page for smoke-testing component output without the full app |
 
+The Figma component library is generated from `packages/components` by `scripts/figma-library/` — see its README.
+
 ---
 
 ## Where State Lives (`apps/sandbox/src/contexts/`)

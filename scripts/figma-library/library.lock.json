@@ -1,0 +1,21 @@
+{
+ "commit": "6b47dc7",
+ "units": {
+  "icon:caret-down": "6a742258c5b3",
+  "icon:check": "4ace3bcdc5f4",
+  "icon:loop": "88e6f3eb53bf",
+  "icon:menu": "832cb90bdf34",
+  "icon:plus": "d37e24e8c091",
+  "icon:star": "c9a4d988e73d",
+  "icon:track-fit-height": "a62eddba2ad5",
+  "set:Button": "e976cf218b7e",
+  "set:Checkbox": "43266f3d953a",
+  "set:Dropdown": "40f53dac21bd",
+  "set:GhostButton": "f2ddb9676661",
+  "set:GhostButton / Solid": "50ace5e801bf",
+  "set:Radio": "0c7b2adc3b61",
+  "set:TextInput": "8d33c91057e2",
+  "set:ToggleButton": "654596076286",
+  "set:ToggleToolButton": "a250875cfc23"
+ }
+}
