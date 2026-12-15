@@ -2901,3 +2901,101 @@ describe('Focus routing', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// THE MASTER ROW (2026-12-15): pinned under the tracks in the header column
+// and the canvas, shown from Tracks › Show master track or the Add new
+// flyout; hidden automation still plays and says so.
+// ---------------------------------------------------------------------------
+describe('the master row', () => {
+  const masterHeader = (c: HTMLElement) => c.querySelector('[data-master-header]');
+  const masterLane = (c: HTMLElement) => c.querySelector('[data-master-lane]');
+  const strip = (c: HTMLElement) => c.querySelector('[data-master-automation-strip]');
+
+  it('Tracks › Show master track shows it under the tracks, and again hides it', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    expect(masterHeader(container)).toBeNull();
+    await runFromPalette('Show master track');
+    await waitFor(() => expect(masterHeader(container)).toBeTruthy());
+    expect(masterLane(container)).toBeTruthy();
+    // Pinned under the scrolling list, not in it
+    expect(masterHeader(container)!.closest('.track-control-side-panel__list')).toBeNull();
+    expect(masterHeader(container)!.closest('.track-control-side-panel__footer')).toBeTruthy();
+    await runFromPalette('Show master track');
+    await waitFor(() => expect(masterHeader(container)).toBeNull());
+    expect(masterLane(container)).toBeNull();
+  });
+
+  it('the Add new flyout\'s checkbox shows it and says whether it is shown', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    fireEvent.click(container.querySelector('.track-control-side-panel__header button') as HTMLElement);
+    const box = await waitFor(() => {
+      const el = container.querySelector('[data-show-master-track] input[type="checkbox"], [data-show-master-track] [role="checkbox"]');
+      if (!el) throw new Error('no checkbox yet');
+      return el as HTMLElement;
+    });
+    const checked = () => {
+      const el = container.querySelector('[data-show-master-track] input[type="checkbox"], [data-show-master-track] [role="checkbox"]') as HTMLInputElement;
+      return el.checked ?? el.getAttribute('aria-checked') === 'true';
+    };
+    expect(checked()).toBe(false);
+    fireEvent.click(box);
+    await waitFor(() => expect(masterHeader(container)).toBeTruthy());
+    expect(checked()).toBe(true);
+  });
+
+  it('hidden with automation, a strip says so and shows it again', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await runFromPalette('Show master track');
+    await waitFor(() => expect(masterLane(container)).toBeTruthy());
+    expect(strip(container)).toBeNull();
+    // The Envelope tool on: a click on the lane's line adds a point
+    fireEvent.click(container.querySelector('[aria-label="Clip envelope"]') as HTMLElement);
+    const editor = await waitFor(() => {
+      const el = container.querySelector('[data-master-lane-editor] > div');
+      if (!el) throw new Error('lane not editable yet');
+      return el as HTMLElement;
+    });
+    const height = parseFloat((masterLane(container) as HTMLElement).style.height);
+    const zeroDbY = (height - 3) - ((60 / 72) ** 3) * (height - 3);
+    fireEvent.mouseDown(editor, { clientX: 300, clientY: zeroDbY });
+    fireEvent.mouseUp(document, { clientX: 300, clientY: zeroDbY });
+    await waitFor(() => expect(container.querySelectorAll('[data-master-lane] svg circle').length).toBeGreaterThan(0));
+    // Hidden: no row, the strip instead
+    await runFromPalette('Show master track');
+    await waitFor(() => expect(strip(container)).toBeTruthy());
+    expect(masterLane(container)).toBeNull();
+    fireEvent.click(strip(container)!.querySelector('button') as HTMLElement);
+    await waitFor(() => expect(masterHeader(container)).toBeTruthy());
+  });
+
+  it('is never a track: the track commands neither land on it nor count it', async () => {
+    const rendered = renderApp();
+    const { container, getByText } = rendered;
+    await gotoProject(rendered);
+    await generateTracks(container, getByText);
+    const tracks = trackPanels(container).length;
+    expect(tracks).toBeGreaterThan(1);
+    await runFromPalette('Show master track');
+    await waitFor(() => expect(masterHeader(container)).toBeTruthy());
+    expect(container.querySelectorAll('[data-track-panel-index]').length).toBe(tracks);
+    expect(masterHeader(container)!.closest('[data-track-panel-index]')).toBeNull();
+    // Delete the last track: the master row stays
+    fireEvent.click(trackMenuButton(container, tracks - 1));
+    await clickWhenReady(() => menuItem(container, 'Delete'));
+    const overlay = await waitFor(() => {
+      const el = container.querySelector('.dialog-overlay');
+      if (!el) throw new Error('delete-confirm dialog did not open');
+      return el as HTMLElement;
+    });
+    fireEvent.click(within(overlay).getByText('Delete'));
+    await waitFor(() => expect(trackPanels(container).length).toBe(tracks - 1));
+    expect(masterHeader(container)).toBeTruthy();
+  });
+});

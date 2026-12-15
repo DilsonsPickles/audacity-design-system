@@ -55,6 +55,9 @@ export interface AddTrackFlyoutProps {
    * Optional CSS class name
    */
   className?: string;
+
+  /** Content under the track types, after a divider (the master row's checkbox) */
+  footer?: React.ReactNode;
 }
 
 /**
@@ -71,6 +74,7 @@ export const AddTrackFlyout: React.FC<AddTrackFlyoutProps> = ({
   autoFocus = false,
   triggerRef,
   className = '',
+  footer,
 }) => {
   const flyoutRef = React.useRef<HTMLDivElement>(null);
   const firstOptionRef = React.useRef<HTMLButtonElement>(null);
@@ -258,6 +262,7 @@ export const AddTrackFlyout: React.FC<AddTrackFlyoutProps> = ({
           </button>
         ))}
       </div>
+      {footer && <div className="add-track-flyout__footer">{footer}</div>}
     </div>
   );
 };

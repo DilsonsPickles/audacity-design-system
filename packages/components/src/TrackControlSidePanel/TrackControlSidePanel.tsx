@@ -75,6 +75,15 @@ export interface TrackControlSidePanelProps {
   children: ReactElement<TrackControlPanelProps> | ReactElement<TrackControlPanelProps>[];
 
   /**
+   * Content pinned under the scrolling list, outside it — the master
+   * row's header (2026-12-15). Not a track: it takes no track index.
+   */
+  footer?: React.ReactNode;
+
+  /** Content for the Add new flyout's foot (the master row's checkbox) */
+  addTrackFlyoutFooter?: React.ReactNode;
+
+  /**
    * Whether the panel is resizable
    */
   resizable?: boolean;
@@ -308,6 +317,8 @@ export const TRACK_SAMPLE_RATES: readonly number[] = [
 ];
 
 export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
+  footer,
+  addTrackFlyoutFooter,
   children,
   dragPreview,
   groupLayout,
@@ -1263,6 +1274,8 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
         })()}
       </ContextMenu>
 
+      {footer && <div className="track-control-side-panel__footer">{footer}</div>}
+
       {/* Add Track Flyout */}
       <AddTrackFlyout
         isOpen={addTrackFlyoutOpen}
@@ -1271,6 +1284,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
         showMidiOption={showMidiOption}
         autoFocus={addTrackFlyoutAutoFocus}
         triggerRef={addButtonElementRef}
+        footer={addTrackFlyoutFooter}
         onSelectTrackType={(type: TrackType) => {
           onAddTrackType?.(type);
           // Don't close flyout - let user click outside or press Escape

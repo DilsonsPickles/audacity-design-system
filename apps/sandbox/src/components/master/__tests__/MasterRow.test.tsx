@@ -1,0 +1,100 @@
+/** The master row's parts: the lane that edits the automation, the header, the strip. */
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { render, cleanup, fireEvent } from '@testing-library/react';
+import { PreferencesProvider, ThemeProvider } from '@audacity-ui/components';
+import { MasterLane } from '../MasterLane';
+import { MasterTrackHeader } from '../MasterTrackHeader';
+import { MasterAutomationStrip } from '../MasterAutomationStrip';
+
+afterEach(cleanup);
+
+const wrap = (ui: React.ReactElement) => render(<PreferencesProvider><ThemeProvider>{ui}</ThemeProvider></PreferencesProvider>);
+
+// The envelope's 0 dB line in a 114px lane (the layer's own curve:
+// 111 usable px, 0 dB at (60/72)³ of the way up)
+const ZERO_DB_Y = 111 - ((60 / 72) ** 3) * 111;
+const lane = (over: Partial<React.ComponentProps<typeof MasterLane>> = {}) => {
+  const props: React.ComponentProps<typeof MasterLane> = {
+    points: [], onPointsChange: vi.fn(), envelopeMode: true, pixelsPerSecond: 100,
+    contentWidth: 2000, scrollLeft: 0, height: 114, playheadPosition: 0, ...over,
+  };
+  return { props, ...wrap(<MasterLane {...props} />) };
+};
+
+describe('the master lane', () => {
+  it('with the Envelope tool on, a click on the line adds a point in project seconds', () => {
+    const { props, container } = lane();
+    const layer = container.querySelector('[data-master-lane-editor] > div') as HTMLElement;
+    fireEvent.mouseDown(layer, { clientX: 500, clientY: ZERO_DB_Y });
+    fireEvent.mouseUp(document, { clientX: 500, clientY: ZERO_DB_Y });
+    expect(props.onPointsChange).toHaveBeenCalledTimes(1);
+    const [[points]] = (props.onPointsChange as ReturnType<typeof vi.fn>).mock.calls;
+    expect(points).toHaveLength(1);
+    expect(points[0].time).toBeCloseTo(5, 3);
+    expect(points[0].db).toBeCloseTo(0, 0);
+  });
+
+  it('with the tool off, it draws the line and edits nothing', () => {
+    const { container } = lane({ envelopeMode: false, points: [{ time: 1, db: -6 }] });
+    expect(container.querySelector('[data-master-lane-editor]')).toBeNull();
+    expect(container.querySelector('[data-master-lane] svg')).toBeTruthy();
+  });
+
+  it('moves with the canvas scroll', () => {
+    const { container } = lane({ scrollLeft: 300 });
+    const content = container.querySelector('[data-master-lane-content]') as HTMLElement;
+    expect(content.style.transform).toBe('translateX(-300px)');
+  });
+});
+
+describe('the master header', () => {
+  const header = (over: Partial<React.ComponentProps<typeof MasterTrackHeader>> = {}) => {
+    const props: React.ComponentProps<typeof MasterTrackHeader> = {
+      volume: 0.5, onVolumeChange: vi.fn(), level: 0, height: 114,
+      onOpenEffects: vi.fn(), onCollapse: vi.fn(), onExpand: vi.fn(), onResetHeight: vi.fn(), onHide: vi.fn(), ...over,
+    };
+    return { props, ...wrap(<MasterTrackHeader {...props} />) };
+  };
+
+  it('is named Master and carries no track index', () => {
+    const { container } = header();
+    const el = container.querySelector('[data-master-header]') as HTMLElement;
+    expect(el.textContent).toContain('Master');
+    expect(container.querySelector('[data-track-panel-index]')).toBeNull();
+  });
+
+  it('its menu has Track height and Hide master track; Hide hides', () => {
+    const { props, container } = header();
+    fireEvent.click(container.querySelector('[data-master-menu-button]') as HTMLElement);
+    const labels = Array.from(document.querySelectorAll('.context-menu-item-label')).map((l) => l.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['Track height', 'Hide master track']));
+    const hide = Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item')).find((i) => i.textContent?.includes('Hide master track'))!;
+    fireEvent.click(hide);
+    expect(props.onHide).toHaveBeenCalled();
+  });
+
+  it('its volume slider shows the master volume and reports a change', () => {
+    const { props, container } = header({ volume: 0.5 });
+    const slider = container.querySelector('[data-master-header] [role="slider"], [data-master-header] input[type="range"]') as HTMLElement;
+    expect(slider.getAttribute('aria-valuenow') ?? (slider as HTMLInputElement).value).toBe('50');
+    fireEvent.change(slider, { target: { value: '60' } });
+    expect(props.onVolumeChange).toHaveBeenLastCalledWith(0.6);
+  });
+
+  it('Effects opens the effects panel', () => {
+    const { props, container } = header();
+    fireEvent.click(container.querySelector('[data-master-effects] button') as HTMLElement);
+    expect(props.onOpenEffects).toHaveBeenCalled();
+  });
+});
+
+describe('the hidden-automation strip', () => {
+  it('says the automation is on, and Show shows the row', () => {
+    const onShow = vi.fn();
+    const { container } = wrap(<MasterAutomationStrip onShow={onShow} />);
+    const strip = container.querySelector('[data-master-automation-strip]') as HTMLElement;
+    expect(strip.textContent).toContain('Master volume automation is on');
+    fireEvent.click(strip.querySelector('button') as HTMLElement);
+    expect(onShow).toHaveBeenCalled();
+  });
+});

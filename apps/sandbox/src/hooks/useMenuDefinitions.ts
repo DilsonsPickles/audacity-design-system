@@ -241,6 +241,8 @@ export function useMenuDefinitions(options: UseMenuDefinitionsOptions): Record<s
     showQuickFadeHandles,
     onToggleQuickFadeHandles: () => setShowQuickFadeHandles(!showQuickFadeHandles),
     onGroupSelectedTracks: () => dispatch({ type: 'GROUP_SELECTED_TRACKS' }),
+    showMasterTrack: state.showMasterTrack,
+    onToggleMasterTrack: () => dispatch({ type: 'SET_SHOW_MASTER_TRACK', payload: !state.showMasterTrack }),
     pianoRollOpen: state.pianoRollOpen,
     onTogglePianoRoll: handleTogglePianoRoll,
     rollInTimeEnabled,

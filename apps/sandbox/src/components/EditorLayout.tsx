@@ -1,4 +1,6 @@
 import { computeGroupLayout, GROUP_END_PAD, FOLDER_ROW_HEIGHT } from '@audacity-ui/core';
+import { LabeledCheckbox } from '@audacity-ui/components';
+import { MasterHeaderSlot, MasterLaneSlot, type MasterVolumeProps } from './master/MasterRowSlots';
 import React from 'react';
 import * as Tone from 'tone';
 import type { SpectralSelection } from '../contexts/SpectralSelectionContext';
@@ -64,6 +66,8 @@ import {
 } from '../utils/focusRouting';
 
 export interface EditorLayoutProps {
+  /** The master volume and meter, for the master row's header (2026-12-15) */
+  master?: MasterVolumeProps;
   /** The TOOLBAR DOCKS on the panel docks' inner edges, between each panel
    *  dock and the canvas (2026-11-10, "I should be able to put the vertical
    *  meters on the left of a panel"): the host's, drawn here so they sit
@@ -232,6 +236,7 @@ export function EditorLayout(props: EditorLayoutProps) {
   const {
     innerLeftToolbarDock,
     innerRightToolbarDock,
+    master,
     activeMenuItem,
     trackMenuTriggerRef,
     scrollX, scrollY, onScroll, onTrackHeaderScroll,
@@ -1031,6 +1036,26 @@ export function EditorLayout(props: EditorLayoutProps) {
           focusedTrackIndex={state.focusedTrackIndex}
           scrollRef={trackHeaderScrollRef}
           onScroll={onTrackHeaderScroll}
+          // THE MASTER ROW's header (2026-12-15), pinned under the list
+          footer={master && (
+            <MasterHeaderSlot
+              master={master}
+              onOpenEffects={() => setEffectsPanel({
+                isOpen: true,
+                trackIndex: state.focusedTrackIndex ?? state.selectedTrackIndices[0] ?? 0,
+                left: 0, top: 0, height: 600, width: 240,
+              })}
+            />
+          )}
+          addTrackFlyoutFooter={(
+            <span data-show-master-track="">
+              <LabeledCheckbox
+                label="Show master track"
+                checked={state.showMasterTrack}
+                onChange={(checked: boolean) => dispatch({ type: 'SET_SHOW_MASTER_TRACK', payload: checked })}
+              />
+            </span>
+          )}
           onPanelContextMenu={(x, y) => setTrackPanelContextMenu({ isOpen: true, x, y })}
           onCollapseTrack={onCollapseTrack}
           micMetering={micMetering}
@@ -1720,6 +1745,13 @@ export function EditorLayout(props: EditorLayoutProps) {
             />
           )}
         </div>
+        {/* THE MASTER ROW's lane (2026-12-15), pinned under the canvas */}
+        <MasterLaneSlot
+          pixelsPerSecond={pixelsPerSecond}
+          contentWidth={timelineWidth}
+          scrollLeft={scrollX}
+          rulerWidth={showVerticalRulers ? 64 : 0}
+        />
 
       </div>
 

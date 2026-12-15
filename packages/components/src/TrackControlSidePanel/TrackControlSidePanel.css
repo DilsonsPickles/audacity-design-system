@@ -174,3 +174,8 @@
     margin-bottom: calc(-1 * var(--tcsp-list-gap, 2px));
   }
 }
+
+/* Pinned under the scrolling list (2026-12-15): the master row's header */
+.track-control-side-panel__footer {
+  flex-shrink: 0;
+}

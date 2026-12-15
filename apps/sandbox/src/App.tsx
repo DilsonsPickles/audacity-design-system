@@ -2399,6 +2399,8 @@ function CanvasDemoContent() {
           }}
         >
         <EditorLayout
+          // THE MASTER ROW (2026-12-15): its header's volume is the master volume
+          master={{ volume: masterVolume, onVolumeChange: handleMasterVolumeChange, level: masterMeterLevel }}
           // THE CUSTOMISE TOOLBARS PANEL (2026-11-18): the tool bank, docked
           toolBank={{
             isOpen: toolBankOpen,

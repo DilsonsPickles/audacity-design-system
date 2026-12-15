@@ -1,0 +1,127 @@
+/* THE MASTER ROW (2026-12-15): pinned under the tracks in the header
+   column and the canvas, a gold line along its top so it never reads as a
+   track. */
+
+.master-header {
+  box-sizing: border-box;
+  border-top: 1px solid var(--master-gold);
+  padding: 6px 8px 6px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  overflow: hidden;
+}
+
+.master-header__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 20px;
+}
+
+.master-header__name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--master-gold);
+}
+
+.master-header__menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.master-header__menu-button:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.master-header__controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 16px;
+}
+
+.master-header__volume {
+  flex: 1;
+}
+
+.master-header__meter {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  bottom: 6px;
+  width: 6px;
+}
+
+.master-header__meter > * {
+  height: 100%;
+}
+
+.master-header--compact .master-header__meter {
+  display: none;
+}
+
+.master-lane {
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-top: 1px solid var(--master-gold);
+  /* the empty lane, tinted toward the master gold */
+  background: color-mix(in srgb, var(--master-lane-bg) 92%, var(--master-gold));
+}
+
+.master-lane__content {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.master-lane__curve {
+  position: absolute;
+  top: 0;
+}
+
+.master-lane__playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  pointer-events: none;
+}
+
+.master-automation-strip {
+  box-sizing: border-box;
+  height: 20px;
+  border-top: 1px solid var(--master-gold);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  font-size: 11px;
+}
+
+.master-automation-strip .button {
+  height: 16px;
+  padding: 0 8px;
+  font-size: 11px;
+}
+
+.master-row-resize-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  height: 6px;
+  cursor: row-resize;
+  z-index: 5;
+}

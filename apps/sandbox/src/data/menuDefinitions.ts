@@ -74,6 +74,9 @@ export interface MenuDefinitionDeps {
   onToggleQuickFadeHandles: () => void;
   /** Tracks > Group selected tracks (folders v1) */
   onGroupSelectedTracks: () => void;
+  /** The master row (2026-12-15): shown or not, checked while shown */
+  showMasterTrack?: boolean;
+  onToggleMasterTrack?: () => void;
   onTogglePianoRoll: () => void;
   onFitTracksToHeight: () => void;
   onExpandAllTracks: () => void;
@@ -302,6 +305,11 @@ export function createMenuDefinitions(deps: MenuDefinitionDeps): Record<string, 
       // No chord: ⌘G groups CLIPS (2026-12-01), as in the real build
       label: 'Group selected tracks',
       onClick: deps.onGroupSelectedTracks,
+    },
+    {
+      label: 'Show master track',
+      checked: !!deps.showMasterTrack,
+      onClick: deps.onToggleMasterTrack,
     },
   ];
 
