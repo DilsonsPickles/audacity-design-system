@@ -11,7 +11,7 @@ once it can be seen and used. The picks, in one place:
 | | Pick |
 |---|---|
 | 0 | Timeline automation on audio tracks **and** the master |
-| 1 | *Add automation ▸* in the track's ⋯ menu at every height; a button on taller headers |
+| 1 | *Add automation lane* in the track's ⋯ menu adds an EMPTY lane; its header picks the parameter. As many lanes as you like, two of one parameter being views of one curve (built 2026-12-15, the user's correction twice over) |
 | 2 | Lanes always editable, the clip envelope's gestures, no tool |
 | 3 | The header control follows the automation and is dimmed while a lane has points |
 | 4 | Never follows clip moves; follows time-range edits (built after the lanes) |
