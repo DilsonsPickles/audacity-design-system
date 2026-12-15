@@ -5,6 +5,7 @@ import { type TracksState } from '../../contexts/TracksContext';
 import { useTracksDispatch } from '../../contexts/useTracks';
 import type { EffectSelectorMenuState } from '../../hooks/useContextMenuState';
 import type { MasterVolumeProps } from '../master/MasterRowSlots';
+import { automatedValue } from '../../utils/automationLanes';
 
 export interface MixerDockPanelProps {
   state: TracksState;
@@ -34,6 +35,7 @@ export function MixerDockPanel({ state, theme, trackMeterLevels, audioManagerRef
     const trackIndex = state.tracks.findIndex((t) => t.id === track.id);
     const trackGain = track.gain ?? -6;
     const meterLevel = trackMeterLevels.get(trackIndex) ?? 0;
+    const automatedPan = automatedValue(track, 'pan', state.playheadPosition);
     return {
       id: String(track.id),
       channelProps: {
@@ -41,7 +43,8 @@ export function MixerDockPanel({ state, theme, trackMeterLevels, audioManagerRef
         trackColor: track.color ? (theme.audio.clip as any)[track.color]?.header : undefined, // justified: dynamic string-index into theme tokens (no index signature)
         variant: track.channelSplitRatio !== undefined ? 'stereo' as const : 'mono' as const,
         volume: trackGain,
-        pan: track.pan ?? 0,
+        // The pan knob follows its Pan lane, as the track header's does
+        pan: automatedPan !== undefined ? Math.round(automatedPan) : track.pan ?? 0,
         muted: track.muted ?? false,
         soloed: track.soloed ?? false,
         meterLeft: meterLevel,
@@ -51,6 +54,7 @@ export function MixerDockPanel({ state, theme, trackMeterLevels, audioManagerRef
           audioManagerRef.current.setTrackGain(trackIndex, value);
         },
         onPanChange: (value: number) => {
+          if (automatedPan !== undefined) return;
           dispatch({ type: 'UPDATE_TRACK', payload: { index: trackIndex, track: { pan: value } } });
         },
         onMuteToggle: () => {

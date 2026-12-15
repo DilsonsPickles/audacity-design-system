@@ -3030,6 +3030,36 @@ describe('effect parameters in automation lanes (2026-12-15)', () => {
   });
 });
 
+describe('controls follow their automation (2026-12-15)', () => {
+  it('the track header\'s pan knob shows its Pan lane\'s value at the playhead, and does not turn while the lane has points', async () => {
+    const rendered = renderApp();
+    const { container, getByText } = rendered;
+    await gotoProject(rendered);
+    await generateTracks(container, getByText);
+    const panKnob = () => container.querySelector('[data-track-panel-index="0"] .knob[role="slider"]') as HTMLElement;
+    expect(panKnob().getAttribute('aria-valuenow')).toBe('0');
+    await addLane(container, 0, 'Pan');
+    // A point on the Pan line (a click on it, at the centre), dragged to the top: hard left
+    const lane = container.querySelector('[data-automation-lane="pan"][data-track-index="0"]') as HTMLElement;
+    const editor = () => lane.querySelector('[data-automation-lane-editor] > div') as HTMLElement;
+    const h = parseFloat(lane.style.height) - 1;
+    fireEvent.mouseDown(editor(), { clientX: 300, clientY: h / 2 });
+    fireEvent.mouseUp(document, { clientX: 300, clientY: h / 2 });
+    await waitFor(() => expect(lane.querySelectorAll('svg circle').length).toBeGreaterThan(0));
+    fireEvent.mouseDown(editor(), { clientX: 300, clientY: h / 2 });
+    fireEvent.mouseMove(document, { clientX: 300, clientY: h / 2 - 10 });
+    fireEvent.mouseMove(document, { clientX: 300, clientY: -20 });
+    fireEvent.mouseUp(document, { clientX: 300, clientY: -20 });
+    await waitFor(() => expect(panKnob().getAttribute('aria-valuenow')).toBe('-100'));
+    // The curve has the pan: a turn of the knob changes nothing
+    fireEvent.keyDown(panKnob(), { key: 'ArrowRight' });
+    fireEvent.keyDown(panKnob(), { key: 'ArrowUp' });
+    expect(panKnob().getAttribute('aria-valuenow')).toBe('-100');
+    // A track with no Pan lane keeps its own knob
+    expect((container.querySelector('[data-track-panel-index="1"] .knob[role="slider"]') as HTMLElement).getAttribute('aria-valuenow')).toBe('0');
+  });
+});
+
 describe('the master row', () => {
   const masterHeader = (c: HTMLElement) => c.querySelector('[data-master-header]');
   const masterLane = (c: HTMLElement) => c.querySelector('[data-master-lane]');

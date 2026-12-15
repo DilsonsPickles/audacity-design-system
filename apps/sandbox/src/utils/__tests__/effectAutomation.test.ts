@@ -7,7 +7,7 @@
 import { describe, it, expect } from 'vitest';
 import { PAN_ENVELOPE_SCALE, DB_ENVELOPE_SCALE } from '@audacity-ui/components';
 import {
-  effectParam, parseEffectParam, automationParamOptions, laneParamInfo, withEffectInstanceIds, readTrackAutomation, playableEffectAutomation,
+  effectParam, parseEffectParam, automationParamOptions, laneParamInfo, withEffectInstanceIds, readTrackAutomation, playableEffectAutomation, automatedValue,
 } from '../automationLanes';
 
 const fx = (name: string, instanceId?: number) => ({ id: name.toLowerCase(), name, enabled: true, ...(instanceId ? { instanceId } : {}) });
@@ -89,6 +89,27 @@ describe('the effect automation the engine plays', () => {
 
   it('a track with no effects plays none', () => {
     expect(playableEffectAutomation({})).toEqual([]);
+  });
+});
+
+// CONTROLS FOLLOW THEIR AUTOMATION (2026-12-15, "I was expecting the pan
+// knob … to move"): what a parameter's curve says at a time — what its
+// knob shows there
+describe('a parameter\'s automated value at a time', () => {
+  const track = { automation: { pan: [{ time: 2, db: -100 }, { time: 4, db: 100 }], 'fx:1:wet': [{ time: 1, db: 40 }] } };
+
+  it('is linear between points, the first held before and the last after', () => {
+    expect(automatedValue(track, 'pan', 0)).toBe(-100);
+    expect(automatedValue(track, 'pan', 3)).toBe(0);
+    expect(automatedValue(track, 'pan', 3.5)).toBe(50);
+    expect(automatedValue(track, 'pan', 9)).toBe(100);
+    expect(automatedValue(track, 'fx:1:wet', 7)).toBe(40);
+  });
+
+  it('is nothing for a parameter with no curve: the knob keeps its own value', () => {
+    expect(automatedValue(track, 'volume', 1)).toBeUndefined();
+    expect(automatedValue({}, 'pan', 1)).toBeUndefined();
+    expect(automatedValue({ automation: { pan: [] } }, 'pan', 1)).toBeUndefined();
   });
 });
 

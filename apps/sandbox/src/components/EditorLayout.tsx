@@ -55,7 +55,7 @@ import { usePlayheadClipHotkeys } from '../hooks/usePlayheadClipHotkeys';
 import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS } from './editor/dockPanels';
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
 import { AutomationLaneHeader } from './automation/AutomationLaneHeader';
-import { AUTOMATION_LANE_DEFAULT_HEIGHT, automationParamOptions, laneParamInfo } from '../utils/automationLanes';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT, automatedValue, automationParamOptions, laneParamInfo } from '../utils/automationLanes';
 import { isSpectrumAnalyzerEffect } from './SpectrumAnalyzerWindow';
 import {
   findTrackControlPanelByIndex,
@@ -1231,6 +1231,7 @@ export function EditorLayout(props: EditorLayoutProps) {
             }
 
             const trackHeight = track.height || 114;
+            const automatedPan = automatedValue(track, 'pan', state.playheadPosition);
             let heightState: 'default' | 'truncated' | 'collapsed';
             if (trackHeight <= 44) {
               heightState = 'collapsed';
@@ -1253,11 +1254,16 @@ export function EditorLayout(props: EditorLayoutProps) {
                   dispatch({ type: 'UPDATE_TRACK', payload: { index, track: { name: newName } } });
                 }}
                 volume={track.gain ?? 75}
-                pan={track.pan ?? 0}
+                // THE PAN KNOB FOLLOWS ITS AUTOMATION (2026-12-15, "I was
+                // expecting the pan knob … to move"): while the Pan curve
+                // has points the knob shows the curve's value at the
+                // playhead and does not turn — the curve has the pan
+                pan={automatedPan !== undefined ? Math.round(automatedPan) : track.pan ?? 0}
                 onVolumeChange={(value) => {
                   dispatch({ type: 'UPDATE_TRACK', payload: { index, track: { gain: value } } });
                 }}
                 onPanChange={(value) => {
+                  if (automatedPan !== undefined) return;
                   dispatch({ type: 'UPDATE_TRACK', payload: { index, track: { pan: value } } });
                 }}
                 isMuted={track.muted ?? false}

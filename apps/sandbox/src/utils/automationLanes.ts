@@ -158,6 +158,29 @@ export const paramLabel = (param: AutomationParam, track: { effects?: ReadonlyAr
 const isParam = (v: unknown): v is AutomationParam =>
   v === 'volume' || v === 'pan' || (typeof v === 'string' && parseEffectParam(v) !== null);
 
+/**
+ * CONTROLS FOLLOW THEIR AUTOMATION (2026-12-15, "I was expecting the pan
+ * knob … to move"): what a parameter's curve says at a time — linear
+ * between points, the first held before and the last after — which is what
+ * its knob shows while the playhead is there. Undefined with no curve: the
+ * knob keeps its own value.
+ */
+export function automatedValue(track: { automation?: TrackAutomation }, param: AutomationParam, time: number): number | undefined {
+  const points = track.automation?.[param];
+  if (!points || points.length === 0) return undefined;
+  if (time <= points[0].time) return points[0].db;
+  const last = points[points.length - 1];
+  if (time >= last.time) return last.db;
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (time >= a.time && time <= b.time) {
+      return b.time === a.time ? b.db : a.db + ((time - a.time) / (b.time - a.time)) * (b.db - a.db);
+    }
+  }
+  return last.db;
+}
+
 /** One empty curve, so "no points" is the same array every time */
 const NO_POINTS: AutomationPoint[] = [];
 

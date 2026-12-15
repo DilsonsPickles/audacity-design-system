@@ -31,6 +31,7 @@ import { encodeBufferMap } from '../lib/binary';
 import { usePlayback } from '../contexts/PlaybackContext';
 import { useLoopRegionContext } from '../contexts/LoopRegionContext';
 import { masterTrackOf } from '../utils/masterTrack';
+import { automatedValue, effectParam } from '../utils/automationLanes';
 
 const openAdieu = (path: string) => {
   window.open(`${ADIEU_BASE}${path}`, '_blank', 'noopener,noreferrer');
@@ -305,8 +306,22 @@ export function AppDialogs(props: AppDialogsProps) {
                 ? `track-${effectDialog.trackIndex}-effect-${effectDialog.effectIndex}`
                 : `master-effect-${effectDialog.effectIndex}`;
 
+              // ITS KNOBS FOLLOW THEIR AUTOMATION (2026-12-15, "I was
+              // expecting the pan knob … to move"): a parameter with a
+              // curve shows the curve's value at the playhead, in the
+              // knob's own units (the lanes keep pre-delay in ms and
+              // Wet/Dry as a percentage)
+              const track = effectDialog.trackIndex !== undefined ? tracks[effectDialog.trackIndex] : undefined;
+              const at = (paramId: string, scale: number): number | undefined => {
+                if (!track || typeof effect?.instanceId !== 'number') return undefined;
+                const value = automatedValue(track, effectParam(effect.instanceId, paramId), state.playheadPosition);
+                return value === undefined ? undefined : value * scale;
+              };
+              const automated = { decay: at('decay', 1), preDelay: at('preDelay', 1 / 1000), wet: at('wet', 1 / 100) };
+
               return (
                 <ReverbEffect
+                  automated={automated}
                   onChange={(params) => {
                     audioEngine.updateReverbParams(effectId, params);
                   }}
