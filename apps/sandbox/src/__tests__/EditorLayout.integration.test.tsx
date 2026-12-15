@@ -2999,3 +2999,27 @@ describe('the master row', () => {
     expect(masterHeader(container)).toBeTruthy();
   });
 });
+
+describe('the mixer\'s Master column is the master volume', () => {
+  it('moves the master row\'s slider, and goes no higher than 0 dB', async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await runFromPalette('Show master track');
+    await waitFor(() => expect(container.querySelector('[data-master-header]')).toBeTruthy());
+    const headerSlider = () => container.querySelector('[data-master-header] input[type="range"]') as HTMLInputElement;
+    expect(headerSlider().value).toBe('100');
+    openMixer();
+    const fader = await waitFor(() => {
+      const el = container.querySelector('[role="slider"][aria-label="Master volume"][aria-orientation="vertical"]');
+      if (!el) throw new Error('mixer master fader not there yet');
+      return el as HTMLElement;
+    });
+    expect(fader.getAttribute('aria-valuenow')).toBe('0');
+    fireEvent.keyDown(fader, { key: 'End' });
+    await waitFor(() => expect(headerSlider().value).toBe('0'));
+    fireEvent.keyDown(fader, { key: 'Home' });
+    await waitFor(() => expect(headerSlider().value).toBe('100'));
+    expect(fader.getAttribute('aria-valuenow')).toBe('0');
+  });
+});

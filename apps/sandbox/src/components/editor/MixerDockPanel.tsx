@@ -4,6 +4,7 @@ import { MixerPanel, type MixerPanelChannel, type ThemeTokens } from '@audacity-
 import { type TracksState } from '../../contexts/TracksContext';
 import { useTracksDispatch } from '../../contexts/useTracks';
 import type { EffectSelectorMenuState } from '../../hooks/useContextMenuState';
+import type { MasterVolumeProps } from '../master/MasterRowSlots';
 
 export interface MixerDockPanelProps {
   state: TracksState;
@@ -14,6 +15,8 @@ export interface MixerDockPanelProps {
   /** In a side dock (the VERTICAL layout): the strips fill the dock's
    *  height, the faders taking the extra, and the row labels go */
   vertical?: boolean;
+  /** The master volume and meter — the Master column's fader is the master volume */
+  master?: MasterVolumeProps;
 }
 
 /**
@@ -23,7 +26,7 @@ export interface MixerDockPanelProps {
  * inline Mixer tab, so the drawer, the side docks and its OS window all
  * draw the same panel.
  */
-export function MixerDockPanel({ state, theme, trackMeterLevels, audioManagerRef, setEffectSelectorMenu, vertical = false }: MixerDockPanelProps) {
+export function MixerDockPanel({ state, theme, trackMeterLevels, audioManagerRef, setEffectSelectorMenu, vertical = false, master }: MixerDockPanelProps) {
   const dispatch = useTracksDispatch();
 
   const audioTracks = state.tracks.filter((t) => t.type !== 'label' && t.type !== 'folder');
@@ -99,6 +102,15 @@ export function MixerDockPanel({ state, theme, trackMeterLevels, audioManagerRef
         trackName: 'Master',
         trackColor: theme.accent.secondary,
         variant: 'stereo',
+        // THE MASTER VOLUME (2026-12-15): one value with the toolbar's
+        // knob and the master row's slider, 0..1 linear — so no boost:
+        // the fader keeps its ruler and stops at 0 dB
+        ...(master ? {
+          volume: master.volume <= 0 ? -60 : Math.max(-60, 20 * Math.log10(master.volume)),
+          onVolumeChange: (db: number) => master.onVolumeChange(db <= -60 ? 0 : Math.min(1, 10 ** (db / 20))),
+          meterLeft: master.level,
+          meterRight: master.level,
+        } : {}),
         effects: (state.masterEffects || []).map((effect, effectIndex: number) => ({
           name: effect.name,
           enabled: effect.enabled,

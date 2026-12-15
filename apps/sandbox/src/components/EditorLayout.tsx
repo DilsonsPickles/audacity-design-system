@@ -959,7 +959,7 @@ export function EditorLayout(props: EditorLayoutProps) {
             />
           )}
           {activeLeftDockTab === 'mixer' && mixerDockedLeft && (
-            <MixerDockPanel state={state} theme={theme} trackMeterLevels={trackMeterLevels} audioManagerRef={audioManagerRef} setEffectSelectorMenu={setEffectSelectorMenu} vertical />
+            <MixerDockPanel state={state} theme={theme} trackMeterLevels={trackMeterLevels} audioManagerRef={audioManagerRef} setEffectSelectorMenu={setEffectSelectorMenu} master={master} vertical />
           )}
           {activeLeftDockTab === 'macros' && macrosDockedLeft && <MacrosDockPanel placement="start" />}
           {activeLeftDockTab === 'clip-properties' && propsDockedLeft && <ClipPropertiesDockPanel placement="start" />}
@@ -1790,7 +1790,7 @@ export function EditorLayout(props: EditorLayoutProps) {
             />
           )}
           {activeRightDockTab === 'mixer' && mixerDockedRight && (
-            <MixerDockPanel state={state} theme={theme} trackMeterLevels={trackMeterLevels} audioManagerRef={audioManagerRef} setEffectSelectorMenu={setEffectSelectorMenu} vertical />
+            <MixerDockPanel state={state} theme={theme} trackMeterLevels={trackMeterLevels} audioManagerRef={audioManagerRef} setEffectSelectorMenu={setEffectSelectorMenu} master={master} vertical />
           )}
           {activeRightDockTab === 'macros' && macrosDockedRight && <MacrosDockPanel placement="end" />}
           {activeRightDockTab === 'clip-properties' && propsDockedRight && <ClipPropertiesDockPanel placement="end" />}
@@ -1895,7 +1895,7 @@ export function EditorLayout(props: EditorLayoutProps) {
           { label: 'Close', onClick: closeMixer },
         ]}
       >
-        <MixerDockPanel state={state} theme={theme} trackMeterLevels={trackMeterLevels} audioManagerRef={audioManagerRef} setEffectSelectorMenu={setEffectSelectorMenu} />
+        <MixerDockPanel state={state} theme={theme} trackMeterLevels={trackMeterLevels} audioManagerRef={audioManagerRef} setEffectSelectorMenu={setEffectSelectorMenu} master={master} />
       </PopoutPanel>
     )}
 
@@ -2034,6 +2034,7 @@ export function EditorLayout(props: EditorLayoutProps) {
       trackMeterLevels={trackMeterLevels}
       audioManagerRef={audioManagerRef}
       setEffectSelectorMenu={setEffectSelectorMenu}
+      master={master}
       bpm={bpm}
       beatsPerMeasure={beatsPerMeasure}
       noteValue={noteValue}

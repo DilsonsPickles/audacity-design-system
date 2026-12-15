@@ -1,4 +1,5 @@
 import React from 'react';
+import type { MasterVolumeProps } from '../master/MasterRowSlots';
 import type { AudioPlaybackManager } from '@audacity-ui/audio';
 import { PianoRollPanel, PanelHeader, ContextMenu, ContextMenuItem, barSeconds, type PanelHeaderTab, type ThemeTokens } from '@audacity-ui/components';
 import { type TracksState } from '../../contexts/TracksContext';
@@ -23,6 +24,8 @@ export interface EditorBottomDrawerProps {
   trackMeterLevels: Map<number, number>;
   audioManagerRef: React.MutableRefObject<AudioPlaybackManager>;
   setEffectSelectorMenu: React.Dispatch<React.SetStateAction<EffectSelectorMenuState | null>>;
+  /** The master volume and meter, for the mixer's Master column */
+  master?: MasterVolumeProps;
   bpm: number;
   beatsPerMeasure: number;
   /** The time signature's lower number */
@@ -100,6 +103,7 @@ export function EditorBottomDrawer({
   trackMeterLevels,
   audioManagerRef,
   setEffectSelectorMenu,
+  master,
   bpm,
   beatsPerMeasure,
   noteValue,
@@ -238,7 +242,7 @@ export function EditorBottomDrawer({
 
       {/* Mixer content */}
       {tab === 'mixer' && mixerOpen && (
-        <MixerDockPanel state={state} theme={theme} trackMeterLevels={trackMeterLevels} audioManagerRef={audioManagerRef} setEffectSelectorMenu={setEffectSelectorMenu} />
+        <MixerDockPanel state={state} theme={theme} trackMeterLevels={trackMeterLevels} audioManagerRef={audioManagerRef} setEffectSelectorMenu={setEffectSelectorMenu} master={master} />
       )}
 
       {/* Piano Roll content */}
