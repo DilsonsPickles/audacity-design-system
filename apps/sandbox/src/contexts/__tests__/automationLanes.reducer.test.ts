@@ -133,3 +133,55 @@ describe('automation lanes', () => {
     expect(curve(s, 'pan')).toBeUndefined();
   });
 });
+
+// EFFECT PARAMETERS (2026-12-15, "Now give me effect parameters")
+describe('effect parameters in lanes', () => {
+  const reverb = { id: 'reverb', name: 'Reverb', enabled: true };
+  const withReverb = () => run(seed(), { type: 'ADD_TRACK_EFFECT', payload: { trackIndex: 0, effect: reverb } });
+
+  it('an effect added to a track gets an instance id, unique on the track', () => {
+    const s = run(withReverb(), { type: 'ADD_TRACK_EFFECT', payload: { trackIndex: 0, effect: reverb } });
+    expect(s.tracks[0].effects!.map((e) => e.instanceId)).toEqual([1, 2]);
+  });
+
+  it('a lane can be pointed at an effect\'s parameter, and its curve edited', () => {
+    const s = run(withReverb(), addEmpty,
+      { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 1, param: 'fx:1:wet' } },
+      { type: 'SET_AUTOMATION_POINTS', payload: { trackIndex: 0, param: 'fx:1:wet', points: [{ time: 2, db: 30 }] } });
+    expect(s.tracks[0].automationLanes).toEqual([{ id: 1, param: 'fx:1:wet' }]);
+    expect(s.tracks[0].automation).toEqual({ 'fx:1:wet': [{ time: 2, db: 30 }] });
+  });
+
+  it('a parameter of an effect the track does not have is refused', () => {
+    const s = run(withReverb(), addEmpty);
+    expect(run(s, { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 1, param: 'fx:9:wet' } })).toBe(s);
+    expect(run(s, { type: 'SET_AUTOMATION_POINTS', payload: { trackIndex: 0, param: 'fx:1:nope', points: [{ time: 0, db: 1 }] } })).toBe(s);
+  });
+
+  it('removing the effect empties the lanes that showed its parameters and drops their curves; the others stay', () => {
+    const s = run(withReverb(), addEmpty, addEmpty,
+      { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 1, param: 'fx:1:wet' } },
+      { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 2, param: 'volume' } },
+      { type: 'SET_AUTOMATION_POINTS', payload: { trackIndex: 0, param: 'fx:1:wet', points: [{ time: 2, db: 30 }] } },
+      { type: 'SET_AUTOMATION_POINTS', payload: { trackIndex: 0, param: 'volume', points: [{ time: 1, db: -6 }] } },
+      { type: 'REMOVE_TRACK_EFFECT', payload: { trackIndex: 0, effectIndex: 0 } });
+    expect(s.tracks[0].automationLanes).toEqual([{ id: 1 }, { id: 2, param: 'volume' }]);
+    expect(s.tracks[0].automation).toEqual({ volume: [{ time: 1, db: -6 }] });
+  });
+
+  it('reordering the chain moves no automation: the lane still names the same effect', () => {
+    const s = run(withReverb(),
+      { type: 'ADD_TRACK_EFFECT', payload: { trackIndex: 0, effect: { id: 'limiter', name: 'Limiter', enabled: true } } },
+      addEmpty,
+      { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 1, param: 'fx:1:wet' } },
+      { type: 'REORDER_TRACK_EFFECTS', payload: { trackIndex: 0, fromIndex: 0, toIndex: 1 } });
+    expect(s.tracks[0].effects!.map((e) => [e.name, e.instanceId])).toEqual([['Limiter', 2], ['Reverb', 1]]);
+    expect(s.tracks[0].automationLanes).toEqual([{ id: 1, param: 'fx:1:wet' }]);
+  });
+
+  it('tracks loaded from a save get instance ids for effects that have none', () => {
+    const s = run(seed(), { type: 'SET_TRACKS', payload: [{ id: 1, name: 'A', clips: [], effects: [reverb, reverb] } as unknown as Track] });
+    expect(s.tracks[0].effects!.map((e) => e.instanceId)).toEqual([1, 2]);
+  });
+});
+

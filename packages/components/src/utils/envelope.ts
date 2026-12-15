@@ -80,6 +80,10 @@ export interface EnvelopeScale {
   clamp(value: number): number;
   /** The value as the tooltip says it */
   format(value: number): string;
+  /** Where the line rests with no points, and what a drag of the empty
+   *  line starts from. Absent = 0 (0 dB, centre); an effect parameter's
+   *  is its own value (a ratio rests at 4:1, not 0) */
+  rest?: number;
 }
 
 export const DB_ENVELOPE_SCALE: EnvelopeScale = {
@@ -103,6 +107,24 @@ export const PAN_ENVELOPE_SCALE: EnvelopeScale = {
     return r === 0 ? 'Centre' : `${Math.abs(r)}% ${r < 0 ? 'left' : 'right'}`;
   },
 };
+
+/**
+ * EFFECT PARAMETERS (2026-12-15, "Now give me effect parameters"): a plain
+ * number between `min` and `max`, the MAXIMUM at the top, linear, with the
+ * pan scale's 5px kept clear at each end. `rest` is the parameter's value
+ * with nothing automated.
+ */
+export function linearEnvelopeScale(o: { min: number; max: number; rest: number; format: (value: number) => string }): EnvelopeScale {
+  const clamp = (v: number) => Math.max(o.min, Math.min(o.max, v));
+  const span = o.max - o.min;
+  return {
+    toY: (v, height) => PAN_INSET + ((o.max - clamp(v)) / span) * (height - 2 * PAN_INSET),
+    fromY: (y, height) => clamp(o.max - ((y - PAN_INSET) / (height - 2 * PAN_INSET)) * span),
+    clamp,
+    format: o.format,
+    rest: clamp(o.rest),
+  };
+}
 
 export interface EnvelopePointData {
   time: number;

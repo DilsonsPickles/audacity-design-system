@@ -1,5 +1,5 @@
 import type { TracksState, TracksAction, Track } from '../TracksContext';
-import { clampLaneHeight, type AutomationLane, type AutomationParam, type AutomationPoint } from '../../utils/automationLanes';
+import { clampLaneHeight, laneParamInfo, type AutomationLane, type AutomationParam, type AutomationPoint } from '../../utils/automationLanes';
 
 /** Change one track's lanes and curves; lanes are refused on label, folder
  *  and MIDI tracks. Returns the state as it was when nothing changed. */
@@ -57,13 +57,17 @@ export function automationReducer(state: TracksState, action: TracksAction): Tra
         return { ...track, automationLanes: [...lanes, param ? { id, param } : { id }] };
       });
     }
+    // A parameter the track does not have — an effect's that is not in its
+    // chain — is refused by both (2026-12-15, effect parameters)
     case 'SET_AUTOMATION_POINTS': {
       const { trackIndex, param, points } = action.payload;
-      return withTrack(state, trackIndex, (track) => withCurve(track, param, points));
+      return withTrack(state, trackIndex, (track) => (laneParamInfo(track, param) ? withCurve(track, param, points) : track));
     }
     case 'SET_AUTOMATION_LANE_PARAM': {
       const { trackIndex, laneId, param } = action.payload;
-      return withTrack(state, trackIndex, (track) => withLane(track, laneId, (lane) => (lane.param === param ? lane : { ...lane, param })));
+      return withTrack(state, trackIndex, (track) => (laneParamInfo(track, param)
+        ? withLane(track, laneId, (lane) => (lane.param === param ? lane : { ...lane, param }))
+        : track));
     }
     case 'REMOVE_AUTOMATION_LANE': {
       const { trackIndex, laneId } = action.payload;

@@ -1,4 +1,26 @@
-import type { TracksState, TracksAction } from '../TracksContext';
+import type { TracksState, TracksAction, Track } from '../TracksContext';
+import { parseEffectParam, withEffectInstanceIds } from '../../utils/automationLanes';
+
+/** A track without the automation of one of its effects: the lanes that
+ *  showed its parameters become empty, their curves go (2026-12-15) */
+function withoutEffectAutomation(track: Track, instanceId: number | undefined): Track {
+  if (instanceId === undefined) return track;
+  const isIts = (param: string | undefined) => !!param && parseEffectParam(param)?.instanceId === instanceId;
+  const out = { ...track };
+  if (track.automationLanes?.some((l) => isIts(l.param))) {
+    out.automationLanes = track.automationLanes.map((l) => {
+      if (!isIts(l.param)) return l;
+      const { param: _param, ...empty } = l;
+      return empty;
+    });
+  }
+  if (track.automation && Object.keys(track.automation).some(isIts)) {
+    const automation = Object.fromEntries(Object.entries(track.automation).filter(([param]) => !isIts(param)));
+    if (Object.keys(automation).length > 0) out.automation = automation;
+    else delete out.automation;
+  }
+  return out;
+}
 
 export function effectsReducer(state: TracksState, action: TracksAction): TracksState {
   switch (action.type) {
@@ -8,7 +30,9 @@ export function effectsReducer(state: TracksState, action: TracksAction): Tracks
       const newTracks = [...state.tracks];
       newTracks[trackIndex] = {
         ...newTracks[trackIndex],
-        effects: [...(newTracks[trackIndex].effects || []), effect],
+        // Each effect on a track has an instance id of its own: what its
+        // parameters' automation is keyed by
+        effects: withEffectInstanceIds([...(newTracks[trackIndex].effects || []), { ...effect, instanceId: undefined }]),
       };
       return { ...state, tracks: newTracks };
     }
@@ -31,7 +55,7 @@ export function effectsReducer(state: TracksState, action: TracksAction): Tracks
       const newTracks = [...state.tracks];
       const effects = newTracks[trackIndex].effects || [];
       newTracks[trackIndex] = {
-        ...newTracks[trackIndex],
+        ...withoutEffectAutomation(newTracks[trackIndex], effects[effectIndex]?.instanceId),
         effects: effects.filter((_, idx) => idx !== effectIndex),
       };
       return { ...state, tracks: newTracks };

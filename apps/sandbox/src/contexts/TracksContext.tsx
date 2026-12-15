@@ -109,6 +109,9 @@ export interface Effect {
   name: string;
   enabled: boolean;
   parameters?: Record<string, unknown>; // open effect-param shape
+  /** Unique on its track, given when the effect is added or loaded: what
+   *  the automation of its parameters is keyed by (`id` is not unique) */
+  instanceId?: number;
 }
 
 export interface Track {

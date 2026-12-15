@@ -3002,6 +3002,34 @@ describe('a track takes as many lanes as you like (2026-12-15)', () => {
   });
 });
 
+describe('effect parameters in automation lanes (2026-12-15)', () => {
+  it('a lane\'s Dropdown lists the track\'s effects\' parameters; picking one gives the lane that parameter\'s line and scale', async () => {
+    const rendered = renderApp();
+    const { container, getByText } = rendered;
+    await gotoProject(rendered);
+    // Generate Tracks' first track has a Reverb and a Compressor
+    await generateTracks(container, getByText);
+    await addLane(container, 0);
+    const header = container.querySelector('[data-track-row-with-lanes="0"] [data-automation-lane-header]') as HTMLElement;
+    fireEvent.click(header.querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement);
+    await waitFor(() => expect(document.querySelectorAll('.dropdown__menu [role="option"]').length).toBeGreaterThan(2));
+    const labels = Array.from(document.querySelectorAll('.dropdown__menu [role="option"]')).map((o) => o.textContent?.trim());
+    expect(labels.slice(0, 6)).toEqual(['Volume', 'Pan', 'Reverb: Decay', 'Reverb: Pre-delay', 'Reverb: Wet/Dry', 'Compressor: Threshold']);
+    fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>('.dropdown__menu [role="option"]')).find((o) => o.textContent?.trim() === 'Reverb: Wet/Dry')!);
+    const lane = () => container.querySelector('[data-automation-lane][data-track-index="0"]') as HTMLElement;
+    await waitFor(() => expect(lane().getAttribute('data-automation-lane')).toBe('fx:1:wet'));
+    expect(lane().querySelector('[data-automation-lane-editor]')).toBeTruthy();
+    const ruler = container.querySelector('[data-ruler-lane] [data-envelope-db-ruler]') as HTMLElement;
+    expect(ruler.getAttribute('data-ruler-kind')).toBe('linear');
+    expect(Array.from(ruler.querySelectorAll('.vertical-ruler__label')).map((l) => l.textContent)).toEqual(['100', '50', '0']);
+    // A track with no effects offers Volume and Pan alone
+    await addLane(container, 3);
+    const other = container.querySelector('[data-track-row-with-lanes="3"] [data-automation-lane-header]') as HTMLElement;
+    fireEvent.click(other.querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement);
+    await waitFor(() => expect(document.querySelectorAll('.dropdown__menu [role="option"]').length).toBe(2));
+  });
+});
+
 describe('the master row', () => {
   const masterHeader = (c: HTMLElement) => c.querySelector('[data-master-header]');
   const masterLane = (c: HTMLElement) => c.querySelector('[data-master-lane]');

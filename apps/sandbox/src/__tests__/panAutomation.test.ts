@@ -4,7 +4,7 @@
  * value is the knob's, or the Pan lane's curve where the lane has points.
  */
 import { describe, it, expect } from 'vitest';
-import { panAt, schedulePan } from '@audacity-ui/audio';
+import { panAt, schedulePan, scheduleLinearParam } from '@audacity-ui/audio';
 
 const fakeParam = () => {
   const calls: string[] = [];
@@ -46,3 +46,22 @@ describe('scheduling a track\'s panner', () => {
     expect(p.calls).toEqual(['hold@1', 'set 0.00@1']);
   });
 });
+
+// EFFECT PARAMETERS (2026-12-15): any parameter that ramps in a straight
+// line is scheduled as the panner is, with its own mapping to the node's value
+describe('scheduling an effect parameter', () => {
+  const toWet = (v: number) => v / 100;
+
+  it('with no curve, the parameter\'s own value', () => {
+    const p = fakeParam();
+    scheduleLinearParam(p, { points: [], base: 100, from: 0, to: 10, at: 5, speed: 1, playing: true }, toWet);
+    expect(p.calls).toEqual(['hold@5', 'set 1.00@5']);
+  });
+
+  it('with a curve, the value at the position, then a straight ramp to each point', () => {
+    const p = fakeParam();
+    scheduleLinearParam(p, { points: [{ time: 2, db: 0 }, { time: 4, db: 50 }], base: 100, from: 1, to: 4, at: 10, speed: 1, playing: true }, toWet);
+    expect(p.calls).toEqual(['hold@10', 'set 0.00@10', 'lin 0.00@11', 'lin 0.50@13']);
+  });
+});
+

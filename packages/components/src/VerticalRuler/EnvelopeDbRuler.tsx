@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTheme } from '../ThemeProvider';
-import { dbToYNonLinear, PAN_ENVELOPE_SCALE } from '../utils/envelope';
+import { dbToYNonLinear, PAN_ENVELOPE_SCALE, linearEnvelopeScale } from '../utils/envelope';
 import './VerticalRuler.css';
 
 export interface EnvelopeDbRulerProps {
@@ -11,8 +11,11 @@ export interface EnvelopeDbRulerProps {
   position?: 'left' | 'right';
   className?: string;
   /** The lane's scale (automation lanes, 2026-12-15): 'db' (default) the
-   *  envelope's dB curve; 'pan' L at the top, C in the middle, R at the bottom */
-  kind?: 'db' | 'pan';
+   *  envelope's dB curve; 'pan' L at the top, C in the middle, R at the
+   *  bottom; 'linear' an effect parameter's `range`, the maximum at the top */
+  kind?: 'db' | 'pan' | 'linear';
+  /** For 'linear': the parameter's range */
+  range?: { min: number; max: number };
 }
 
 /** Labels in the order they claim room: 0 dB first, then the ends */
@@ -30,6 +33,9 @@ const PAN_TICK_LEVELS = [-50, 50];
 const panLabelOf = (v: number) => (v < 0 ? 'L' : v > 0 ? 'R' : 'C');
 
 const labelOf = (db: number) => (db === -Infinity ? '-∞' : db > 0 ? `+${db}` : `${db}`);
+/** A linear scale's labels are bare numbers, to a tenth: the lane's header
+ *  names the parameter and the tooltip gives the unit */
+const linearLabelOf = (v: number) => `${Math.round(v * 10) / 10}`;
 
 /**
  * THE VOLUME ENVELOPE'S dB SCALE (2026-12-15, for the master row's lane —
@@ -45,20 +51,28 @@ export const EnvelopeDbRuler: React.FC<EnvelopeDbRulerProps> = ({
   position = 'right',
   className = '',
   kind = 'db',
+  range,
 }) => {
   const { theme } = useTheme();
   const pan = kind === 'pan';
-  const yOf = (v: number) => (pan ? PAN_ENVELOPE_SCALE.toY(v, height) : dbToYNonLinear(v, 0, height));
+  const linear = kind === 'linear' && range ? range : null;
+  const linearScale = linear ? linearEnvelopeScale({ ...linear, rest: linear.min, format: linearLabelOf }) : null;
+  const yOf = (v: number) => (linearScale ? linearScale.toY(v, height) : pan ? PAN_ENVELOPE_SCALE.toY(v, height) : dbToYNonLinear(v, 0, height));
 
-  const bottom = pan ? yOf(100) : yOf(-Infinity);
+  const bottom = linear ? yOf(linear.min) : pan ? yOf(100) : yOf(-Infinity);
+  // A linear scale: its two ends and its middle, a tick at each quarter
+  const mid = linear ? (linear.min + linear.max) / 2 : 0;
+  const labelPriority = linear ? [linear.max, linear.min, mid] : pan ? PAN_LABEL_PRIORITY : LABEL_PRIORITY;
+  const tickLevels = linear ? [(linear.max + mid) / 2, (linear.min + mid) / 2] : pan ? PAN_TICK_LEVELS : TICK_LEVELS;
+  const textOf = (v: number) => (linear ? linearLabelOf(v) : pan ? panLabelOf(v) : labelOf(v));
   // Where a label is DRAWN: the top and bottom ones are kept inside the row
   const drawnAt = (db: number) => Math.min(Math.max(yOf(db), LABEL_HALF), bottom - LABEL_HALF);
   const labelled: number[] = [];
-  for (const db of pan ? PAN_LABEL_PRIORITY : LABEL_PRIORITY) {
+  for (const db of labelPriority) {
     const y = drawnAt(db);
     if (labelled.every((d) => Math.abs(drawnAt(d) - y) >= MIN_LABEL_SPACING)) labelled.push(db);
   }
-  const minors = (pan ? PAN_TICK_LEVELS : TICK_LEVELS).filter((db) => !labelled.includes(db)).filter((db) => {
+  const minors = tickLevels.filter((db) => !labelled.includes(db)).filter((db) => {
     const y = yOf(db);
     return [...labelled].every((d) => Math.abs(yOf(d) - y) >= MIN_TICK_SPACING);
   });
@@ -92,7 +106,7 @@ export const EnvelopeDbRuler: React.FC<EnvelopeDbRulerProps> = ({
               style={{ top: `${y}px` }}
             >
               <div className="vertical-ruler__tick-mark" />
-              {major && <div className="vertical-ruler__label">{pan ? panLabelOf(db) : labelOf(db)}</div>}
+              {major && <div className="vertical-ruler__label">{textOf(db)}</div>}
             </div>
           );
         })}

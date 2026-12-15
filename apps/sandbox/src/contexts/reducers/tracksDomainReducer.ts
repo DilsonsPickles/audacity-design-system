@@ -1,5 +1,5 @@
 import type { TracksState, TracksAction, Track } from '../TracksContext';
-import { readTrackAutomation } from '../../utils/automationLanes';
+import { readTrackAutomation, withEffectInstanceIds } from '../../utils/automationLanes';
 import { TRACK_COLOR_PALETTE, dissolveDegenerateGroups } from './shared';
 import { ancestorFolderIndices } from '@audacity-ui/core';
 import { folderDescendantIndices, isFolderTrack, moveTrackWithFolders, normalizeFolders } from '../../utils/trackFolders';
@@ -163,6 +163,12 @@ export function tracksDomainReducer(state: TracksState, action: TracksAction): T
         if (track.automationLanes || track.automation) {
           const { automationLanes: _l, automation: _a, ...rest } = track;
           withLanes = { ...rest, ...readTrackAutomation(track.automationLanes, track.automation) };
+        }
+        // Effects saved before their parameters could be automated have
+        // no instance ids: give them theirs
+        if (withLanes.effects) {
+          const effects = withEffectInstanceIds(withLanes.effects);
+          if (effects !== withLanes.effects) withLanes = { ...withLanes, effects };
         }
         if (withLanes.color) return withLanes;
         const color = TRACK_COLOR_PALETTE[colorIdx % TRACK_COLOR_PALETTE.length];

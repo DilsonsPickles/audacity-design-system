@@ -1276,6 +1276,7 @@ const CanvasTrack = React.memo(function CanvasTrack({
         width={width - CLIP_CONTENT_OFFSET}
         dispatch={dispatch}
         selected={isSelected}
+        effects={track.effects}
       />
     </div>
   );

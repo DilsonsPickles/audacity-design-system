@@ -1,7 +1,7 @@
 import * as Tone from 'tone';
 import { mixRegion, clipRenderWindow, type RegionPart, type RegionSamples } from './regionMix';
 import { masterGainAt, applyMasterAutomation, scheduleMasterGain, volumeLanePoints, type MasterPoint } from './masterAutomation';
-import { panAt, schedulePan } from './panAutomation';
+import { panAt, schedulePan, scheduleLinearParam, type EffectParamAutomation } from './panAutomation';
 
 /**
  * A LEVEL METER OVER A STEADY WINDOW (2026-11-04, "it's SO jittery"):
@@ -74,6 +74,7 @@ export class AudioPlaybackManager {
   private trackPanBase: number[] = [];
   private trackEffectChains: Map<number, Tone.ToneAudioNode[]> = new Map(); // Track index -> Effect chain
   private masterEffectChain: Tone.ToneAudioNode[] = []; // Master effects applied to all tracks
+  private effectParamAutomation: EffectParamAutomation[] = []; // Automated parameters of the effects' nodes
   private frozenMeterLevels: Map<number, number> = new Map(); // Frozen levels for pause
   private isPlaying: boolean = false;
   private isPaused: boolean = false;
@@ -281,6 +282,18 @@ export class AudioPlaybackManager {
         playing: this.isPlaying,
       });
     });
+    for (const entry of this.effectParamAutomation) {
+      const last = entry.points.reduce((t, p) => Math.max(t, p.time), -Infinity);
+      scheduleLinearParam(entry.param, {
+        points: entry.points,
+        base: entry.base(),
+        from: pos,
+        to: looping ? this.loopEnd! : last,
+        at: when,
+        speed: this.varispeed,
+        playing: this.isPlaying,
+      }, entry.toParam);
+    }
     this.trackPanners.forEach((panner, trackIndex) => {
       const points = this.trackPanPoints[trackIndex] ?? [];
       const last = points.reduce((t, p) => Math.max(t, p.time), -Infinity);
@@ -294,6 +307,17 @@ export class AudioPlaybackManager {
         playing: this.isPlaying,
       });
     });
+  }
+
+  /**
+   * EFFECT PARAMETERS (2026-12-15): the automated parameters of the
+   * effects' nodes — the host's whole list, each with its node's
+   * parameter and its curve (empty = none, the parameter at its own
+   * value). Scheduled with the gains and the panners, on the same clock.
+   */
+  setEffectParamAutomation(entries: EffectParamAutomation[]): void {
+    this.effectParamAutomation = entries;
+    this.replanMaster();
   }
 
   /** Each track's knob pan, −100…100 (the Pan lane wins where it has points) */

@@ -6,7 +6,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { EnvelopeInteractionLayer } from '../EnvelopeInteractionLayer';
-import { PAN_ENVELOPE_SCALE, DB_ENVELOPE_SCALE } from '../../utils/envelope';
+import { PAN_ENVELOPE_SCALE, DB_ENVELOPE_SCALE, linearEnvelopeScale } from '../../utils/envelope';
+import { EnvelopeOverlay } from '../../EnvelopeOverlay/EnvelopeOverlay';
 
 afterEach(cleanup);
 
@@ -58,5 +59,49 @@ describe('an envelope on the pan scale', () => {
     fireEvent.mouseMove(document, { clientX: 500, clientY: 120 });
     fireEvent.mouseUp(document, { clientX: 500, clientY: 120 });
     expect(last(onChange)[0].db).toBe(100);
+  });
+});
+
+// EFFECT PARAMETERS (2026-12-15): a parameter is a plain number between a
+// minimum and a maximum, the maximum at the top; with no points the line
+// rests at the parameter's own value, which is not 0 for most of them
+describe('an envelope on a linear scale', () => {
+  const ratio = linearEnvelopeScale({ min: 1, max: 20, rest: 4, format: (v) => `${v.toFixed(1)}:1` });
+
+  it('maps the maximum to the top and the minimum to the bottom, 5px clear of each edge, and back', () => {
+    expect(ratio.toY(20, H)).toBe(5);
+    expect(ratio.toY(1, H)).toBe(98);
+    expect(ratio.toY(10.5, H)).toBe(51.5);
+    expect(ratio.fromY(51.5, H)).toBeCloseTo(10.5, 6);
+    expect(ratio.fromY(-20, H)).toBe(20);
+    expect(ratio.fromY(500, H)).toBe(1);
+    expect(ratio.clamp(99)).toBe(20);
+    expect(ratio.clamp(-3)).toBe(1);
+    expect(ratio.format(4)).toBe('4.0:1');
+    expect(ratio.rest).toBe(4);
+  });
+
+  it('with no points the line is drawn at the rest value, not at 0', () => {
+    const { container } = render(
+      <EnvelopeOverlay points={[]} duration={10} width={1000} height={H} lineColor="#0f0" pointColor="#0f0" scale={ratio} />,
+    );
+    const d = Array.from(container.querySelectorAll('path')).map((p) => p.getAttribute('d') ?? '').find((x) => x.startsWith('M 0,'))!;
+    expect(d).toBe(`M 0,${ratio.toY(4, H)} L 1000,${ratio.toY(4, H)}`);
+  });
+
+  it('a click on the empty line adds a point at the rest value', () => {
+    const onChange = vi.fn();
+    const y = ratio.toY(4, H);
+    const { container } = render(
+      <EnvelopeInteractionLayer envelopePoints={[]} onEnvelopePointsChange={onChange} width={1000} height={H} duration={10} scale={ratio} />,
+    );
+    fireEvent.mouseDown(layer(container), { clientX: 500, clientY: y });
+    fireEvent.mouseUp(document, { clientX: 500, clientY: y });
+    expect(last(onChange)[0].db).toBeCloseTo(4, 3);
+  });
+
+  it('the dB and pan scales rest at 0', () => {
+    expect(DB_ENVELOPE_SCALE.rest ?? 0).toBe(0);
+    expect(PAN_ENVELOPE_SCALE.rest ?? 0).toBe(0);
   });
 });

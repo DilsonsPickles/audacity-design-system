@@ -116,8 +116,8 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
   // Filter out hidden points
   const visiblePoints = points.filter((_, index) => !hiddenPointIndices.includes(index));
 
-  // Calculate 0dB Y position
-  const zeroDB_Y = scale.toY(0, height);
+  // Where the line rests with no points: 0 dB, or the scale's own rest value
+  const zeroDB_Y = scale.toY(scale.rest ?? 0, height);
 
   // Helper function to calculate point on circle edge
   const getCircleEdgePoint = (centerX: number, centerY: number, targetX: number, targetY: number, radius: number) => {

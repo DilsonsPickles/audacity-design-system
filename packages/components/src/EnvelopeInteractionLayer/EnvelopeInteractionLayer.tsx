@@ -387,7 +387,7 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
         } else if (envelopePoints.length === 0 || (envelopePoints.length === 2 && envelopePoints[0].time === 0 && Math.abs(envelopePoints[1].time - duration) < TIME_EPSILON)) {
           // Dragging default line (no points, or just the two boundary points we created)
           // Create/update two points at clip boundaries
-          const newDb = scale.clamp(0 + deltaDb);
+          const newDb = scale.clamp((scale.rest ?? 0) + deltaDb);
 
           // Calculate tooltip position at cursor X, line Y
           const pointY = scale.toY(newDb, height);
@@ -637,14 +637,14 @@ function buildEnvelopeSegments(
   const segments: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
 
   if (points.length === 0) {
-    // Default 0dB line
-    const y0 = scale.toY(0, height);
+    // The default line: 0 dB, or the scale's own rest value
+    const y0 = scale.toY(scale.rest ?? 0, height);
     segments.push({ x1: 0, y1: y0, x2: width, y2: y0 });
   } else {
     // Segment from start to first point
     const startY = points[0].time === 0
       ? scale.toY(points[0].db, height)
-      : scale.toY(0, height);
+      : scale.toY(scale.rest ?? 0, height);
     const firstPointX = (points[0].time / duration) * width;
     const firstPointY = scale.toY(points[0].db, height);
 

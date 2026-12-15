@@ -44,14 +44,38 @@ export interface PanSchedule {
   playing: boolean;
 }
 
-/** The panner from `from`, as scheduleMasterGain schedules the gains */
-export function schedulePan(param: PanParam, s: PanSchedule): void {
-  const toPan = (v: number) => Math.max(-1, Math.min(1, v / 100));
+/**
+ * Any parameter that ramps in a straight line, from `from`, as
+ * scheduleMasterGain schedules the gains: the curve's value at the position
+ * (`base` with no points), then a ramp to each point. `toParam` maps a
+ * point's value to the node's (pan −100…100 → −1…1; a percentage → 0…1).
+ */
+export function scheduleLinearParam(param: PanParam, s: PanSchedule, toParam: (value: number) => number): void {
   param.cancelAndHoldAtTime(s.at);
-  param.setValueAtTime(toPan(panAt(s.points, s.from) ?? s.base), s.at);
+  param.setValueAtTime(toParam(panAt(s.points, s.from) ?? s.base), s.at);
   if (!s.playing || s.points.length === 0 || !(s.to > s.from)) return;
   const inside = s.points.filter((p) => p.time > s.from && p.time < s.to).sort((a, b) => a.time - b.time);
   for (const p of [...inside, { time: s.to, db: panAt(s.points, s.to)! }]) {
-    param.linearRampToValueAtTime(toPan(p.db), s.at + (p.time - s.from) / s.speed);
+    param.linearRampToValueAtTime(toParam(p.db), s.at + (p.time - s.from) / s.speed);
   }
+}
+
+/** The panner from `from` */
+export function schedulePan(param: PanParam, s: PanSchedule): void {
+  scheduleLinearParam(param, s, (v) => Math.max(-1, Math.min(1, v / 100)));
+}
+
+/**
+ * EFFECT PARAMETERS (2026-12-15, "Now give me effect parameters"): one
+ * automated parameter of an effect's node, for
+ * `AudioPlaybackManager.setEffectParamAutomation` — the node's parameter,
+ * its curve (empty = none: the parameter rests at `base()`), and how a
+ * point's value maps to the node's.
+ */
+export interface EffectParamAutomation {
+  param: PanParam;
+  points: MasterPoint[];
+  /** The parameter's own value, in the curve's units, read at each plan */
+  base: () => number;
+  toParam: (value: number) => number;
 }

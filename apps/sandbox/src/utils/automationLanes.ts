@@ -7,10 +7,39 @@
  * of one curve"). A clip envelope lives on the clip; the two never share a
  * surface or a tool.
  */
-import { AUTOMATION_LANE_DEFAULT_HEIGHT } from '@audacity-ui/core';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT, getEffectByName, formatEffectParameter, type EffectParameterDef } from '@audacity-ui/core';
+import { DB_ENVELOPE_SCALE, PAN_ENVELOPE_SCALE, linearEnvelopeScale, type EnvelopeScale } from '@audacity-ui/components';
 
-/** The parameters a lane can show */
-export type AutomationParam = 'volume' | 'pan';
+/**
+ * The parameters a lane can show: the track's own Volume and Pan, or a
+ * parameter of an effect ON the track (2026-12-15, "Now give me effect
+ * parameters") — `fx:<the effect's instance id on its track>:<the
+ * parameter's id>`, so reordering the chain moves nothing and two Reverbs
+ * are two sets of parameters.
+ */
+export type AutomationParam = 'volume' | 'pan' | `fx:${number}:${string}`;
+
+export const effectParam = (instanceId: number, paramId: string): AutomationParam => `fx:${instanceId}:${paramId}`;
+
+export function parseEffectParam(param: string): { instanceId: number; paramId: string } | null {
+  const m = /^fx:(\d+):([\w-]+)$/.exec(param);
+  return m ? { instanceId: Number(m[1]), paramId: m[2] } : null;
+}
+
+/** What this file needs of an effect in a track's chain */
+export interface LaneEffect {
+  name: string;
+  /** Unique on its track; given when the effect is added or loaded */
+  instanceId?: number;
+}
+
+/** Effects with no instance id get one above the highest on the track;
+ *  the same array when every one has its own */
+export function withEffectInstanceIds<E extends LaneEffect>(effects: E[]): E[] {
+  if (effects.every((e) => typeof e.instanceId === 'number')) return effects;
+  let next = 1 + effects.reduce((m, e) => Math.max(m, e.instanceId ?? 0), 0);
+  return effects.map((e) => (typeof e.instanceId === 'number' ? e : { ...e, instanceId: next++ }));
+}
 
 export interface AutomationPoint {
   /** Absolute project seconds — lane automation stays put when clips move */
@@ -46,16 +75,101 @@ export { AUTOMATION_LANE_DEFAULT_HEIGHT };
 export const clampLaneHeight = (h: number): number =>
   Math.min(AUTOMATION_LANE_MAX_HEIGHT, Math.max(AUTOMATION_LANE_MIN_HEIGHT, Math.round(h)));
 
-/** The picker's list, in its order. `available: false` is shown dimmed. */
+/** The track's own parameters, in the picker's order */
 export const AUTOMATION_PARAMS: ReadonlyArray<{ param: AutomationParam; label: string; available: boolean }> = [
   { param: 'volume', label: 'Volume', available: true },
   { param: 'pan', label: 'Pan', available: true },
 ];
 
-export const paramLabel = (param: AutomationParam): string =>
-  AUTOMATION_PARAMS.find((p) => p.param === param)?.label ?? param;
+/** Each effect in the chain that has parameters, with the name the picker
+ *  gives it: "Reverb", and "Reverb 2" for a second of the same kind */
+function effectsWithParameters(effects: ReadonlyArray<LaneEffect>): Array<{ instanceId: number; label: string; parameters: EffectParameterDef[] }> {
+  const seen = new Map<string, number>();
+  const out: Array<{ instanceId: number; label: string; parameters: EffectParameterDef[] }> = [];
+  for (const effect of effects) {
+    const parameters = getEffectByName(effect.name)?.parameters ?? [];
+    if (parameters.length === 0 || typeof effect.instanceId !== 'number') continue;
+    const n = (seen.get(effect.name) ?? 0) + 1;
+    seen.set(effect.name, n);
+    out.push({ instanceId: effect.instanceId, label: n === 1 ? effect.name : `${effect.name} ${n}`, parameters });
+  }
+  return out;
+}
 
-const isParam = (v: unknown): v is AutomationParam => v === 'volume' || v === 'pan';
+/** The picker's list for a track: Volume, Pan, then each of its effects'
+ *  parameters, "Reverb: Wet/Dry", in the chain's order */
+export function automationParamOptions(track: { effects?: ReadonlyArray<LaneEffect> }): Array<{ value: AutomationParam; label: string }> {
+  return [
+    ...AUTOMATION_PARAMS.map((p) => ({ value: p.param, label: p.label })),
+    ...effectsWithParameters(track.effects ?? []).flatMap((e) =>
+      e.parameters.map((p) => ({ value: effectParam(e.instanceId, p.id), label: `${e.label}: ${p.name}` }))),
+  ];
+}
+
+/** What a lane's parameter is: its name, the scale its line is drawn and
+ *  edited on, and what the ruler beside it shows */
+export interface LaneParamInfo {
+  label: string;
+  kind: 'db' | 'pan' | 'linear';
+  scale: EnvelopeScale;
+  /** For 'linear': the parameter's range */
+  min?: number;
+  max?: number;
+}
+
+/** One scale object per parameter definition: the envelope parts bind to it */
+const linearScales = new WeakMap<EffectParameterDef, EnvelopeScale>();
+function scaleOf(def: EffectParameterDef): EnvelopeScale {
+  let scale = linearScales.get(def);
+  if (!scale) {
+    scale = linearEnvelopeScale({ min: def.min, max: def.max, rest: def.default, format: (v) => formatEffectParameter(def, v) });
+    linearScales.set(def, scale);
+  }
+  return scale;
+}
+
+/** A lane's parameter on its track; null for a parameter of an effect the
+ *  track does not have (the lane then reads as empty) */
+export function laneParamInfo(track: { effects?: ReadonlyArray<LaneEffect> }, param: AutomationParam): LaneParamInfo | null {
+  if (param === 'volume') return { label: 'Volume', kind: 'db', scale: DB_ENVELOPE_SCALE };
+  if (param === 'pan') return { label: 'Pan', kind: 'pan', scale: PAN_ENVELOPE_SCALE };
+  const key = parseEffectParam(param);
+  if (!key) return null;
+  const effect = effectsWithParameters(track.effects ?? []).find((e) => e.instanceId === key.instanceId);
+  const def = effect?.parameters.find((p) => p.id === key.paramId);
+  if (!effect || !def) return null;
+  return { label: `${effect.label}: ${def.name}`, kind: 'linear', scale: scaleOf(def), min: def.min, max: def.max };
+}
+
+export const paramLabel = (param: AutomationParam, track: { effects?: ReadonlyArray<LaneEffect> } = {}): string =>
+  laneParamInfo(track, param)?.label ?? param;
+
+const isParam = (v: unknown): v is AutomationParam =>
+  v === 'volume' || v === 'pan' || (typeof v === 'string' && parseEffectParam(v) !== null);
+
+/** One empty curve, so "no points" is the same array every time */
+const NO_POINTS: AutomationPoint[] = [];
+
+/**
+ * WHAT THE ENGINE CAN PLAY of a track's effect automation: each ENABLED
+ * Reverb's Wet/Dry — the one effect parameter whose node can ramp (the
+ * Reverb's decay and pre-delay rebuild the reverb; the Compressor and
+ * Limiter process no audio in this prototype). One entry per such effect,
+ * by its place in the chain, its curve empty when it has none (the
+ * parameter then rests at its own value).
+ */
+export function playableEffectAutomation(track: {
+  effects?: ReadonlyArray<LaneEffect & { enabled?: boolean }>;
+  automation?: TrackAutomation;
+}): Array<{ effectIndex: number; paramId: 'wet'; points: AutomationPoint[] }> {
+  const out: Array<{ effectIndex: number; paramId: 'wet'; points: AutomationPoint[] }> = [];
+  (track.effects ?? []).forEach((effect, effectIndex) => {
+    if (effect.name !== 'Reverb' || effect.enabled === false) return;
+    const points = typeof effect.instanceId === 'number' ? track.automation?.[effectParam(effect.instanceId, 'wet')] : undefined;
+    out.push({ effectIndex, paramId: 'wet', points: points ?? NO_POINTS });
+  });
+  return out;
+}
 
 /** Points from a save: JSON writes −∞ as null */
 function readPoints(raw: unknown): AutomationPoint[] {

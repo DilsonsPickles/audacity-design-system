@@ -1,0 +1,94 @@
+/**
+ * EFFECT PARAMETERS (2026-12-15, "Now give me effect parameters"): a lane's
+ * parameter can be one of an effect ON ITS TRACK — "Reverb: Wet/Dry". The
+ * effect is named by its instance id on the track, so reordering the chain
+ * moves nothing and two Reverbs are two sets of parameters.
+ */
+import { describe, it, expect } from 'vitest';
+import { PAN_ENVELOPE_SCALE, DB_ENVELOPE_SCALE } from '@audacity-ui/components';
+import {
+  effectParam, parseEffectParam, automationParamOptions, laneParamInfo, withEffectInstanceIds, readTrackAutomation, playableEffectAutomation,
+} from '../automationLanes';
+
+const fx = (name: string, instanceId?: number) => ({ id: name.toLowerCase(), name, enabled: true, ...(instanceId ? { instanceId } : {}) });
+
+describe('an effect parameter as a lane\'s parameter', () => {
+  it('is keyed by the effect\'s instance id and the parameter\'s id, and reads back', () => {
+    expect(effectParam(3, 'wet')).toBe('fx:3:wet');
+    expect(parseEffectParam('fx:3:wet')).toEqual({ instanceId: 3, paramId: 'wet' });
+    expect(parseEffectParam('volume')).toBeNull();
+    expect(parseEffectParam('fx:x:wet')).toBeNull();
+  });
+
+  it('the picker lists Volume and Pan, then each effect\'s parameters by name, in the chain\'s order', () => {
+    const options = automationParamOptions({ effects: [fx('Reverb', 1), fx('Limiter', 2)] });
+    expect(options.map((o) => o.label)).toEqual([
+      'Volume', 'Pan',
+      'Reverb: Decay', 'Reverb: Pre-delay', 'Reverb: Wet/Dry',
+      'Limiter: Threshold', 'Limiter: Make-up target', 'Limiter: Knee width', 'Limiter: Lookahead', 'Limiter: Release',
+    ]);
+    expect(options[4].value).toBe('fx:1:wet');
+  });
+
+  it('a track with no effects lists Volume and Pan alone; an effect with no parameters adds nothing', () => {
+    expect(automationParamOptions({}).map((o) => o.label)).toEqual(['Volume', 'Pan']);
+    expect(automationParamOptions({ effects: [fx('Spectrum analyzer', 1)] }).map((o) => o.label)).toEqual(['Volume', 'Pan']);
+  });
+
+  it('a second effect of the same kind is numbered', () => {
+    const labels = automationParamOptions({ effects: [fx('Reverb', 1), fx('Reverb', 2)] }).map((o) => o.label);
+    expect(labels).toContain('Reverb: Wet/Dry');
+    expect(labels).toContain('Reverb 2: Wet/Dry');
+  });
+
+  it('a lane\'s parameter resolves to its name and scale', () => {
+    expect(laneParamInfo({}, 'volume')).toMatchObject({ label: 'Volume', kind: 'db', scale: DB_ENVELOPE_SCALE });
+    expect(laneParamInfo({}, 'pan')).toMatchObject({ label: 'Pan', kind: 'pan', scale: PAN_ENVELOPE_SCALE });
+    const wet = laneParamInfo({ effects: [fx('Reverb', 1)] }, 'fx:1:wet')!;
+    expect(wet).toMatchObject({ label: 'Reverb: Wet/Dry', kind: 'linear', min: 0, max: 100 });
+    expect(wet.scale.rest).toBe(100);
+    expect(wet.scale.format(50)).toBe('50%');
+    // The same scale object each time: the envelope parts bind to it
+    expect(laneParamInfo({ effects: [fx('Reverb', 1)] }, 'fx:1:wet')!.scale).toBe(wet.scale);
+  });
+
+  it('a parameter of an effect that is not on the track resolves to nothing', () => {
+    expect(laneParamInfo({ effects: [fx('Reverb', 1)] }, 'fx:2:wet')).toBeNull();
+    expect(laneParamInfo({ effects: [fx('Reverb', 1)] }, 'fx:1:nope')).toBeNull();
+    expect(laneParamInfo({}, 'fx:1:wet')).toBeNull();
+  });
+
+  it('effects without an instance id get one, unique on the track; the rest keep theirs', () => {
+    const out = withEffectInstanceIds([fx('Reverb'), fx('Limiter', 4), fx('Reverb')]);
+    expect(out.map((e) => e.instanceId)).toEqual([5, 4, 6]);
+    const same = [fx('Reverb', 1)];
+    expect(withEffectInstanceIds(same)).toBe(same);
+  });
+
+  it('a save keeps effect-parameter lanes and curves', () => {
+    const out = readTrackAutomation([{ id: 1, param: 'fx:1:wet' }], { 'fx:1:wet': [{ time: 1, db: 40 }], bogus: [{ time: 0, db: 0 }] });
+    expect(out.automationLanes).toEqual([{ id: 1, param: 'fx:1:wet' }]);
+    expect(Object.keys(out.automation!)).toEqual(['fx:1:wet']);
+  });
+});
+
+// WHAT THE ENGINE CAN PLAY: only the Reverb's Wet/Dry is a value its node
+// can ramp (its decay and pre-delay rebuild the reverb; the Compressor and
+// Limiter process no audio in this prototype)
+describe('the effect automation the engine plays', () => {
+  it('is each enabled Reverb\'s Wet/Dry: where it is in the chain, and its curve (none = empty)', () => {
+    const track = {
+      effects: [fx('Limiter', 1), fx('Reverb', 2), { ...fx('Reverb', 3), enabled: false }, fx('Reverb', 4)],
+      automation: { 'fx:2:wet': [{ time: 1, db: 20 }], 'fx:3:wet': [{ time: 1, db: 5 }], 'fx:2:decay': [{ time: 0, db: 3 }], 'fx:1:threshold': [{ time: 0, db: -3 }] },
+    };
+    expect(playableEffectAutomation(track)).toEqual([
+      { effectIndex: 1, paramId: 'wet', points: [{ time: 1, db: 20 }] },
+      { effectIndex: 3, paramId: 'wet', points: [] },
+    ]);
+  });
+
+  it('a track with no effects plays none', () => {
+    expect(playableEffectAutomation({})).toEqual([]);
+  });
+});
+

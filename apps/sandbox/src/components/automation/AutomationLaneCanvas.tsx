@@ -1,7 +1,7 @@
 import React, { useCallback } from 'react';
 import { useTheme } from '@audacity-ui/components';
 import { AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
-import { AUTOMATION_LANE_DEFAULT_HEIGHT, type AutomationLane, type AutomationPoint, type TrackAutomation } from '../../utils/automationLanes';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT, laneParamInfo, type AutomationLane, type AutomationPoint, type LaneEffect, type LaneParamInfo, type TrackAutomation } from '../../utils/automationLanes';
 import type { TracksAction } from '../../contexts/TracksContext';
 import { AutomationLaneLine } from './AutomationLaneLine';
 
@@ -26,7 +26,9 @@ export const AutomationLanesCanvas: React.FC<{
   dispatch: React.Dispatch<TracksAction>;
   /** The track is selected: its lanes take the selected track tone */
   selected?: boolean;
-}> = ({ lanes, automation, trackIndex, top, pixelsPerSecond, width, dispatch, selected = false }) => {
+  /** The track's effects: a lane can show one of their parameters */
+  effects?: ReadonlyArray<LaneEffect>;
+}> = ({ lanes, automation, trackIndex, top, pixelsPerSecond, width, dispatch, selected = false, effects }) => {
   let y = top;
   return (
     <>
@@ -34,11 +36,14 @@ export const AutomationLanesCanvas: React.FC<{
         const height = lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT;
         const at = y;
         y += height;
+        // A parameter the track does not have (its effect is gone) reads as empty
+        const info = lane.param ? laneParamInfo({ effects }, lane.param) : null;
         return (
           <AutomationLaneCanvas
             key={lane.id}
             lane={lane}
-            points={(lane.param && automation?.[lane.param]) || NO_POINTS}
+            info={info}
+            points={(info && lane.param && automation?.[lane.param]) || NO_POINTS}
             trackIndex={trackIndex}
             top={at}
             height={height}
@@ -58,6 +63,7 @@ const NO_POINTS: AutomationPoint[] = [];
 
 const AutomationLaneCanvas: React.FC<{
   lane: AutomationLane;
+  info: LaneParamInfo | null;
   points: AutomationPoint[];
   trackIndex: number;
   top: number;
@@ -66,10 +72,10 @@ const AutomationLaneCanvas: React.FC<{
   width: number;
   dispatch: React.Dispatch<TracksAction>;
   selected: boolean;
-}> = ({ lane, points, trackIndex, top, height, pixelsPerSecond, width, dispatch, selected }) => {
+}> = ({ lane, info, points, trackIndex, top, height, pixelsPerSecond, width, dispatch, selected }) => {
   const { theme } = useTheme();
   // Stable: the envelope layer binds its document listeners on it
-  const param = lane.param;
+  const param = info ? lane.param : undefined;
   const setPoints = useCallback(
     (points: AutomationPoint[]) => {
       if (param) dispatch({ type: 'SET_AUTOMATION_POINTS', payload: { trackIndex, param, points } });
@@ -105,7 +111,7 @@ const AutomationLaneCanvas: React.FC<{
             pixelsPerSecond={pixelsPerSecond}
             width={width}
             height={height - AUTOMATION_LANE_SEAM}
-            param={param}
+            scale={info?.scale}
           />
         )}
       </div>

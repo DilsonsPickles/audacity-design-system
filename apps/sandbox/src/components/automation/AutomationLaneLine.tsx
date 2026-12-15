@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { EnvelopeInteractionLayer, EnvelopeOverlay, useTheme, CLIP_CONTENT_OFFSET, DB_ENVELOPE_SCALE, PAN_ENVELOPE_SCALE } from '@audacity-ui/components';
+import { EnvelopeInteractionLayer, EnvelopeOverlay, useTheme, CLIP_CONTENT_OFFSET, DB_ENVELOPE_SCALE, PAN_ENVELOPE_SCALE, type EnvelopeScale } from '@audacity-ui/components';
 import type { AutomationPoint, AutomationParam } from '../../utils/automationLanes';
 
 export interface AutomationLaneLineProps {
@@ -13,6 +13,9 @@ export interface AutomationLaneLineProps {
   /** What the line automates: its value scale (dB for Volume, the default;
    *  L–C–R for Pan) */
   param?: AutomationParam;
+  /** The value scale itself, for a parameter that is neither — an effect's
+   *  (`laneParamInfo(track, param).scale`); wins over `param` */
+  scale?: EnvelopeScale;
 }
 
 /**
@@ -23,9 +26,9 @@ export interface AutomationLaneLineProps {
  * clips' alone. Shared by track lanes and the master's.
  */
 export const AutomationLaneLine: React.FC<AutomationLaneLineProps> = ({
-  points, onPointsChange, pixelsPerSecond, width, height, param = 'volume',
+  points, onPointsChange, pixelsPerSecond, width, height, param = 'volume', scale: givenScale,
 }) => {
-  const scale = param === 'pan' ? PAN_ENVELOPE_SCALE : DB_ENVELOPE_SCALE;
+  const scale = givenScale ?? (param === 'pan' ? PAN_ENVELOPE_SCALE : DB_ENVELOPE_SCALE);
   const { theme } = useTheme();
   const [hidden, setHidden] = useState<number[]>([]);
   const [hovered, setHovered] = useState<number[]>([]);

@@ -51,4 +51,29 @@ describe('a track\'s lanes in the canvas', () => {
     };
     expect(lanes(true)).not.toBe(lanes(false));
   });
+
+  // EFFECT PARAMETERS (2026-12-15)
+  it('a lane on an effect\'s parameter draws its line at the parameter\'s own value; with the effect gone it is empty', () => {
+    const draw = (effects: { name: string; instanceId: number }[]) => {
+      const { container } = render(
+        <PreferencesProvider><ThemeProvider>
+          <AutomationLanesCanvas lanes={[{ id: 1, param: 'fx:1:ratio' }]} automation={undefined} trackIndex={0} top={114} pixelsPerSecond={100} width={1000} dispatch={vi.fn()} effects={effects} />
+        </ThemeProvider></PreferencesProvider>,
+      );
+      const body = container.querySelector('[data-automation-lane-body]') as HTMLElement;
+      const out = {
+        editor: !!body.querySelector('[data-automation-lane-editor]'),
+        line: Array.from(body.querySelectorAll('path')).map((p) => p.getAttribute('d') ?? '').find((d) => d.startsWith('M 0,')),
+      };
+      cleanup();
+      return out;
+    };
+    // 63px of lane, 5px clear at each end: ratio 4 of 1…20 sits 16/19 of the way down
+    const y = 5 + (16 / 19) * 53;
+    const withCompressor = draw([{ name: 'Compressor', instanceId: 1 }]);
+    expect(withCompressor.editor).toBe(true);
+    expect(withCompressor.line).toBe(`M 0,${y} L 1000,${y}`);
+    expect(draw([])).toEqual({ editor: false, line: undefined });
+  });
 });
+

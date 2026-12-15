@@ -44,6 +44,21 @@ describe('VerticalRulerPanel — automation lanes under a track', () => {
     expect(Array.from(pan.querySelectorAll('.vertical-ruler__label')).map((l) => l.textContent)).toEqual(['L', 'C', 'R']);
   });
 
+  it('an effect parameter\'s lane gets a linear scale: the maximum at the top, the middle, the minimum at the bottom', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <VerticalRulerPanel tracks={[{ id: 'a', height: 114 + 64 + 64, lanes: [{ height: 64, kind: 'linear', min: -60, max: 0 }, { height: 64, kind: 'linear', min: 1, max: 20 }] }]} />
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const rulers = Array.from(container.querySelectorAll('[data-ruler-lane] [data-envelope-db-ruler]')) as HTMLElement[];
+    expect(rulers.map((r) => r.getAttribute('data-ruler-kind'))).toEqual(['linear', 'linear']);
+    const labels = (r: HTMLElement) => Array.from(r.querySelectorAll('.vertical-ruler__label')).map((l) => l.textContent);
+    expect(labels(rulers[0])).toEqual(['0', '-30', '-60']);
+    expect(labels(rulers[1])).toEqual(['20', '10.5', '1']);
+  });
+
   it('an empty lane gets a blank cell, no scale', () => {
     const { container } = render(
       <ThemeProvider>

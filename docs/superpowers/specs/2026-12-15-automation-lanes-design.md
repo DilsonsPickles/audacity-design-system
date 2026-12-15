@@ -111,6 +111,14 @@ and its focus frame run the card's full height. The canvas and the ruler use
 the same 1px seam (never a bright line, never the 2px gap between tracks) and
 take the track's selected tone.
 
+**Effect parameters (built 2026-12-15, "Now give me effect parameters").** A
+lane's Dropdown lists Volume, Pan, then each effect on the track with its
+parameters ("Reverb: Wet/Dry"). A lane on one is drawn on that parameter's own
+range, the maximum at the top, and rests at the parameter's own value. Only
+the Reverb's Wet/Dry is heard; the other parameters are stored and drawn. The
+Compressor's and Limiter's parameter lists and ranges were written from
+memory and are to be checked against the build.
+
 **Decided — the way in (2026-12-15, the user's original idea):** the track
 header has an **Add automation** action. It opens a **parameter picker**, and
 picking a parameter adds a lane for it under the track. A track can have

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useRef, useEffect, useState, useCallback } from 'react';
 import * as Tone from 'tone';
-import { getAudioPlaybackManager } from '@audacity-ui/audio';
+import { getAudioPlaybackManager, type EffectParamAutomation } from '@audacity-ui/audio';
+import { playableEffectAutomation } from '../utils/automationLanes';
 import type { Track, Effect } from './TracksContext';
 
 /**
@@ -132,6 +133,11 @@ function createSynth(instrumentId: string): PlayableSynth {
 
 export const AudioEngineProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const reverbEffectsRef = useRef<Map<string, Tone.Reverb>>(new Map());
+  // Each reverb's own Wet/Dry (0–1), as its dialog last set it: where the
+  // parameter rests when its automation has no points
+  const reverbWetRef = useRef<Map<string, number>>(new Map());
+  // What the engine was last told to automate, to tell it only of changes
+  const effectAutomationRef = useRef<Array<{ param: unknown; points: unknown }>>([]);
   const synthMapRef = useRef<Map<string, PlayableSynth>>(new Map());
   const [midiInstrument, setMidiInstrumentState] = useState('synth');
   const instrumentIdRef = useRef(midiInstrument);
@@ -206,6 +212,7 @@ export const AudioEngineProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     if (params.wet !== undefined) {
       reverb.wet.value = params.wet;
+      reverbWetRef.current.set(effectId, params.wet);
     }
   };
 
@@ -215,6 +222,7 @@ export const AudioEngineProvider: React.FC<{ children: React.ReactNode }> = ({ c
       effect.disconnect();
       effect.dispose();
       reverbEffectsRef.current.delete(effectId);
+      reverbWetRef.current.delete(effectId);
     }
   };
 
@@ -248,6 +256,30 @@ export const AudioEngineProvider: React.FC<{ children: React.ReactNode }> = ({ c
       });
       playbackManager.setTrackEffectChain(trackIndex, trackChain);
     });
+
+    // EFFECT PARAMETERS (2026-12-15, "Now give me effect parameters"): the
+    // automation the engine can play — each enabled Reverb's Wet/Dry, a
+    // percentage on its lane, 0–1 on the node. An entry with no points
+    // rests the parameter at the dialog's own value.
+    const automated: EffectParamAutomation[] = [];
+    tracks.forEach((track, trackIndex) => {
+      for (const { effectIndex, points } of playableEffectAutomation(track)) {
+        const effectId = `track-${trackIndex}-effect-${effectIndex}`;
+        automated.push({
+          param: getReverbEffect(effectId).wet,
+          points,
+          base: () => (reverbWetRef.current.get(effectId) ?? 1) * 100,
+          toParam: (percent) => Math.max(0, Math.min(1, percent / 100)),
+        });
+      }
+    });
+    const before = effectAutomationRef.current;
+    const changed = before.length !== automated.length
+      || automated.some((e, i) => e.param !== before[i].param || e.points !== before[i].points);
+    if (changed) {
+      effectAutomationRef.current = automated.map((e) => ({ param: e.param, points: e.points }));
+      playbackManager.setEffectParamAutomation(automated);
+    }
 
   };
 
