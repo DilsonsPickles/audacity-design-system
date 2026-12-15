@@ -1,4 +1,6 @@
+import { useCallback } from 'react';
 import { useTheme } from '@audacity-ui/components';
+import type { MasterEnvelopePoint } from '../../utils/masterTrack';
 import { useTracks } from '../../contexts/useTracks';
 import { MASTER_TRACK_DEFAULT_HEIGHT, MASTER_TRACK_MIN_HEIGHT } from '../../utils/masterTrack';
 import { MasterTrackHeader } from './MasterTrackHeader';
@@ -55,6 +57,12 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
 }) {
   const { state, dispatch } = useTracks();
   const { theme } = useTheme();
+  // Stable: the envelope layer binds its document listeners on it, and
+  // during playback this re-renders every frame (the playhead is state)
+  const setPoints = useCallback(
+    (points: MasterEnvelopePoint[]) => dispatch({ type: 'SET_MASTER_ENVELOPE', payload: points }),
+    [dispatch],
+  );
   if (!state.showMasterTrack) {
     // The strip's other half: a blank line the strip's height, so the columns stay level
     return state.masterEnvelope.length > 0
@@ -68,7 +76,7 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
       <div style={{ flex: 1, minWidth: 0 }}>
         <MasterLane
           points={state.masterEnvelope}
-          onPointsChange={(points) => dispatch({ type: 'SET_MASTER_ENVELOPE', payload: points })}
+          onPointsChange={setPoints}
           envelopeMode={state.envelopeMode}
           pixelsPerSecond={pixelsPerSecond}
           contentWidth={contentWidth}
