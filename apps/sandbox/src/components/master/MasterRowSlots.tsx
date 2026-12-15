@@ -81,7 +81,6 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
         <MasterLane
           points={state.masterEnvelope}
           onPointsChange={setPoints}
-          envelopeMode={state.envelopeMode}
           pixelsPerSecond={pixelsPerSecond}
           contentWidth={contentWidth}
           scrollLeft={scrollLeft}

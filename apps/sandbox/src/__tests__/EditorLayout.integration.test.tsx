@@ -2908,6 +2908,42 @@ describe('Focus routing', () => {
 // and the canvas, shown from Tracks › Show master track or the Add new
 // flyout; hidden automation still plays and says so.
 // ---------------------------------------------------------------------------
+describe('automation lanes (2026-12-15)', () => {
+  it('Add automation ▸ Volume puts a lane under the track in all three columns, editable with no tool', async () => {
+    const rendered = renderApp();
+    const { container, getByText } = rendered;
+    await gotoProject(rendered);
+    await generateTracks(container, getByText);
+    expect(trackPanels(container).length).toBeGreaterThan(1);
+    const tracksBefore = trackPanels(container).length;
+    fireEvent.click(trackMenuButton(container, 0));
+    await clickWhenReady(() => menuItem(container, 'Add automation'));
+    await clickWhenReady(() => menuItem(container, 'Volume'));
+    // The canvas lane, its header in the header column, its dB ruler
+    const lane = await waitFor(() => {
+      const el = container.querySelector('[data-automation-lane="volume"][data-track-index="0"]');
+      if (!el) throw new Error('no lane yet');
+      return el as HTMLElement;
+    });
+    expect(container.querySelector('[data-track-row-with-lanes="0"] [data-automation-lane-header="volume"]')).toBeTruthy();
+    expect(container.querySelector('[data-ruler-lane] [data-envelope-db-ruler]')).toBeTruthy();
+    // A lane is not a track
+    expect(trackPanels(container).length).toBe(tracksBefore);
+    // The Clip envelope tool is off, and a click on the line adds a point
+    expect(container.querySelector('[aria-label="Clip envelope"][aria-pressed="true"]')).toBeNull();
+    const editor = lane.querySelector('[data-automation-lane-editor] > div') as HTMLElement;
+    const height = parseFloat(lane.style.height) - 1;
+    const zeroDbY = (height - 3) - ((60 / 72) ** 3) * (height - 3);
+    fireEvent.mouseDown(editor, { clientX: 300, clientY: zeroDbY });
+    fireEvent.mouseUp(document, { clientX: 300, clientY: zeroDbY });
+    await waitFor(() => expect(lane.querySelectorAll('svg circle').length).toBeGreaterThan(0));
+    // Remove lane takes it away
+    fireEvent.click(container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
+    await clickWhenReady(() => menuItem(container, 'Remove lane'));
+    await waitFor(() => expect(container.querySelector('[data-automation-lane="volume"]')).toBeNull());
+  });
+});
+
 describe('the master row', () => {
   const masterHeader = (c: HTMLElement) => c.querySelector('[data-master-header]');
   const masterLane = (c: HTMLElement) => c.querySelector('[data-master-lane]');
@@ -2956,10 +2992,9 @@ describe('the master row', () => {
     await runFromPalette('Show master track');
     await waitFor(() => expect(masterLane(container)).toBeTruthy());
     expect(strip(container)).toBeNull();
-    // The Envelope tool on: a click on the lane's line adds a point
-    fireEvent.click(container.querySelector('[aria-label="Clip envelope"]') as HTMLElement);
+    // No tool: a click on the lane's line adds a point
     const editor = await waitFor(() => {
-      const el = container.querySelector('[data-master-lane-editor] > div');
+      const el = container.querySelector('[data-master-lane] [data-automation-lane-editor] > div');
       if (!el) throw new Error('lane not editable yet');
       return el as HTMLElement;
     });

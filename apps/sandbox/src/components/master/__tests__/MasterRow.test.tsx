@@ -15,16 +15,16 @@ const wrap = (ui: React.ReactElement) => render(<PreferencesProvider><ThemeProvi
 const ZERO_DB_Y = 111 - ((60 / 72) ** 3) * 111;
 const lane = (over: Partial<React.ComponentProps<typeof MasterLane>> = {}) => {
   const props: React.ComponentProps<typeof MasterLane> = {
-    points: [], onPointsChange: vi.fn(), envelopeMode: true, pixelsPerSecond: 100,
+    points: [], onPointsChange: vi.fn(), pixelsPerSecond: 100,
     contentWidth: 2000, scrollLeft: 0, height: 114, playheadPosition: 0, ...over,
   };
   return { props, ...wrap(<MasterLane {...props} />) };
 };
 
 describe('the master lane', () => {
-  it('with the Envelope tool on, a click on the line adds a point in project seconds', () => {
+  it('a click on the line adds a point in project seconds — no tool needed', () => {
     const { props, container } = lane();
-    const layer = container.querySelector('[data-master-lane-editor] > div') as HTMLElement;
+    const layer = container.querySelector('[data-automation-lane-editor] > div') as HTMLElement;
     fireEvent.mouseDown(layer, { clientX: 500, clientY: ZERO_DB_Y });
     fireEvent.mouseUp(document, { clientX: 500, clientY: ZERO_DB_Y });
     expect(props.onPointsChange).toHaveBeenCalledTimes(1);
@@ -37,7 +37,7 @@ describe('the master lane', () => {
   it('a point dragged to the project\'s start keeps the other points (no clip-origin wipe)', () => {
     const points = [{ time: 0.5, db: 0 }, { time: 3, db: 0 }];
     const { props, container } = lane({ points });
-    const layer = container.querySelector('[data-master-lane-editor] > div') as HTMLElement;
+    const layer = container.querySelector('[data-automation-lane-editor] > div') as HTMLElement;
     fireEvent.mouseDown(layer, { clientX: 50, clientY: ZERO_DB_Y });
     fireEvent.mouseMove(document, { clientX: 20, clientY: ZERO_DB_Y });
     fireEvent.mouseMove(document, { clientX: 0, clientY: ZERO_DB_Y });
@@ -45,12 +45,6 @@ describe('the master lane', () => {
     const calls = (props.onPointsChange as ReturnType<typeof vi.fn>).mock.calls;
     const last = calls[calls.length - 1][0] as { time: number }[];
     expect(last.map((p) => p.time).sort((a, b) => a - b)).toEqual([0, 3]);
-  });
-
-  it('with the tool off, it draws the line and edits nothing', () => {
-    const { container } = lane({ envelopeMode: false, points: [{ time: 1, db: -6 }] });
-    expect(container.querySelector('[data-master-lane-editor]')).toBeNull();
-    expect(container.querySelector('[data-master-lane] svg')).toBeTruthy();
   });
 
   it('moves with the canvas scroll', () => {
