@@ -115,6 +115,14 @@ export interface TrackControlSidePanelProps {
   trackHeights?: number[];
 
   /**
+   * AUTOMATION LANES (2026-12-15): per track, its visible lanes' headers
+   * and their total height. `trackHeights` includes that height (core's row
+   * rule counts lanes in the row); the track's header keeps the rest, with
+   * its own resize edge, and the lanes' headers sit under it in the row.
+   */
+  trackLanes?: Array<{ height: number; content: React.ReactNode } | undefined>;
+
+  /**
    * Index of the focused track (shows focus border)
    */
   focusedTrackIndex?: number | null;
@@ -225,6 +233,17 @@ export interface TrackControlSidePanelProps {
    * ONE track, against the blank-area menu, which names ALL tracks.
    */
   onCollapseTrack?: (trackIndex: number) => void;
+  /**
+   * AUTOMATION LANES (2026-12-15): the track menu's *Add automation ▸* —
+   * the parameters a lane can automate (a disabled one is listed dimmed),
+   * which of them this track has a lane for (checked), and the pick, which
+   * adds the lane or shows it.
+   */
+  automation?: {
+    params: ReadonlyArray<{ id: string; label: string; disabled?: boolean }>;
+    isOn: (trackIndex: number, id: string) => boolean;
+    onPick: (trackIndex: number, id: string) => void;
+  };
   onExpandTrack?: (trackIndex: number) => void;
   onFitTrackToHeight?: (trackIndex: number) => void;
   /** The OS whose glyphs the menu's shortcuts are written in (⌥⌘C /
@@ -329,6 +348,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   minWidth = 280,
   maxWidth = 280,
   trackHeights = [],
+  trackLanes,
   focusedTrackIndex = null,
   onResize,
   onResizeEnd,
@@ -352,6 +372,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   onScroll,
   onPanelContextMenu,
   onCollapseTrack,
+  automation,
   onExpandTrack,
   onFitTrackToHeight,
   onResetTrackHeight,
@@ -877,21 +898,28 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
           }
           // A row mid-tween has an effective height of 0; its NATURAL
           // height (what it grows to / shrinks from) is the panel's own.
-          const height = rawHeight || child.props.trackHeight || 114;
+          const rowHeight = rawHeight || child.props.trackHeight || 114;
+          // The track's lanes take their room at the row's foot; the
+          // header, its resize edge and everything it is told are the
+          // track's own height
+          const lanes = trackLanes?.[index];
+          const laneHeight = lanes && lanes.height > 0 ? lanes.height : 0;
+          const height = Math.max(0, rowHeight - laneHeight);
+          const rowStyle = { ...groupWellStyle(index), ...ghostStyle, ...collapseStyle(index) };
           // Use child's isFocused prop if provided, otherwise calculate from focusedTrackIndex
           const isFocused = child.props.isFocused !== undefined
             ? child.props.isFocused
             : focusedTrackIndex === index;
           const isContainerFocused = (child.props as any).containerFocused || false; // justified: containerFocused is a non-standard extension on child props — pending components sweep
-          return (
+          const panel = (
             <ResizablePanel
               key={child.key || index}
               initialHeight={height}
               minHeight={44}
               className={`track-control-side-panel__track ${isFocused ? 'track-control-side-panel__track--focused' : ''}`}
               onContextMenu={(e) => handleRowContextMenu(index, e)}
-              style={{ ...groupWellStyle(index), ...ghostStyle, ...collapseStyle(index) }}
-              underlay={groupUnderlay(index)}
+              style={laneHeight > 0 ? undefined : rowStyle}
+              underlay={laneHeight > 0 ? undefined : groupUnderlay(index)}
               isFirstPanel={displayPos === 0}
               wheelResize
               onHeightChange={(newHeight, source) => onTrackResize?.(index, newHeight, source)}
@@ -908,6 +936,27 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
                 trackHeight: height,
               })}
             </ResizablePanel>
+          );
+          if (laneHeight === 0) return panel;
+          return (
+            <div
+              key={child.key || index}
+              data-track-row-with-lanes={index}
+              style={{
+                position: 'relative',
+                height: rowHeight,
+                flexShrink: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                ...rowStyle,
+              }}
+            >
+              {groupUnderlay(index)}
+              {panel}
+              <div data-track-lane-headers="" style={{ height: laneHeight, flexShrink: 0, position: 'relative' }}>
+                {lanes!.content}
+              </div>
+            </div>
           );
         })}
       </div>
@@ -1177,6 +1226,23 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
               {/* This track's height — a PARENT item, as Track color and
                   Track visualization are ("those need to go into a parent
                   menu item", 2026-10-22); one track, as the parent says */}
+              {automation && isAudioTrack && (
+                <ContextMenuItem label="Add automation" onClose={handleMenuClose}>
+                  {automation.params.map((p) => (
+                    <ContextMenuItem
+                      key={p.id}
+                      label={p.label}
+                      checked={automation.isOn(index, p.id)}
+                      disabled={p.disabled}
+                      onClick={() => {
+                        automation.onPick(index, p.id);
+                        handleMenuClose();
+                      }}
+                      onClose={handleMenuClose}
+                    />
+                  ))}
+                </ContextMenuItem>
+              )}
               {heightItems.length > 0 && (
                 <div data-track-height-items="">
                   <ContextMenuItem label="Track height" onClose={handleMenuClose}>

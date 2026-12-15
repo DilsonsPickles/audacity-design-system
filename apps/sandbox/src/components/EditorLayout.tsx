@@ -1,4 +1,4 @@
-import { computeGroupLayout, GROUP_END_PAD, FOLDER_ROW_HEIGHT } from '@audacity-ui/core';
+import { computeGroupLayout, GROUP_END_PAD, FOLDER_ROW_HEIGHT, laneStackHeight } from '@audacity-ui/core';
 import { LabeledCheckbox } from '@audacity-ui/components';
 import { MasterHeaderSlot, MasterLaneSlot, type MasterVolumeProps } from './master/MasterRowSlots';
 import React from 'react';
@@ -54,6 +54,8 @@ import { useFadeDialogHotkey } from '../hooks/useFadeDialogHotkey';
 import { usePlayheadClipHotkeys } from '../hooks/usePlayheadClipHotkeys';
 import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS } from './editor/dockPanels';
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
+import { AutomationLaneHeader } from './automation/AutomationLaneHeader';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT, AUTOMATION_PARAMS, type AutomationParam } from '../utils/automationLanes';
 import { isSpectrumAnalyzerEffect } from './SpectrumAnalyzerWindow';
 import {
   findTrackControlPanelByIndex,
@@ -983,6 +985,31 @@ export function EditorLayout(props: EditorLayoutProps) {
           maxWidth={480}
           onResizeEnd={(w) => updateAppearancePreference('trackPanelWidth', Math.round(w))}
           trackHeights={state.tracks.map((_t, i) => effectiveTrackHeight(state.tracks, i, 114))}
+          // AUTOMATION LANES (2026-12-15): the track menu's Add automation ▸ —
+          // a pick adds the parameter's lane, or shows it if hidden
+          automation={{
+            params: AUTOMATION_PARAMS.map((p) => ({ id: p.param, label: p.label, disabled: !p.available })),
+            isOn: (i, id) => (state.tracks[i]?.automationLanes ?? []).some((l) => l.param === id),
+            onPick: (i, id) => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: i, param: id as AutomationParam } }),
+          }}
+          // AUTOMATION LANES (2026-12-15): each track's visible lanes' headers,
+          // under its own header in its row
+          trackLanes={state.tracks.map((t, i) => {
+            const shown = (t.automationLanes ?? []).filter((l) => !l.hidden);
+            if (shown.length === 0) return undefined;
+            return {
+              height: laneStackHeight(t),
+              content: shown.map((lane) => (
+                <AutomationLaneHeader
+                  key={lane.param}
+                  param={lane.param}
+                  height={lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT}
+                  onHide={() => dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: i, param: lane.param, hidden: true } })}
+                  onRemove={() => dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: i, param: lane.param } })}
+                />
+              )),
+            };
+          })}
           dragPreview={trackDragPreview}
           // While a reorder drag is live the panel draws the PREVIEWED
           // list's groups, as the canvas does — the landing's levels
@@ -1584,7 +1611,10 @@ export function EditorLayout(props: EditorLayoutProps) {
                 tracks={state.tracks.map((track, index: number) => ({
                   id: track.id.toString(),
                   height: effectiveTrackHeight(state.tracks, index, 114),
-                  naturalHeight: track.type === 'folder' ? FOLDER_ROW_HEIGHT : (track.height || 114),
+                  naturalHeight: track.type === 'folder' ? FOLDER_ROW_HEIGHT : (track.height || 114) + laneStackHeight(track),
+                  lanes: track.type === 'folder' ? undefined : (track.automationLanes ?? [])
+                    .filter((l) => !l.hidden)
+                    .map((l) => ({ height: l.height || AUTOMATION_LANE_DEFAULT_HEIGHT })),
                   endPad: (groupLayout[index]?.closing ?? 0) * GROUP_END_PAD,
                   selected: state.selectedTrackIndices.includes(index),
                   focused: state.focusedTrackIndex === index,

@@ -37,6 +37,7 @@ import {
 } from '../../utils/trackFolders';
 import { TOP_GAP, TRACK_GAP, DEFAULT_TRACK_HEIGHT } from '../../constants/canvas';
 import { LabelRenderer } from '../LabelRenderer';
+import { AutomationLanesCanvas } from '../automation/AutomationLaneCanvas';
 
 /** Live reorder-drag preview, mirrored from the track control panel
  *  so both columns show the same result (folders v1). */
@@ -1259,6 +1260,16 @@ const CanvasTrack = React.memo(function CanvasTrack({
           </div>
         </div>
       )}
+
+      {/* AUTOMATION LANES (2026-12-15): under the track, inside its row */}
+      <AutomationLanesCanvas
+        lanes={track.automationLanes}
+        trackIndex={trackIndex}
+        top={trackHeight}
+        pixelsPerSecond={pixelsPerSecond}
+        width={width - CLIP_CONTENT_OFFSET}
+        dispatch={dispatch}
+      />
     </div>
   );
 });

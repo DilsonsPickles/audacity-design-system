@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { VerticalRuler } from './VerticalRuler';
 import { DbRuler } from './DbRuler';
+import { EnvelopeDbRuler } from './EnvelopeDbRuler';
 import { FrequencyRuler } from './FrequencyRuler';
 import type { SpectrogramScale } from './FrequencyRuler';
 import type { WaveformRulerFormat } from '../RulerFlyout';
@@ -65,6 +66,10 @@ export interface TrackRulerConfig {
   channelSplitRatio?: number;
   /** Waveform ruler format for this track */
   waveformRulerFormat?: WaveformRulerFormat;
+  /** AUTOMATION LANES (2026-12-15): the track's visible lanes, under it in
+   *  its row. `height` includes them; the track's ruler keeps the rest and
+   *  each lane gets the envelope's dB scale (`EnvelopeDbRuler`). */
+  lanes?: ReadonlyArray<{ height: number }>;
   /** Spectrogram scale for this track */
   spectrogramScale?: SpectrogramScale;
   /** Minimum frequency in Hz for spectrogram ruler */
@@ -232,10 +237,14 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
           // A hidden row is 0 tall and draws nothing — unless it is
           // mid-tween, when it draws at its natural height inside a
           // clipped box so the ruler shrinks away rather than vanishing.
-          const track = hidingRow && row.height === 0
+          const laneHeights = (row.lanes ?? []).map((l) => l.height).filter((h) => h > 0);
+          const laneSum = laneHeights.reduce((a, h) => a + h, 0);
+          const fullRow = hidingRow && row.height === 0
             ? { ...row, height: row.naturalHeight ?? row.height }
             : row;
-          const outerHeight = hidingRow ? 0 : row.height;
+          // The track's own part of the row: the lanes take the rest
+          const track = laneSum > 0 ? { ...fullRow, height: Math.max(0, fullRow.height - laneSum) } : fullRow;
+          const outerHeight = hidingRow ? 0 : Math.max(0, row.height - laneSum);
           const rowTween: React.CSSProperties = hidingRow
             ? { overflow: 'hidden', transition: `height ${TWEEN}, margin-bottom ${TWEEN}` }
             : revealingRow
@@ -270,7 +279,7 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
                 height: `${outerHeight}px`,
                 // The group floor (core's GROUP_END_PAD) — the panel and
                 // canvas columns add the same below a group's last row.
-                marginBottom: row.endPad && !hidingRow ? `${row.endPad}px` : undefined,
+                marginBottom: row.endPad && !hidingRow && laneSum === 0 ? `${row.endPad}px` : undefined,
                 ...rowTween,
               }}
               tabIndex={isFocusable ? rulerTabIndex : undefined}
@@ -446,6 +455,22 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
                 />
               )}
             </div>
+
+            {/* The track's automation lanes, each with the envelope's dB scale */}
+            {laneSum > 0 && !(hidingRow && row.height === 0) && (
+              <div style={{ marginBottom: row.endPad && !hidingRow ? `${row.endPad}px` : undefined }}>
+                {laneHeights.map((h, li) => (
+                  <div
+                    key={li}
+                    data-ruler-lane=""
+                    className="vertical-ruler-panel__lane"
+                    style={{ height: `${h}px`, position: 'relative', overflow: 'hidden', borderTop: `1px solid ${theme.border.onElevated}`, boxSizing: 'border-box', background: 'var(--panel-track-idle)' }}
+                  >
+                    <EnvelopeDbRuler height={h - 1} width={width} />
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Track gap — except after the last track, and never after a
                 hidden row (a collapsed group's children take no space,
