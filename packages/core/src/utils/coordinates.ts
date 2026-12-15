@@ -18,6 +18,22 @@ export const FOLDER_ROW_HEIGHT = 28;
  *  `effectiveRowHeight`. */
 export const GROUP_END_PAD = 4;
 
+/** An automation lane's height when it has none of its own */
+export const AUTOMATION_LANE_DEFAULT_HEIGHT = 64;
+
+/**
+ * AUTOMATION LANES (2026-12-15): the room a track's VISIBLE lanes take
+ * under it. They are part of the track's row — every y-walk reads them
+ * through `effectiveRowHeight` / `computeGroupLayout`, never on its own.
+ */
+export function laneStackHeight(track: Pick<RowHeightTrackLike, 'automationLanes'>): number {
+  let sum = 0;
+  for (const lane of track.automationLanes ?? []) {
+    if (!lane.hidden) sum += lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT;
+  }
+  return sum;
+}
+
 /** Collapse/expand tween. Here, beside the layout constants, for the
  *  same reason they are: the panel, the canvas and the ruler column
  *  each animate their own rows, and they only stay aligned frame to
@@ -42,6 +58,8 @@ export const groupLabelIndent = (depth: number): number =>
 export interface RowHeightTrackLike {
   id?: number | string;
   type?: string;
+  /** AUTOMATION LANES (2026-12-15): open under the track, inside its row */
+  automationLanes?: ReadonlyArray<{ height?: number; hidden?: boolean }>;
   /** The folder this row belongs to. Folder rows may carry one too:
    *  groups NEST (2026-09-28), to any depth. */
   folderId?: number;
@@ -96,7 +114,7 @@ export function effectiveRowHeight(
   // in the app (canvasLayout, trackLayout, the panel column), and a
   // characterization test pins that. Zero height is expressed by the
   // collapse rule above, never by `height: 0`.
-  return track.height || defaultHeight;
+  return (track.height || defaultHeight) + laneStackHeight(track);
 }
 
 /**
@@ -202,7 +220,7 @@ export function computeGroupLayout(
       isHeader,
       collapsed: isHeader && track.collapsed === true,
       hidden,
-      height: hidden ? 0 : isHeader ? FOLDER_ROW_HEIGHT : track.height || defaultHeight,
+      height: hidden ? 0 : isHeader ? FOLDER_ROW_HEIGHT : (track.height || defaultHeight) + laneStackHeight(track),
       closing: 0,
       opensBelow: false,
     };
