@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { DB_ENVELOPE_SCALE, type EnvelopeScale } from '../utils/envelope';
 import type { EnvelopePointData } from '../utils/envelope';
 import './EnvelopeOverlay.css';
@@ -109,6 +109,10 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
     innerRadiusHover: 4,
   },
 }) => {
+  // Every id this overlay defines is its own: with two overlays on a page,
+  // a shared `point-mask-0` resolved to the FIRST overlay's mask and hid
+  // every other overlay's points (found with automation lanes, 2026-12-15)
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   // Filter out hidden points
   const visiblePoints = points.filter((_, index) => !hiddenPointIndices.includes(index));
 
@@ -203,14 +207,14 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
     >
       <defs>
         {/* Glow filter for control points */}
-        <filter id="glow-filter" x="-200%" y="-200%" width="400%" height="400%">
+        <filter id={`${uid}-glow-filter`} x="-200%" y="-200%" width="400%" height="400%">
           <feGaussianBlur stdDeviation="2" result="coloredBlur" />
           <feMerge>
             <feMergeNode in="coloredBlur" />
             <feMergeNode in="SourceGraphic" />
           </feMerge>
         </filter>
-        <filter id="glow-filter-hover" x="-200%" y="-200%" width="400%" height="400%">
+        <filter id={`${uid}-glow-filter-hover`} x="-200%" y="-200%" width="400%" height="400%">
           <feGaussianBlur stdDeviation="3" result="coloredBlur" />
           <feMerge>
             <feMergeNode in="coloredBlur" />
@@ -222,7 +226,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
       {/* Mask for breaking line at cursor position */}
       {pointSizes.solidCircle?.breakLineAtCursor && cursorPosition && hoveredPointIndices.length === 0 && !hasBoundaryPoints && (
         <defs>
-          <mask id="line-break-mask">
+          <mask id={`${uid}-line-break-mask`}>
             {/* Start with everything visible (white) */}
             <rect x="0" y="0" width={width} height={height} fill="white" />
             {/* Hide where the rings are: outer radius 6, inner radius 4 (transparent center < 4) */}
@@ -271,7 +275,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
           stroke={lineColor}
           strokeWidth={pointSizes.lineWidth ?? 2}
           strokeLinecap="butt"
-          mask={pointSizes.solidCircle?.breakLineAtCursor && cursorPosition && hoveredPointIndices.length === 0 && !hasBoundaryPoints ? 'url(#line-break-mask)' : undefined}
+          mask={pointSizes.solidCircle?.breakLineAtCursor && cursorPosition && hoveredPointIndices.length === 0 && !hasBoundaryPoints ? `url(#${uid}-line-break-mask)` : undefined}
           strokeLinejoin="miter"
           fill="none"
         />
@@ -285,7 +289,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
         // Use hover sizes if hovered, otherwise normal sizes
         const outerRadius = isHovered ? pointSizes.outerRadiusHover : pointSizes.outerRadius;
         const innerRadius = isHovered ? pointSizes.innerRadiusHover : pointSizes.innerRadius;
-        const maskId = `point-mask-${index}`;
+        const maskId = `${uid}-point-mask-${index}`;
         const ringThickness = 1;
 
         return (
@@ -472,7 +476,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
             <>
               {/* Dual-ring cursor follower (white inner + black outer, no fill) */}
               <defs>
-                <mask id="cursor-follower-outer-mask">
+                <mask id={`${uid}-cursor-follower-outer-mask`}>
                   <circle
                     cx={(cursorPosition.time / duration) * width}
                     cy={scale.toY(cursorPosition.db, height)}
@@ -486,7 +490,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
                     fill="black"
                   />
                 </mask>
-                <mask id="cursor-follower-inner-mask">
+                <mask id={`${uid}-cursor-follower-inner-mask`}>
                   <circle
                     cx={(cursorPosition.time / duration) * width}
                     cy={scale.toY(cursorPosition.db, height)}
@@ -507,7 +511,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
                 cy={scale.toY(cursorPosition.db, height)}
                 r={pointSizes.solidCircle.cursorFollowerRadius ?? 3}
                 fill="#ffffff"
-                mask="url(#cursor-follower-outer-mask)"
+                mask={`url(#${uid}-cursor-follower-outer-mask)`}
                 className="cursor-follower"
               />
               {/* Black inner ring */}
@@ -516,7 +520,7 @@ export const EnvelopeOverlay: React.FC<EnvelopeOverlayProps> = ({
                 cy={scale.toY(cursorPosition.db, height)}
                 r={(pointSizes.solidCircle.cursorFollowerRadius ?? 3) - 1}
                 fill="#000000"
-                mask="url(#cursor-follower-inner-mask)"
+                mask={`url(#${uid}-cursor-follower-inner-mask)`}
                 className="cursor-follower"
               />
             </>
