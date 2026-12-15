@@ -2,11 +2,11 @@ import type { TracksAction } from '../TracksContext';
 
 export type Domain =
   | 'history' | 'tracks' | 'clips' | 'selection'
-  | 'envelope' | 'effects' | 'view' | 'recording' | 'midi';
+  | 'envelope' | 'effects' | 'view' | 'recording' | 'midi' | 'master';
 
 export const DOMAINS: Domain[] = [
   'history', 'tracks', 'clips', 'selection',
-  'envelope', 'effects', 'view', 'recording', 'midi',
+  'envelope', 'effects', 'view', 'recording', 'midi', 'master',
 ];
 
 export const ACTION_DOMAIN: Record<TracksAction['type'], Domain> = {
@@ -62,4 +62,8 @@ export const ACTION_DOMAIN: Record<TracksAction['type'], Domain> = {
   ADD_MIDI_NOTE: 'midi', DELETE_MIDI_NOTES: 'midi', UPDATE_MIDI_NOTE: 'midi',
   SELECT_MIDI_NOTE: 'midi', SELECT_MIDI_NOTES: 'midi', DESELECT_ALL_MIDI_NOTES: 'midi',
   RESIZE_MIDI_NOTE: 'midi', ADD_MIDI_CLIP: 'midi',
+
+  // master row
+  SET_MASTER_ENVELOPE: 'master', SET_SHOW_MASTER_TRACK: 'master',
+  SET_MASTER_TRACK_HEIGHT: 'master', LOAD_MASTER_TRACK: 'master',
 };

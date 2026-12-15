@@ -13,6 +13,8 @@ import { midiReducer } from './reducers/midiReducer';
 import { tracksDomainReducer } from './reducers/tracksDomainReducer';
 import { clipsReducer } from './reducers/clipsReducer';
 import { envelopeReducer } from './reducers/envelopeReducer';
+import { masterTrackReducer } from './reducers/masterTrackReducer';
+import type { MasterTrackData } from '../utils/masterTrack';
 import { TRACK_COLOR_PALETTE, expandSelectionToGroups, dissolveDegenerateGroups } from './reducers/shared';
 
 // Re-exported for consumers that historically imported these from TracksContext.
@@ -273,6 +275,14 @@ export interface TracksState {
    *  CANCEL_UNDO_GESTURE restores it and pushes nothing. Null between
    *  gestures. Unlike the coalesce groups, no timeout breaks it. */
   undoGesture: Track[] | null;
+  /** THE MASTER VOLUME AUTOMATION'S UNDO STACKS (2026-12-15, the master
+   *  row): they run one-for-one beside `past` / `future` / `undoGesture` —
+   *  every entry pushed to one is pushed to the other — so an undo step
+   *  restores the tracks and the master curve as they were together, and a
+   *  clip edit never puts back an old master curve or the other way round. */
+  pastMaster: EnvelopePoint[][];
+  futureMaster: EnvelopePoint[][];
+  undoGestureMaster: EnvelopePoint[] | null;
   /** UNSAVED CHANGES FOLLOW THE UNDO STACK (2026-12-09, projects are
    *  files): `revision` names the document as it is now — every edit gets a
    *  new one, and undo / redo bring back the revision of the document they
@@ -321,6 +331,13 @@ export interface TracksState {
   masterEffects: Effect[];
   // Master toggle for all master effects (independent of individual effect states)
   masterEffectsEnabled: boolean;
+  /** THE MASTER ROW (2026-12-15): the master volume automation, in
+   *  ABSOLUTE PROJECT SECONDS, an edit on the undo chain; whether the row
+   *  is shown and its height are the view — not undoable, not an unsaved
+   *  change. Hidden automation still plays. */
+  masterEnvelope: EnvelopePoint[];
+  showMasterTrack: boolean;
+  masterTrackHeight: number;
   // Counter for cycling through TRACK_COLOR_PALETTE on each new track
   nextTrackColorIndex: number;
   // Piano roll state
@@ -433,6 +450,10 @@ export type TracksAction =
   | { type: 'TOGGLE_ALL_TRACK_EFFECTS'; payload: { trackIndex: number; enabled: boolean } }
   // Master effects actions
   | { type: 'SET_MASTER_EFFECTS'; payload: Effect[] }
+  | { type: 'SET_MASTER_ENVELOPE'; payload: EnvelopePoint[] }
+  | { type: 'SET_SHOW_MASTER_TRACK'; payload: boolean }
+  | { type: 'SET_MASTER_TRACK_HEIGHT'; payload: number }
+  | { type: 'LOAD_MASTER_TRACK'; payload: MasterTrackData }
   | { type: 'ADD_MASTER_EFFECT'; payload: Effect }
   | { type: 'UPDATE_MASTER_EFFECT'; payload: { effectIndex: number; updates: Partial<Effect> } }
   | { type: 'REMOVE_MASTER_EFFECT'; payload: number }
@@ -479,6 +500,9 @@ export const initialState: TracksState = {
   lastUndoCoalesceGroup: null,
   lastUndoTimestamp: null,
   undoGesture: null,
+  pastMaster: [],
+  futureMaster: [],
+  undoGestureMaster: null,
   revision: 0,
   revisionCounter: 0,
   pastRevisions: [],
@@ -504,6 +528,9 @@ export const initialState: TracksState = {
   enteredGroupId: null,
   masterEffects: [],
   masterEffectsEnabled: true,
+  masterEnvelope: [],
+  showMasterTrack: false,
+  masterTrackHeight: 114,
   nextTrackColorIndex: 0,
   pianoRollOpen: false,
   pianoRollTrackIndex: null,
@@ -563,6 +590,7 @@ const UNDOABLE_ACTIONS = new Set<TracksAction['type']>([
   'UNGROUP_CLIPS',
   // Envelope
   'UPDATE_CLIP_ENVELOPE_POINTS',
+  'SET_MASTER_ENVELOPE',
   // Labels
   'ADD_LABEL',
   'UPDATE_LABEL',
@@ -597,6 +625,7 @@ const UNDO_COALESCE_GROUP: Partial<Record<TracksAction['type'], string>> = {
   ROLL_CROSSFADE: 'crossfade-roll',
   SET_CROSSFADE_SHAPE: 'crossfade-shape',
   SET_CLIP_FADE_SHAPE: 'clip-fade-drag',
+  SET_MASTER_ENVELOPE: 'master-envelope-drag',
   UPDATE_CLIP_ENVELOPE_POINTS: 'envelope-drag',
   RESIZE_MIDI_NOTE: 'midi-resize',
   UPDATE_MIDI_NOTE: 'midi-resize',
@@ -670,6 +699,9 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
       tracks: keepTrackView(previousTracks, state.tracks),
       past: state.past.slice(0, -1),
       future: [state.tracks, ...state.future].slice(0, MAX_UNDO_HISTORY),
+      masterEnvelope: state.pastMaster[state.pastMaster.length - 1] ?? state.masterEnvelope,
+      pastMaster: state.pastMaster.slice(0, -1),
+      futureMaster: [state.masterEnvelope, ...state.futureMaster].slice(0, MAX_UNDO_HISTORY),
       revision: state.pastRevisions[state.pastRevisions.length - 1] ?? state.revision,
       pastRevisions: state.pastRevisions.slice(0, -1),
       futureRevisions: [state.revision, ...state.futureRevisions].slice(0, MAX_UNDO_HISTORY),
@@ -685,22 +717,32 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
   // and Cancel is a real cancel — usable by any dialog that previews.
   if (action.type === 'BEGIN_UNDO_GESTURE') {
     if (state.undoGesture) return state;
-    return { ...state, undoGesture: state.tracks, lastUndoCoalesceGroup: null, lastUndoTimestamp: null };
+    return { ...state, undoGesture: state.tracks, undoGestureMaster: state.masterEnvelope, lastUndoCoalesceGroup: null, lastUndoTimestamp: null };
   }
   if (action.type === 'END_UNDO_GESTURE') {
     if (!state.undoGesture) return state;
-    const changed = state.tracks !== state.undoGesture;
+    const gestureMaster = state.undoGestureMaster ?? state.masterEnvelope;
+    const changed = state.tracks !== state.undoGesture || state.masterEnvelope !== gestureMaster;
     return {
       ...state,
       undoGesture: null,
+      undoGestureMaster: null,
       past: changed ? [...state.past, state.undoGesture].slice(-MAX_UNDO_HISTORY) : state.past,
       future: changed ? [] : state.future,
+      pastMaster: changed ? [...state.pastMaster, gestureMaster].slice(-MAX_UNDO_HISTORY) : state.pastMaster,
+      futureMaster: changed ? [] : state.futureMaster,
       ...(changed ? newRevision(state, true) : {}),
     };
   }
   if (action.type === 'CANCEL_UNDO_GESTURE') {
     if (!state.undoGesture) return state;
-    return { ...state, tracks: keepTrackView(state.undoGesture, state.tracks), undoGesture: null };
+    return {
+      ...state,
+      tracks: keepTrackView(state.undoGesture, state.tracks),
+      masterEnvelope: state.undoGestureMaster ?? state.masterEnvelope,
+      undoGesture: null,
+      undoGestureMaster: null,
+    };
   }
   if (action.type === 'REDO') {
     if (state.future.length === 0) return state;
@@ -710,6 +752,9 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
       tracks: keepTrackView(nextTracks, state.tracks),
       past: [...state.past, state.tracks].slice(-MAX_UNDO_HISTORY),
       future: state.future.slice(1),
+      masterEnvelope: state.futureMaster[0] ?? state.masterEnvelope,
+      pastMaster: [...state.pastMaster, state.masterEnvelope].slice(-MAX_UNDO_HISTORY),
+      futureMaster: state.futureMaster.slice(1),
       revision: state.futureRevisions[0] ?? state.revision,
       pastRevisions: [...state.pastRevisions, state.revision].slice(-MAX_UNDO_HISTORY),
       futureRevisions: state.futureRevisions.slice(1),
@@ -753,7 +798,7 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
   // all agree without each knowing the rule. Identity-preserving.
   const focusable = resolveFocusedTrack(next.tracks, next.focusedTrackIndex, state.focusedTrackIndex);
   if (focusable !== next.focusedTrackIndex) next = { ...next, focusedTrackIndex: focusable };
-  if (UNDOABLE_ACTIONS.has(action.type) && next.tracks !== before) {
+  if (UNDOABLE_ACTIONS.has(action.type) && (next.tracks !== before || next.masterEnvelope !== state.masterEnvelope)) {
     // Inside an undo gesture the entry is the gesture's, pushed at END
     if (state.undoGesture) return next;
     const group = UNDO_COALESCE_GROUP[action.type] ?? null;
@@ -782,6 +827,7 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
       return {
         ...next,
         future: [],
+        futureMaster: [],
         // a further step of the same gesture: no new undo entry, but a
         // document that is not the one before it
         ...newRevision(state, false),
@@ -793,6 +839,8 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
       ...next,
       past: [...state.past, before].slice(-MAX_UNDO_HISTORY),
       future: [], // new edit invalidates any redo stack
+      pastMaster: [...state.pastMaster, state.masterEnvelope].slice(-MAX_UNDO_HISTORY),
+      futureMaster: [],
       ...newRevision(state, true),
       lastUndoCoalesceGroup: nextGroup,
       lastUndoTimestamp: now,
@@ -816,6 +864,7 @@ function innerReducer(state: TracksState, action: TracksAction): TracksState {
     case 'tracks': return tracksDomainReducer(state, action);
     case 'clips': return clipsReducer(state, action);
     case 'envelope': return envelopeReducer(state, action);
+    case 'master': return masterTrackReducer(state, action);
     case 'history': return action.type === 'RESET_STATE' ? initialState : state;
     default: return state;
   }

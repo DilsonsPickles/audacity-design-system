@@ -179,6 +179,8 @@ export function tracksDomainReducer(state: TracksState, action: TracksAction): T
         // so undo can't roll back across an unrelated project state.
         past: [],
         future: [],
+        pastMaster: [],
+        futureMaster: [],
         lastUndoCoalesceGroup: null,
         lastUndoTimestamp: null,
       };
