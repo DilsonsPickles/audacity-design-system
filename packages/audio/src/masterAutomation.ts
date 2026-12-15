@@ -79,17 +79,19 @@ export function planMasterRamps(points: MasterPoint[], from: number, to: number)
   return ramps;
 }
 
-/** Multiplies rendered channels by the curve, in place; sample i is at i / sampleRate. */
+/** Multiplies rendered channels by the curve, in place; sample i is at
+ *  startTime + i / sampleRate (0 for the mix; a clip's place for a track lane). */
 export function applyMasterAutomation(
   channels: Float32Array[],
   sampleRate: number,
   points: MasterPoint[],
+  startTime = 0,
 ): void {
   if (points.length === 0) return;
   const pts = sorted(points);
   const length = channels.reduce((n, ch) => Math.max(n, ch.length), 0);
   for (let i = 0; i < length; i++) {
-    const g = gainIn(pts, i / sampleRate);
+    const g = gainIn(pts, startTime + i / sampleRate);
     if (g === 1) continue;
     for (const ch of channels) {
       if (i < ch.length) ch[i] *= g;
@@ -127,7 +129,8 @@ export interface MasterGainSchedule {
  * it, which a replan mid-fade, or a loop wrap a tick before the last ramp
  * ends, heard as a jump to a stale gain. Exponential ramps between audible
  * gains are the curve's dB line; a ramp to or from silence is linear in
- * gain, as the curve is there; a flat stretch schedules nothing.
+ * gain, as the curve is there; a flat stretch is held by an event at its end,
+ * so the ramp after it starts at its own first point.
  */
 export function scheduleMasterGain(param: MasterGainParam, s: MasterGainSchedule): void {
   param.cancelAndHoldAtTime(s.at);
@@ -137,10 +140,21 @@ export function scheduleMasterGain(param: MasterGainParam, s: MasterGainSchedule
   if (!s.playing || s.volume <= 0 || s.points.length === 0 || !(s.to > s.from)) return;
   const ramps = planMasterRamps(s.points, s.from, s.to);
   for (let i = 1; i < ramps.length; i++) {
-    if (ramps[i].gain === ramps[i - 1].gain) continue;
     const when = s.at + (ramps[i].time - s.from) / s.speed;
     const value = s.volume * ramps[i].gain;
+    // A flat stretch is a held value: an event at its end, so the next
+    // ramp starts there and not at the event before it (the press of Play)
+    if (ramps[i].gain === ramps[i - 1].gain) {
+      if (ramps.slice(i + 1).some((r) => r.gain !== ramps[i].gain)) param.setValueAtTime(value, when);
+      continue;
+    }
     if (ramps[i - 1].gain > 0 && ramps[i].gain > 0) param.exponentialRampToValueAtTime(value, when);
     else param.linearRampToValueAtTime(value, when);
   }
+}
+
+/** AUTOMATION LANES (2026-12-15): a track's Volume lane points, from the
+ *  host's track (`automationLanes`, one lane per parameter); none = [] */
+export function volumeLanePoints(track: { automationLanes?: ReadonlyArray<{ param: string; points: MasterPoint[] }> }): MasterPoint[] {
+  return track.automationLanes?.find((l) => l.param === 'volume')?.points ?? [];
 }

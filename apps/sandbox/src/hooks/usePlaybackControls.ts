@@ -7,6 +7,9 @@ import { VARISPEED_DEFAULT_SPEED, VARISPEED_MIN, VARISPEED_MAX, stepVarispeed, s
 import type { TracksState, TracksAction } from '../contexts/TracksContext';
 import type { RecordingManager } from '../utils/RecordingManager';
 
+
+/** One empty list, so a track with no Volume lane compares equal render to render */
+const NO_POINTS: never[] = [];
 export interface PlayOptions {
   /** Shift+Space: start playback exactly as normal play would (selection
    *  start when the playhead is inside the selection), but WITHOUT the
@@ -133,6 +136,17 @@ export function usePlaybackControls(options: UsePlaybackControlsOptions): UsePla
   useEffect(() => {
     audioManagerRef.current.setMasterAutomation(state.masterEnvelope);
   }, [state.masterEnvelope]);
+  // AUTOMATION LANES (2026-12-15): each track's Volume lane, by track index
+  // — a hidden lane still plays. Sent only when a lane's points (or the
+  // track order) change, never for any other track edit.
+  const sentTrackAutomationRef = useRef<ReadonlyArray<unknown> | null>(null);
+  useEffect(() => {
+    const next = state.tracks.map((t) => t.automationLanes?.find((l) => l.param === 'volume')?.points ?? NO_POINTS);
+    const prev = sentTrackAutomationRef.current;
+    if (prev && prev.length === next.length && prev.every((p, i) => p === next[i])) return;
+    sentTrackAutomationRef.current = next;
+    audioManagerRef.current.setTrackAutomation(next);
+  }, [state.tracks]);
   const setVarispeed = useCallback((speed: number) => {
     const clamped = Math.max(VARISPEED_MIN, Math.min(VARISPEED_MAX, speed));
     audioManagerRef.current.setVarispeed(clamped);

@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 import { mixRegion, clipRenderWindow, type RegionPart, type RegionSamples } from './regionMix';
-import { masterGainAt, applyMasterAutomation, scheduleMasterGain, type MasterPoint } from './masterAutomation';
+import { masterGainAt, applyMasterAutomation, scheduleMasterGain, volumeLanePoints, type MasterPoint } from './masterAutomation';
 
 /**
  * A LEVEL METER OVER A STEADY WINDOW (2026-11-04, "it's SO jittery"):
@@ -63,6 +63,9 @@ export class AudioPlaybackManager {
   private audioBuffers: Map<string, AudioBuffer> = new Map();
   private meters: Map<number, LevelMeter> = new Map(); // Track index -> Meter
   private trackGains: Map<number, Tone.Gain> = new Map(); // Track index -> Gain node
+  /** AUTOMATION LANES (2026-12-15): each track's Volume lane, after its gain */
+  private trackAutomationGains: Map<number, Tone.Gain> = new Map();
+  private trackPoints: MasterPoint[][] = [];
   private trackEffectChains: Map<number, Tone.ToneAudioNode[]> = new Map(); // Track index -> Effect chain
   private masterEffectChain: Tone.ToneAudioNode[] = []; // Master effects applied to all tracks
   private frozenMeterLevels: Map<number, number> = new Map(); // Frozen levels for pause
@@ -248,15 +251,37 @@ export class AudioPlaybackManager {
     const pos = from ?? (this.isPlaying ? this.ticksToSong(Tone.getTransport().ticks) : this.playbackPosition);
     const looping = Tone.getTransport().loop && this.loopEnd !== null && pos < this.loopEnd;
     const lastPoint = this.masterPoints.reduce((t, p) => Math.max(t, p.time), -Infinity);
+    const when = at ?? Tone.now();
     scheduleMasterGain(param, {
       points: this.masterPoints,
       from: pos,
       to: looping ? this.loopEnd! : lastPoint,
-      at: at ?? Tone.now(),
+      at: when,
       speed: this.varispeed,
       volume: this.masterVolume,
       playing: this.isPlaying,
     });
+    // The tracks' Volume lanes, on the same clock (automation lanes, 2026-12-15)
+    this.trackAutomationGains.forEach((gain, trackIndex) => {
+      const points = this.trackPoints[trackIndex] ?? [];
+      const last = points.reduce((t, p) => Math.max(t, p.time), -Infinity);
+      scheduleMasterGain(gain.gain, {
+        points,
+        from: pos,
+        to: looping ? this.loopEnd! : last,
+        at: when,
+        speed: this.varispeed,
+        volume: 1,
+        playing: this.isPlaying,
+      });
+    });
+  }
+
+  /** AUTOMATION LANES (2026-12-15): each track's Volume lane points, by track
+   *  index (empty = none); absolute project seconds */
+  setTrackAutomation(points: MasterPoint[][]): void {
+    this.trackPoints = points;
+    this.replanMaster();
   }
 
   /**
@@ -568,6 +593,8 @@ export class AudioPlaybackManager {
 
     // Clear and recreate track gain nodes and meters
     this.trackGains.forEach(gain => gain.dispose());
+    this.trackAutomationGains.forEach(gain => gain.dispose());
+    this.trackAutomationGains.clear();
     this.meters.forEach(meter => meter.dispose());
     this.trackGains.clear();
     this.meters.clear();
@@ -599,9 +626,13 @@ export class AudioPlaybackManager {
       if (track.type !== 'label' && track.type !== 'folder') {
         const gain = new Tone.Gain(1);
         const meter = new LevelMeter();
+        // The track's Volume lane, scheduled with the master's (replanMaster)
+        const automationGain = new Tone.Gain(masterGainAt(this.trackPoints[trackIndex] ?? [], at));
+        gain.connect(automationGain);
+        this.trackAutomationGains.set(trackIndex, automationGain);
 
         // Connect through effect chain
-        let lastNode: Tone.ToneAudioNode = gain;
+        let lastNode: Tone.ToneAudioNode = automationGain;
 
         // Apply track-specific effects
         const trackEffects = this.trackEffectChains.get(trackIndex) || [];
@@ -628,6 +659,9 @@ export class AudioPlaybackManager {
         this.meters.set(trackIndex, meter);
       }
     });
+
+    // The tracks' Volume lanes have their gains now: schedule them
+    this.replanMaster();
 
     // The chain is new: every live spectrum tap listens to it now (the
     // nodes they were on went with the old one)
@@ -1170,6 +1204,8 @@ export class AudioPlaybackManager {
     this.players.forEach(player => player.dispose());
     this.volumes.forEach(volume => volume.dispose());
     this.trackGains.forEach(gain => gain.dispose());
+    this.trackAutomationGains.forEach(gain => gain.dispose());
+    this.trackAutomationGains.clear();
     this.meters.forEach(meter => meter.dispose());
     if (this.masterMeter) {
       this.masterMeter.dispose();
@@ -1360,6 +1396,7 @@ export class AudioPlaybackManager {
     for (const track of tracks) {
       // Same crossfade/occlusion gains live playback bakes (crossfadeGain.ts)
       const trackGainSegments = computeClipGainSegments(track.clips ?? []);
+      const laneVolume = volumeLanePoints(track);
       for (const clip of track.clips ?? []) {
         const sourceBuffer = this.audioBuffers.get(String(clip.id));
         if (!sourceBuffer) continue;
@@ -1379,6 +1416,13 @@ export class AudioPlaybackManager {
             : audioBuffer.getChannelData(ch);
           if (gainSegments.length > 0) {
             channelData = applyGainSegmentsToChannel(channelData, gainSegments, audioBuffer.sampleRate);
+          }
+          // The track's Volume lane (automation lanes, 2026-12-15): source
+          // sample i plays at clip.start + i/rate − trimStart. A copy: the
+          // data may be the source buffer's own
+          if (laneVolume.length > 0) {
+            channelData = new Float32Array(channelData);
+            applyMasterAutomation([channelData], audioBuffer.sampleRate, laneVolume, clip.start - (clip.trimStart || 0));
           }
           offlineBuffer.copyToChannel(channelData, ch);
         }

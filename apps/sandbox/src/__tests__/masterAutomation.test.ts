@@ -56,6 +56,13 @@ describe('master automation', () => {
     expect(ch[3]).toBe(0);
   });
 
+  it('applies from a start time — a clip placed later in the project (track lanes, 2026-12-15)', () => {
+    const ch = new Float32Array(4).fill(1);
+    // sample i is at 10 + i/2 s: 10, 10.5, 11, 11.5 — the curve is silent from 11
+    applyMasterAutomation([ch], 2, [{ time: 10, db: 0 }, { time: 11, db: -Infinity }], 10);
+    expect(Array.from(ch)).toEqual([1, 0.5, 0, 0]);
+  });
+
   it('leaves a buffer alone with no points', () => {
     const ch = new Float32Array([0.5, -0.5]);
     applyMasterAutomation([ch], 1, []);
@@ -92,6 +99,15 @@ describe('scheduling the master gain', () => {
       `set ${(0.5 * masterGainAt(fade, 15)).toFixed(3)}@100`,
       'lin 0.000@102.5',
     ]);
+  });
+
+  it('a flat stretch before a ramp holds: the ramp starts at its own first point, not at the press of Play', () => {
+    // Found in the browser (2026-12-15): 0 dB at 3 s, silence at 5 s, played
+    // from 0 — the fade ran from 0 s, because the flat 0–3 s scheduled
+    // nothing and a ramp starts from the event before it
+    const p = fakeParam();
+    scheduleMasterGain(p, { points: [{ time: 3, db: 0 }, { time: 5, db: -Infinity }], from: 0, to: 5, at: 10, speed: 1, volume: 1, playing: true });
+    expect(p.calls).toEqual(['hold@10', 'set 1.000@10', 'set 1.000@13', 'lin 0.000@15']);
   });
 
   it('between audible points the ramp is exponential (the dB line)', () => {
