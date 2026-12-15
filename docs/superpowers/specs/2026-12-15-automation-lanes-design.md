@@ -1,0 +1,268 @@
+# Automation lanes — design
+
+Status: draft for review, 2026-12-15. Supersedes the "lane" half of
+`2026-12-14-master-track-row-design.md`; the master row's header, mute, fx,
+meter and engine gain stand.
+
+Open decisions are marked **DECIDE**. Where I lean one way, it says
+**Proposal**, with the reason. Nothing marked DECIDE should be built
+until it is decided.
+
+## Intent
+
+Timeline automation — a volume line that belongs to the timeline, not to a
+clip — needs a surface of its own. The first attempt put the master's volume
+line in the master row's lane and made it editable only while the **Clip
+envelope** tool was on. That tied two different kinds of automation to one
+switch. Turning the tool on to shape a clip also armed the master lane, and a
+click meant for one could land on the other. You could not touch the master
+line without putting every clip's envelope in play around it. That breaks the
+clip automation workflow, and patching it would still leave one switch doing
+two jobs.
+
+The fix is a rule, not a patch:
+
+> **A clip envelope lives on the clip. Timeline automation lives in a lane.**
+
+Two surfaces that never overlap. A lane holds nothing but its line, so it
+needs no tool. The Clip envelope tool goes back to meaning clips and only
+clips. The master is then no longer a special case: it is a track header with
+a volume lane, like any track can have.
+
+## Why lanes
+
+Every major DAW separates the two tiers and gives each its own surface:
+
+| | On the clip | On the timeline |
+|---|---|---|
+| Pro Tools | clip gain line | track automation lanes |
+| Logic | region gain / region automation | track automation lanes |
+| REAPER | take envelopes | track envelope lanes |
+| Ableton | clip envelopes | arrangement automation lanes |
+
+The pair is understandable in all of them because you can always see which
+surface you are on. Without separate surfaces, two volume lines are a puzzle.
+With them, they are two clearly labelled tools.
+
+## Goals
+
+- Timeline volume automation on any audio track and on the master, heard in
+  playback and export.
+- The clip envelope workflow unchanged: same tool, same gestures, same
+  meaning, never armed by anything else.
+- Lanes read as part of their track: same three columns (header, canvas,
+  vertical ruler), same row metrics, same collapse and height rules.
+- One lane component for tracks and the master.
+
+## Non-goals (v1)
+
+- Automating anything but volume. See **DECIDE 5**.
+- Automation recording modes (touch, latch, write).
+- Automation on label, MIDI or group (folder) rows.
+- Converting between clip envelopes and lane automation.
+
+## Anti-goals
+
+- Any mode or tool that makes one kind of automation editable by switching
+  on the other.
+- A lane that can drift out of line with its track in any column.
+- A second copy of the row-height rule. See *Layout*.
+- A volume line on screen with no label saying which kind it is.
+
+## The model
+
+**Clip envelope** (exists): points relative to the clip's start, stored on
+the clip, moving with it. Edited with the Clip envelope tool, drawn inside the
+clip body. Unchanged by this design.
+
+**Lane automation** (new): points in absolute project seconds, stored on the
+track (`Track.automation.volume: { time, db }[]`) or on the master
+(`TracksState.masterEnvelope`, which already exists). It stays put when clips
+move. It is drawn and edited only in its lane.
+
+**What you hear:** clip envelope × track lane × track volume, then the mix ×
+master lane × master volume. The engine already has the master half; the track
+half is the same scheduling per track (`masterAutomation.ts` →
+`scheduleMasterGain` generalises to a per-track gain node).
+
+## Showing lanes
+
+A lane sits **directly under its track, in all three columns**: a slim lane
+header in the header column, the line in the canvas, and the lane's dB scale
+in the vertical ruler column (`EnvelopeDbRuler`, already built for the
+master).
+
+**DECIDE 1 — the way in.** Options:
+- (a) an automation toggle on the track header (an "A" or the envelope glyph
+  beside M / S);
+- (b) a **Show automation ▸ Volume** item in the track's menu;
+- (c) both.
+
+**Proposal:** (c). The menu is the door that scales to more parameters later.
+The toggle is the quick one, and it shows a lit state when a lane is open or a
+track has automation. A track with automation and its lane hidden should still
+say so (a lit toggle, or a dot), the way the master's "automation is on" strip
+does now.
+
+**Lane header:** parameter name ("Volume"), the current value at the playhead,
+and a **bypass** (play the track as if it had no automation, without deleting
+any). Its own height, resized like a track's. It collapses with its track and
+hides inside a collapsed group.
+
+## Editing in a lane
+
+**DECIDE 2 — the editing model.** Options:
+- (a) always editable: the lane holds nothing else, so a click means the line;
+- (b) editable only while a lane-level mode is on.
+
+**Proposal:** (a). A mode is what caused the clash we are fixing. The gestures
+are the clip envelope's exactly — click near the line to add a point, drag to
+move (eating the points passed over), click a point to delete it — so there is
+one set to learn, on two surfaces. A plain click on the lane away from the
+line parks the playhead, as on a track.
+
+## The track's volume control and the automation
+
+**DECIDE 3 — what the header's volume slider does once a lane has points.**
+Options:
+- (a) **read only:** during playback the slider follows the automation and is
+  dimmed while automation is on; to change the level, edit the line;
+- (b) the slider sets an **offset** on top of the automation (REAPER's trim);
+- (c) moving the slider writes points (touch / latch) — out of v1 scope.
+
+**Proposal:** (a) for v1. It is honest — the slider shows what you hear —
+and it adds no new concept. It is also how the master's toolbar knob and the
+mixer should behave. (b) is attractive once people automate whole mixes, but
+it is a second number on every track.
+
+## Edits that move time
+
+**DECIDE 4 — does lane automation follow edits?**
+- Moving or duplicating clips: **Proposal: never.** Lane automation belongs
+  to the timeline, not the clips (Pro Tools' "automation follows edit" off).
+- Time-range edits (cut, delete, ripple, paste, split-delete of a range on a
+  track): **Proposal: yes, on the tracks in the range.** A cut removes the
+  automation in the range and closes the gap where audio closes it. A paste
+  brings copied automation with it. Otherwise ripple edits leave the line
+  stranded against audio that has moved.
+- The master lane: follows **only** edits that span every track (a whole-
+  project ripple); otherwise it stays put. The current master-row rule is
+  that it never moves, which suits v1 if this is too much.
+
+## Parameters
+
+**DECIDE 5 — v1's parameters.** **Proposal:** volume only, on audio tracks
+and the master. Pan is the obvious second lane and reuses everything, but it
+needs its own scale and its own engine node. Effect parameters need the
+effects to be a real per-track chain the engine can address by parameter.
+That is a separate project.
+
+## Navigation, focus and selection
+
+- A lane **belongs to its track and is never a track itself**: ⌘A, Delete
+  track, Duplicate, Move track, track arrow-stepping and the "track I'm on"
+  resolution all skip it. This is the rule the master header already needed:
+  it is drawn by the track header but carries no `data-track-panel-index`.
+- **Keyboard:** a lane is reached from its track (proposal: ↓ from the track
+  steps into its open lanes before the next track, the way a group's
+  children are reached). On a focused lane, keys add a point at the playhead
+  and nudge the nearest point, mirroring the fade handles' focus model.
+  Exact keys to be decided with the shortcut map.
+- **F6:** lanes are part of the track list's stop, not a stop of their own.
+- **Time selection:** **DECIDE 6.** Does a range across a track include its
+  open lanes (so copy and cut carry automation), or are lanes outside time
+  selection in v1? **Proposal:** a range includes the lanes of the tracks it
+  spans whether they are open or not, which is consistent with *Edits that
+  move time*.
+
+## Layout — the main engineering risk
+
+Every vertical position in the editor (canvas row y, header panel, vertical
+rulers, fit-to-height, group collapse and the drag-reorder preview) goes
+through one rule in core: `effectiveRowHeight` / `rowGapAfter` in
+`packages/core/src/utils/coordinates.ts`, with `yToTrackIndex` and
+`trackIndexToY` built on it. A fourth private copy of that rule is how folder
+rows once broke every time-selection click.
+
+Lanes must enter **that** rule: a track's row is its own height plus its open
+lanes' heights. They must not enter as extra rows bolted on in each column.
+Concretely:
+- core gains the lane heights in the row computation, and every column reads
+  them from there;
+- hit-testing distinguishes "in the track" from "in its lane N" (a new result
+  from the y → row lookup, not a new lookup);
+- group collapse, Fit to height, Collapse / Expand / Reset and the blow-up
+  (⌥⌘F) decide whether lanes count. **Proposal:** lanes keep their height
+  when the track is resized, collapse with the track, and are left out of
+  Fit's share (they are not audio).
+
+This is the bulk of the work and the place it can go wrong. It needs an
+exhaustive test in core, like the group-landing one, that every column agrees
+on every lane's y.
+
+## The master
+
+The master row becomes **the master track header + its volume lane**, built
+from the same lane component as the tracks. What exists today maps onto it:
+- the header (the track header with no Solo or pan, fx beside M, the gold
+  colour edge, mute) stays;
+- the lane's line and `EnvelopeDbRuler` stay, moved into the lane component;
+- the lane is edited by the lane rules above, **not** by the Clip envelope
+  tool;
+- the "Master volume automation is on" strip becomes the general "this track
+  has hidden automation" sign.
+
+Because the master has no clips, it exercises the lane header, editing,
+engine scheduling, saving and undo without touching the row-height rule. That
+makes it the right first build.
+
+## Undo, saving, unsaved changes
+
+- A lane edit is one undoable step (a drag coalesces), on the same chain as
+  clip edits. The master already does this with parallel stacks. Track lanes
+  live on `Track`, so they ride the tracks snapshot with no new stacks.
+- Lane automation is saved with the project (file, draft, autosave, cloud), a
+  −∞ point written as `null` as the master's is.
+- An automation edit is an unsaved change. Showing, hiding or resizing a lane
+  is not (it is the view), as track height is not.
+
+## Product risk
+
+Audacity users know volume as **clip envelopes**. Track automation is a real
+step towards a DAW, and it asks people to understand two kinds of volume
+line. Lanes are what keep that bearable: each line is on a surface that says
+what it is. It is still a decision about Audacity's scope as much as about
+design. **DECIDE 0: do we want timeline automation at all,** or only the
+master's? If only the master's, the lane component still applies, and the
+row-height work is deferred until tracks get lanes.
+
+## Sequencing (proposal)
+
+1. **Decouple the master now:** take master automation off the Clip envelope
+   tool. Either pull the lane's editing out of this branch, or make the
+   master lane always editable as a stand-in. Nothing ships that arms both.
+2. **Lane component + the master's lane:** lane header (name, value,
+   bypass), always-editable line, `EnvelopeDbRuler`, hidden-automation sign.
+3. **Engine:** per-track gain automation (generalise the master's scheduling),
+   mixdown.
+4. **Track lanes:** the row-height rule in core, the three columns, hit-testing,
+   collapse / fit / groups, with the exhaustive layout test.
+5. **Edits that move time** (once DECIDE 4 is settled), then keyboard and
+   time-selection (DECIDE 6).
+
+## Left to the builder
+
+- The lane header's exact look and heights, within the track header's
+  family.
+- The automation toggle's glyph and lit state.
+- Lane default height and limits (proposal: the master row's 64 default, 58
+  minimum).
+- Status-bar lines for the lane and its controls.
+
+## Where things stand on `feat/master-track-row`
+
+Built and committed: the master row (header via the track header, mute, fx,
+meter, 64px default), the engine's master gain with automation scheduling and
+mixdown, `masterEnvelope` state with undo and saving, `EnvelopeDbRuler`, and
+the lane drawn like an empty track lane. **Wrong and to be changed by step 1:**
+the lane's line is editable only while the Clip envelope tool is on.
