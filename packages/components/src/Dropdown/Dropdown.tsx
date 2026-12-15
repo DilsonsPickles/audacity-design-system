@@ -9,6 +9,14 @@ export interface DropdownOption {
   value: string;
   label: string;
   disabled?: boolean;
+  /**
+   * A PARENT OPTION (2026-12-15, "perhaps each effect will be a parent menu
+   * item in the automation parameter picker?"): with children, the row
+   * opens a list of its own beside it and is not itself a value — only a
+   * child is picked (its `value` is just the row's key). The trigger names
+   * a chosen child with its parent: "Reverb: Wet/Dry". One level deep.
+   */
+  children?: DropdownOption[];
 }
 
 export interface DropdownProps {
@@ -53,6 +61,10 @@ export interface DropdownProps {
 // edges"): no gap between the trigger's edge and the list's, below or above
 const MENU_GAP = 0;
 
+/** How long an open child list waits before closing when the pointer is on
+ *  another row of the main list: long enough to cross it on the way over */
+const SUB_CLOSE_MS = 200;
+
 export const Dropdown: React.FC<DropdownProps> = ({
   options,
   value,
@@ -79,14 +91,45 @@ export const Dropdown: React.FC<DropdownProps> = ({
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
+  // PARENT OPTIONS: which parent's list is open beside the main one (its
+  // index in `options`), where, and the row the keyboard has in it (−1 =
+  // the keyboard is in the main list)
+  const [openParent, setOpenParent] = useState<number | null>(null);
+  const [subIndex, setSubIndex] = useState(-1);
+  const [subPosition, setSubPosition] = useState<{ top: number; left: number } | null>(null);
+  const subMenuRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const closeSubTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasParents = options.some((o) => o.children && o.children.length > 0);
+  const cancelCloseSub = () => {
+    if (closeSubTimer.current) clearTimeout(closeSubTimer.current);
+    closeSubTimer.current = null;
+  };
+  const closeSub = () => {
+    cancelCloseSub();
+    setOpenParent(null);
+    setSubIndex(-1);
+  };
+  const openSub = (index: number, keyboard = false) => {
+    cancelCloseSub();
+    setOpenParent(index);
+    setSubIndex(keyboard ? 0 : -1);
+  };
+
   const selectedOption = options.find((opt) => opt.value === value);
-  const displayText = selectedOption ? selectedOption.label : placeholder;
+  // A chosen child is named with its parent: "Reverb: Wet/Dry"
+  const selectedParent = selectedOption ? undefined : options.find((opt) => opt.children?.some((c) => c.value === value));
+  const selectedChild = selectedParent?.children?.find((c) => c.value === value);
+  const displayText = selectedOption
+    ? selectedOption.label
+    : selectedParent && selectedChild ? `${selectedParent.label}: ${selectedChild.label}` : placeholder;
 
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const isClickInsideDropdown = dropdownRef.current?.contains(event.target as Node);
-      const isClickInsideMenu = menuRef.current?.contains(event.target as Node);
+      const isClickInsideMenu = menuRef.current?.contains(event.target as Node)
+        || subMenuRef.current?.contains(event.target as Node);
 
       if (!isClickInsideDropdown && !isClickInsideMenu) {
         setIsOpen(false);
@@ -120,6 +163,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
     onChange?.(optionValue);
     setIsOpen(false);
     setHoveredIndex(-1);
+    closeSub();
     // Return focus to trigger button after selection, but only if the dropdown
     // is part of the tab order. When tabIndex={-1} the dropdown is embedded in
     // a composite widget and stealing focus breaks the parent's keyboard handling.
@@ -130,6 +174,37 @@ export const Dropdown: React.FC<DropdownProps> = ({
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (disabled) return;
+
+    // IN A PARENT'S LIST: ↑ ↓ move in it, Enter picks, ← or Escape come
+    // back out to the main list (the dropdown stays open)
+    const sub = isOpen && openParent !== null ? options[openParent]?.children ?? [] : [];
+    if (sub.length > 0 && subIndex >= 0) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSubIndex((i) => Math.max(0, Math.min(sub.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))));
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleSelect(sub[subIndex].value);
+      } else if (e.key === 'ArrowLeft' || e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeSub();
+      }
+      return;
+    }
+    if (isOpen && e.key === 'Escape' && openParent !== null) {
+      // A list opened by the pointer: Escape closes it first
+      e.preventDefault();
+      e.stopPropagation();
+      closeSub();
+      return;
+    }
+    const hoveredIsParent = isOpen && hoveredIndex >= 0 && (options[hoveredIndex]?.children?.length ?? 0) > 0;
+    if (hoveredIsParent && (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      openSub(hoveredIndex, true);
+      return;
+    }
 
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
@@ -211,7 +286,9 @@ export const Dropdown: React.FC<DropdownProps> = ({
     const EDGE = 10;
     if (rect.bottom + MENU_GAP + h <= win.innerHeight - EDGE) return; // fits below
 
-    if (isElectronHost()) {
+    // A list with parent options stays in its window: a child list beside
+    // it would be cut by a window sized to the main one
+    if (isElectronHost() && !hasParents) {
       const popup = openFloatingWindow(trigger, popupNameRef.current, rect.left, rect.bottom + MENU_GAP, rect.width, h + 2);
       if (popup) {
         setPopupWin(popup);
@@ -223,7 +300,40 @@ export const Dropdown: React.FC<DropdownProps> = ({
     if (Math.abs(top - menuPosition.top) > 0.5) {
       setMenuPosition((p) => (p ? { ...p, top } : p));
     }
-  }, [isOpen, menuPosition, popupWin]);
+  }, [isOpen, menuPosition, popupWin, hasParents]);
+
+  // A closed dropdown has no child list open
+  useEffect(() => {
+    if (!isOpen) closeSub();
+    return cancelCloseSub;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
+  // THE CHILD LIST SITS BESIDE ITS PARENT'S ROW: to its right, its first
+  // row level with the parent's — to the left when the window ends there,
+  // and pulled up when it would run past the window's foot
+  useLayoutEffect(() => {
+    if (!isOpen || openParent === null) {
+      setSubPosition(null);
+      return;
+    }
+    const rowEl = rowRefs.current[openParent];
+    const menu = menuRef.current;
+    if (!rowEl || !menu) return;
+    const row = rowEl.getBoundingClientRect();
+    const main = menu.getBoundingClientRect();
+    const win = menu.ownerDocument.defaultView ?? window;
+    const sub = subMenuRef.current;
+    const w = sub?.offsetWidth ?? 0;
+    const h = sub?.offsetHeight ?? 0;
+    const EDGE = 10;
+    let left = main.right - 1;
+    if (w > 0 && left + w > win.innerWidth - EDGE && main.left - w + 1 >= EDGE) left = main.left - w + 1;
+    // 5px = the list's own top padding and border, so the rows line up
+    let top = row.top - 5;
+    if (h > 0 && top + h > win.innerHeight - EDGE) top = Math.max(EDGE, win.innerHeight - EDGE - h);
+    setSubPosition((p) => (p && Math.abs(p.top - top) < 0.5 && Math.abs(p.left - left) < 0.5 ? p : { top, left }));
+  }, [isOpen, openParent, menuPosition, subPosition]);
 
   // The list window's life follows the dropdown's: closing the dropdown
   // closes the window, and the user closing the window closes the dropdown
@@ -276,6 +386,14 @@ export const Dropdown: React.FC<DropdownProps> = ({
     ...(width ? { width } : {}),
   } as React.CSSProperties;
 
+  const menuVars = {
+    '--dropdown-menu-bg': controlBg,
+    '--dropdown-border': theme.border.input.idle,
+    '--dropdown-text': theme.foreground.text.primary,
+    '--dropdown-option-hover-bg': theme.background.surface.hover,
+    '--dropdown-option-hover-outline': theme.border.focus,
+  } as React.CSSProperties;
+
   const getStateClass = () => {
     if (disabled) return 'dropdown--disabled';
     if (isOpen) return 'dropdown--active';
@@ -316,13 +434,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
             ...(popupWin
               ? ({ position: 'fixed', top: 0, left: 0, right: 0, '--dropdown-menu-shadow': 'none' } as React.CSSProperties)
               : ({ position: 'fixed', top: `${menuPosition.top}px`, left: `${menuPosition.left}px`, width: `${menuPosition.width}px`, '--dropdown-menu-shadow': '0px 10px 30px 0px rgba(20, 21, 26, 0.3)' } as React.CSSProperties)),
-            ...({
-              '--dropdown-menu-bg': controlBg,
-              '--dropdown-border': theme.border.input.idle,
-              '--dropdown-text': theme.foreground.text.primary,
-              '--dropdown-option-hover-bg': theme.background.surface.hover,
-              '--dropdown-option-hover-outline': theme.border.focus,
-            } as React.CSSProperties),
+            ...menuVars,
           }}
         >
           {options.map((option, index) => {
@@ -336,6 +448,28 @@ export const Dropdown: React.FC<DropdownProps> = ({
                 />
               );
             }
+            // A PARENT: its row opens its own list beside it, on hover,
+            // a click, → or Enter; it is never the value itself
+            if (option.children && option.children.length > 0) {
+              const holdsValue = option.children.some((c) => c.value === value);
+              return (
+                <div
+                  key={option.value}
+                  ref={(el) => { rowRefs.current[index] = el; }}
+                  className={`dropdown__option dropdown__option--parent ${holdsValue ? 'dropdown__option--selected' : ''} ${
+                    hoveredIndex === index || openParent === index ? 'dropdown__option--hover' : ''}`}
+                  onClick={() => openSub(index)}
+                  onMouseEnter={() => { setHoveredIndex(index); openSub(index); }}
+                  role="option"
+                  aria-selected={holdsValue}
+                  aria-haspopup="listbox"
+                  aria-expanded={openParent === index}
+                >
+                  <span className="dropdown__option-label">{option.label}</span>
+                  <span className="dropdown__option-arrow" aria-hidden="true">▸</span>
+                </div>
+              );
+            }
             return (
               <div
                 key={option.value}
@@ -343,7 +477,12 @@ export const Dropdown: React.FC<DropdownProps> = ({
                   option.value === value ? 'dropdown__option--selected' : ''
                 } ${hoveredIndex === index ? 'dropdown__option--hover' : ''}`}
                 onClick={() => handleSelect(option.value)}
-                onMouseEnter={() => setHoveredIndex(index)}
+                onMouseEnter={() => {
+                  setHoveredIndex(index);
+                  // An open child list closes — after a moment, since the
+                  // pointer may only be crossing this row on its way to it
+                  if (openParent !== null && !closeSubTimer.current) closeSubTimer.current = setTimeout(closeSub, SUB_CLOSE_MS);
+                }}
                 onMouseLeave={() => setHoveredIndex(-1)}
                 role="option"
                 aria-selected={option.value === value}
@@ -356,6 +495,43 @@ export const Dropdown: React.FC<DropdownProps> = ({
         popupWin && !popupWin.closed
           ? popupWin.document.body
           : triggerRef.current?.ownerDocument.body ?? document.body
+      )}
+
+      {/* THE OPEN PARENT'S LIST, beside its row — a list of its own, not
+          inside the main one (which scrolls and would clip it) */}
+      {isOpen && !disabled && menuPosition && openParent !== null && (options[openParent]?.children?.length ?? 0) > 0 && createPortal(
+        <div
+          ref={subMenuRef}
+          className="dropdown__menu dropdown__menu--sub"
+          role="listbox"
+          aria-label={options[openParent].label}
+          tabIndex={-1}
+          onMouseEnter={cancelCloseSub}
+          style={{
+            position: 'fixed',
+            top: `${subPosition?.top ?? 0}px`,
+            left: `${subPosition?.left ?? 0}px`,
+            // measured before it is placed
+            visibility: subPosition ? 'visible' : 'hidden',
+            '--dropdown-menu-shadow': '0px 10px 30px 0px rgba(20, 21, 26, 0.3)',
+            ...menuVars,
+          } as React.CSSProperties}
+        >
+          {options[openParent].children!.map((child, ci) => (
+            <div
+              key={child.value}
+              className={`dropdown__option ${child.value === value ? 'dropdown__option--selected' : ''} ${subIndex === ci ? 'dropdown__option--hover' : ''}`}
+              onClick={() => handleSelect(child.value)}
+              onMouseEnter={() => setSubIndex(ci)}
+              onMouseLeave={() => setSubIndex(-1)}
+              role="option"
+              aria-selected={child.value === value}
+            >
+              {child.label}
+            </div>
+          ))}
+        </div>,
+        triggerRef.current?.ownerDocument.body ?? document.body
       )}
     </div>
   );

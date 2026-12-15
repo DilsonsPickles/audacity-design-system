@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { ContextMenu, ContextMenuItem, Dropdown, GhostButton, useTheme } from '@audacity-ui/components';
-import { AUTOMATION_PARAMS, LANE_COLOURS, type AutomationParam, type LaneColour } from '../../utils/automationLanes';
+import { AUTOMATION_PARAMS, LANE_COLOURS, optionLabelOf, type AutomationParam, type AutomationParamOption, type LaneColour } from '../../utils/automationLanes';
 
 /** A track with no list of its own: Volume and Pan */
-const TRACK_PARAMS = AUTOMATION_PARAMS.map((p) => ({ value: p.param, label: p.label }));
+const TRACK_PARAMS: AutomationParamOption[] = AUTOMATION_PARAMS.map((p) => ({ value: p.param, label: p.label }));
 
 export interface AutomationLaneHeaderProps {
   /** Absent = an empty lane: the Dropdown asks for its parameter */
   param?: AutomationParam;
   /** What the lane can show on ITS track: Volume, Pan, then each of the
-   *  track's effects' parameters (`automationParamOptions(track)`).
-   *  Absent = Volume and Pan */
-  options?: ReadonlyArray<{ value: AutomationParam; label: string }>;
+   *  track's effects as a parent row with its parameters under it
+   *  (`automationParamOptions(track)`). Absent = Volume and Pan */
+  options?: ReadonlyArray<AutomationParamOption>;
   onHide: () => void;
   onRemove: () => void;
   /** The lane shows another parameter's curve */
@@ -54,7 +54,7 @@ export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const close = () => setMenu(null);
   // A parameter the track no longer offers (its effect was removed) reads as empty
-  const label = options.find((o) => o.value === laneParam)?.label;
+  const label = optionLabelOf(options, laneParam);
   const param = label ? laneParam : undefined;
   return (
     <div
@@ -82,7 +82,7 @@ export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
             size="small"
             value={param}
             placeholder="Choose parameter"
-            options={options.map((o) => ({ value: o.value, label: o.label }))}
+            options={options.map((o) => ({ value: o.value, label: o.label, children: o.children }))}
             onChange={(value) => { if (value !== param) onParamChange(value as AutomationParam); }}
           />
         </div>

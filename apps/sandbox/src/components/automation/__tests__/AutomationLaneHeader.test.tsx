@@ -60,15 +60,16 @@ describe('an automation lane\'s header (2026-12-15)', () => {
     expect(onParamChange).toHaveBeenCalledWith('volume');
   });
 
-  // EFFECT PARAMETERS (2026-12-15, "Now give me effect parameters")
-  it('lists what its track offers — the effects\' parameters after Volume and Pan — and picks one', () => {
+  // EFFECT PARAMETERS (2026-12-15, "Now give me effect parameters"; each
+  // effect a PARENT item, "perhaps each effect will be a parent menu item")
+  it('lists what its track offers — each effect a parent after Volume and Pan — and picks a parameter under one', () => {
     const onParamChange = vi.fn();
     const { container } = wrap(
       <AutomationLaneHeader
         param="fx:1:wet"
         options={[
           { value: 'volume', label: 'Volume' }, { value: 'pan', label: 'Pan' },
-          { value: 'fx:1:decay', label: 'Reverb: Decay' }, { value: 'fx:1:wet', label: 'Reverb: Wet/Dry' },
+          { value: 'fx:1', label: 'Reverb', children: [{ value: 'fx:1:decay', label: 'Decay' }, { value: 'fx:1:wet', label: 'Wet/Dry' }] },
         ]}
         onHide={vi.fn()} onRemove={vi.fn()} onParamChange={onParamChange}
       />,
@@ -77,9 +78,12 @@ describe('an automation lane\'s header (2026-12-15)', () => {
     expect(trigger.textContent).toContain('Reverb: Wet/Dry');
     expect(container.querySelector('[data-automation-lane-header]')?.getAttribute('aria-label')).toBe('Reverb: Wet/Dry automation');
     fireEvent.click(trigger);
-    const items = Array.from(document.querySelectorAll('.dropdown__menu [role="option"]')) as HTMLElement[];
-    expect(items.map((i) => i.textContent)).toEqual(['Volume', 'Pan', 'Reverb: Decay', 'Reverb: Wet/Dry']);
-    fireEvent.click(items[2]);
+    const rows = Array.from(document.querySelectorAll('.dropdown__menu:not(.dropdown__menu--sub) > [role="option"]')) as HTMLElement[];
+    expect(rows.map((i) => i.querySelector('.dropdown__option-label')?.textContent ?? i.textContent)).toEqual(['Volume', 'Pan', 'Reverb']);
+    fireEvent.mouseEnter(rows[2]);
+    const children = Array.from(document.querySelectorAll('.dropdown__menu--sub > [role="option"]')) as HTMLElement[];
+    expect(children.map((c) => c.textContent)).toEqual(['Decay', 'Wet/Dry']);
+    fireEvent.click(children[0]);
     expect(onParamChange).toHaveBeenCalledWith('fx:1:decay');
   });
 

@@ -168,3 +168,31 @@
   height: 24px;
   padding: 4px 8px;
 }
+
+
+/* PARENT OPTIONS (2026-12-15): a row that opens a list of its own beside it */
+.dropdown__option--parent {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dropdown__option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dropdown__option-arrow {
+  flex-shrink: 0;
+  font-size: 10px;
+  line-height: 16px;
+}
+
+/* Its list: as wide as its longest row, never a sliver */
+.dropdown__menu--sub {
+  min-width: 140px;
+  white-space: nowrap;
+}

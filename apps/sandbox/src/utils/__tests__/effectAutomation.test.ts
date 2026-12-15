@@ -20,14 +20,20 @@ describe('an effect parameter as a lane\'s parameter', () => {
     expect(parseEffectParam('fx:x:wet')).toBeNull();
   });
 
-  it('the picker lists Volume and Pan, then each effect\'s parameters by name, in the chain\'s order', () => {
+  // 2026-12-15, "perhaps each effect will be a parent menu item in the
+  // automation parameter picker?"
+  it('the picker lists Volume and Pan, then each effect as a PARENT with its parameters under it, in the chain\'s order', () => {
     const options = automationParamOptions({ effects: [fx('Reverb', 1), fx('Limiter', 2)] });
-    expect(options.map((o) => o.label)).toEqual([
-      'Volume', 'Pan',
-      'Reverb: Decay', 'Reverb: Pre-delay', 'Reverb: Wet/Dry',
-      'Limiter: Threshold', 'Limiter: Make-up target', 'Limiter: Knee width', 'Limiter: Lookahead', 'Limiter: Release',
+    expect(options.map((o) => o.label)).toEqual(['Volume', 'Pan', 'Reverb', 'Limiter']);
+    expect(options[0]).toEqual({ value: 'volume', label: 'Volume' });
+    expect(options[2].children).toEqual([
+      { value: 'fx:1:decay', label: 'Decay' },
+      { value: 'fx:1:preDelay', label: 'Pre-delay' },
+      { value: 'fx:1:wet', label: 'Wet/Dry' },
     ]);
-    expect(options[4].value).toBe('fx:1:wet');
+    expect(options[3].children!.map((c) => c.label)).toEqual(['Threshold', 'Make-up target', 'Knee width', 'Lookahead', 'Release']);
+    // A parent is a row, not a value: its key is not a parameter
+    expect(options[2].value).toBe('fx:1');
   });
 
   it('a track with no effects lists Volume and Pan alone; an effect with no parameters adds nothing', () => {
@@ -37,8 +43,7 @@ describe('an effect parameter as a lane\'s parameter', () => {
 
   it('a second effect of the same kind is numbered', () => {
     const labels = automationParamOptions({ effects: [fx('Reverb', 1), fx('Reverb', 2)] }).map((o) => o.label);
-    expect(labels).toContain('Reverb: Wet/Dry');
-    expect(labels).toContain('Reverb 2: Wet/Dry');
+    expect(labels).toEqual(['Volume', 'Pan', 'Reverb', 'Reverb 2']);
   });
 
   it('a lane\'s parameter resolves to its name and scale', () => {

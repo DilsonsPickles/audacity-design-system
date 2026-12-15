@@ -107,14 +107,42 @@ function effectsWithParameters(effects: ReadonlyArray<LaneEffect>): Array<{ inst
   return out;
 }
 
-/** The picker's list for a track: Volume, Pan, then each of its effects'
- *  parameters, "Reverb: Wet/Dry", in the chain's order */
-export function automationParamOptions(track: { effects?: ReadonlyArray<LaneEffect> }): Array<{ value: AutomationParam; label: string }> {
+/** A row of the picker: a parameter, or — with `children` — an effect,
+ *  a parent row whose own list holds its parameters (its `value` is only
+ *  the row's key) */
+export interface AutomationParamOption {
+  value: string;
+  label: string;
+  children?: Array<{ value: AutomationParam; label: string }>;
+}
+
+/**
+ * The picker's list for a track: Volume, Pan, then EACH EFFECT AS A PARENT
+ * with its parameters under it, in the chain's order (2026-12-15, "perhaps
+ * each effect will be a parent menu item in the automation parameter
+ * picker?" — a flat "Reverb: Wet/Dry" list for the first hours).
+ */
+export function automationParamOptions(track: { effects?: ReadonlyArray<LaneEffect> }): AutomationParamOption[] {
   return [
-    ...AUTOMATION_PARAMS.map((p) => ({ value: p.param, label: p.label })),
-    ...effectsWithParameters(track.effects ?? []).flatMap((e) =>
-      e.parameters.map((p) => ({ value: effectParam(e.instanceId, p.id), label: `${e.label}: ${p.name}` }))),
+    ...AUTOMATION_PARAMS.map((p) => ({ value: p.param as string, label: p.label })),
+    ...effectsWithParameters(track.effects ?? []).map((e) => ({
+      value: `fx:${e.instanceId}`,
+      label: e.label,
+      children: e.parameters.map((p) => ({ value: effectParam(e.instanceId, p.id), label: p.name })),
+    })),
   ];
+}
+
+/** A parameter's name among a picker's rows — "Volume", "Reverb: Wet/Dry";
+ *  undefined when the rows do not offer it */
+export function optionLabelOf(options: ReadonlyArray<AutomationParamOption>, param: string | undefined): string | undefined {
+  if (!param) return undefined;
+  for (const option of options) {
+    if (!option.children && option.value === param) return option.label;
+    const child = option.children?.find((c) => c.value === param);
+    if (child) return `${option.label}: ${child.label}`;
+  }
+  return undefined;
 }
 
 /** What a lane's parameter is: its name, the scale its line is drawn and

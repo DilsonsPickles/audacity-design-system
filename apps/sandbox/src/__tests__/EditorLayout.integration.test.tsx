@@ -2910,10 +2910,25 @@ describe('Focus routing', () => {
 // ---------------------------------------------------------------------------
 /** A lane header's parameter Dropdown: open it and pick an option (its list
  *  is portalled to the body) */
+/** Pick a parameter in a lane's Dropdown: "Volume", or "Reverb: Wet/Dry" —
+ *  an effect is a parent row whose own list holds its parameters */
 async function pickLaneParam(header: HTMLElement, param: string): Promise<void> {
   fireEvent.click(header.querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement);
+  const [first, second] = param.split(': ');
+  const mainRow = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('.dropdown__menu:not(.dropdown__menu--sub) > [role="option"]'))
+    .find((o) => (o.querySelector('.dropdown__option-label')?.textContent ?? o.textContent)?.trim() === label);
+  if (!second) {
+    await clickWhenReady(() => {
+      const option = mainRow(first);
+      if (!option) throw new Error(`no "${param}" in the lane's parameter dropdown`);
+      return option;
+    });
+    return;
+  }
+  await waitFor(() => expect(mainRow(first)).toBeTruthy());
+  fireEvent.mouseEnter(mainRow(first)!);
   await clickWhenReady(() => {
-    const option = Array.from(document.querySelectorAll<HTMLElement>('.dropdown__menu [role="option"]')).find((o) => o.textContent?.trim() === param);
+    const option = Array.from(document.querySelectorAll<HTMLElement>('.dropdown__menu--sub > [role="option"]')).find((o) => o.textContent?.trim() === second);
     if (!option) throw new Error(`no "${param}" in the lane's parameter dropdown`);
     return option;
   });
@@ -3003,7 +3018,7 @@ describe('a track takes as many lanes as you like (2026-12-15)', () => {
 });
 
 describe('effect parameters in automation lanes (2026-12-15)', () => {
-  it('a lane\'s Dropdown lists the track\'s effects\' parameters; picking one gives the lane that parameter\'s line and scale', async () => {
+  it('a lane\'s Dropdown lists each of the track\'s effects as a parent with its parameters; picking one gives the lane that parameter\'s line and scale', async () => {
     const rendered = renderApp();
     const { container, getByText } = rendered;
     await gotoProject(rendered);
@@ -3013,9 +3028,14 @@ describe('effect parameters in automation lanes (2026-12-15)', () => {
     const header = container.querySelector('[data-track-row-with-lanes="0"] [data-automation-lane-header]') as HTMLElement;
     fireEvent.click(header.querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement);
     await waitFor(() => expect(document.querySelectorAll('.dropdown__menu [role="option"]').length).toBeGreaterThan(2));
-    const labels = Array.from(document.querySelectorAll('.dropdown__menu [role="option"]')).map((o) => o.textContent?.trim());
-    expect(labels.slice(0, 6)).toEqual(['Volume', 'Pan', 'Reverb: Decay', 'Reverb: Pre-delay', 'Reverb: Wet/Dry', 'Compressor: Threshold']);
-    fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>('.dropdown__menu [role="option"]')).find((o) => o.textContent?.trim() === 'Reverb: Wet/Dry')!);
+    // Each effect is a PARENT row; its parameters are in its own list
+    const labels = Array.from(document.querySelectorAll('.dropdown__menu:not(.dropdown__menu--sub) > [role="option"]'))
+      .map((o) => (o.querySelector('.dropdown__option-label')?.textContent ?? o.textContent)?.trim());
+    expect(labels).toEqual(['Volume', 'Pan', 'Reverb', 'Compressor']);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.mouseDown(document.body);
+    await waitFor(() => expect(document.querySelector('.dropdown__menu')).toBeNull());
+    await pickLaneParam(header, 'Reverb: Wet/Dry');
     const lane = () => container.querySelector('[data-automation-lane][data-track-index="0"]') as HTMLElement;
     await waitFor(() => expect(lane().getAttribute('data-automation-lane')).toBe('fx:1:wet'));
     expect(lane().querySelector('[data-automation-lane-editor]')).toBeTruthy();
