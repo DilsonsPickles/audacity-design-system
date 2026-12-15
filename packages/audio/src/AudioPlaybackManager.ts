@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 import { mixRegion, clipRenderWindow, type RegionPart, type RegionSamples } from './regionMix';
-import { masterGainAt, planMasterRamps, applyMasterAutomation, type MasterPoint } from './masterAutomation';
+import { masterGainAt, applyMasterAutomation, scheduleMasterGain, type MasterPoint } from './masterAutomation';
 
 /**
  * A LEVEL METER OVER A STEADY WINDOW (2026-11-04, "it's SO jittery"):
@@ -245,23 +245,18 @@ export class AudioPlaybackManager {
   private replanMaster(from?: number, at?: number): void {
     const param = this.masterGain?.gain;
     if (!param) return;
-    const now = at ?? Tone.now();
     const pos = from ?? (this.isPlaying ? this.ticksToSong(Tone.getTransport().ticks) : this.playbackPosition);
-    const volume = this.masterVolume;
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(volume * masterGainAt(this.masterPoints, pos), now);
-    if (!this.isPlaying || this.masterPoints.length === 0) return;
     const looping = Tone.getTransport().loop && this.loopEnd !== null && pos < this.loopEnd;
     const lastPoint = this.masterPoints.reduce((t, p) => Math.max(t, p.time), -Infinity);
-    const end = looping ? this.loopEnd! : lastPoint;
-    if (!(end > pos)) return;
-    const ramps = planMasterRamps(this.masterPoints, pos, end);
-    for (let i = 1; i < ramps.length; i++) {
-      const when = now + (ramps[i].time - pos) / this.varispeed;
-      const value = volume * ramps[i].gain;
-      if (ramps[i - 1].gain > 0 && ramps[i].gain > 0) param.exponentialRampToValueAtTime(value, when);
-      else param.linearRampToValueAtTime(value, when);
-    }
+    scheduleMasterGain(param, {
+      points: this.masterPoints,
+      from: pos,
+      to: looping ? this.loopEnd! : lastPoint,
+      at: at ?? Tone.now(),
+      speed: this.varispeed,
+      volume: this.masterVolume,
+      playing: this.isPlaying,
+    });
   }
 
   /**
@@ -592,7 +587,10 @@ export class AudioPlaybackManager {
     // is heard.
     this.masterMeter = new LevelMeter();
     this.masterMeter.toDestination();
-    this.masterGain = new Tone.Gain(1);
+    // Built at the gain it should have now, not 1, so a rebuild mid-play
+    // never plays a look-ahead's worth at full level
+    const at = this.isPlaying ? this.ticksToSong(Tone.getTransport().ticks) : this.playbackPosition;
+    this.masterGain = new Tone.Gain(this.masterVolume * masterGainAt(this.masterPoints, at));
     this.masterGain.connect(this.masterMeter);
     this.replanMaster();
 

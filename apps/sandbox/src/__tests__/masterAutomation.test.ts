@@ -3,7 +3,7 @@
  * playback schedules, and the curve applied to an exported buffer.
  */
 import { describe, it, expect } from 'vitest';
-import { masterGainAt, planMasterRamps, applyMasterAutomation } from '@audacity-ui/audio';
+import { masterGainAt, planMasterRamps, applyMasterAutomation, scheduleMasterGain } from '@audacity-ui/audio';
 
 describe('master automation', () => {
   const fade = [{ time: 10, db: 0 }, { time: 20, db: -Infinity }];
@@ -60,5 +60,49 @@ describe('master automation', () => {
     const ch = new Float32Array([0.5, -0.5]);
     applyMasterAutomation([ch], 1, []);
     expect(Array.from(ch)).toEqual([0.5, -0.5]);
+  });
+});
+
+describe('scheduling the master gain', () => {
+  const fade = [{ time: 10, db: 0 }, { time: 20, db: -Infinity }];
+  const fakeParam = () => {
+    const calls: string[] = [];
+    return {
+      calls,
+      cancelAndHoldAtTime: (t: number) => { calls.push(`hold@${t}`); },
+      cancelScheduledValues: (t: number) => { calls.push(`cancel@${t}`); },
+      setValueAtTime: (v: number, t: number) => { calls.push(`set ${v.toFixed(3)}@${t}`); },
+      linearRampToValueAtTime: (v: number, t: number) => { calls.push(`lin ${v.toFixed(3)}@${t}`); },
+      exponentialRampToValueAtTime: (v: number, t: number) => { calls.push(`exp ${v.toFixed(3)}@${t}`); },
+    };
+  };
+
+  it('a replan HOLDS the ramp in progress, never cancels it whole (no jump back to a stale gain)', () => {
+    const p = fakeParam();
+    scheduleMasterGain(p, { points: fade, from: 15, to: 30, at: 100, speed: 1, volume: 1, playing: true });
+    expect(p.calls[0]).toBe('hold@100');
+    expect(p.calls.some((c) => c.startsWith('cancel@'))).toBe(false);
+  });
+
+  it('plays the curve from the position, speed× sooner, × the volume; linear to silence', () => {
+    const p = fakeParam();
+    scheduleMasterGain(p, { points: fade, from: 15, to: 30, at: 100, speed: 2, volume: 0.5, playing: true });
+    expect(p.calls).toEqual([
+      'hold@100',
+      `set ${(0.5 * masterGainAt(fade, 15)).toFixed(3)}@100`,
+      'lin 0.000@102.5',
+    ]);
+  });
+
+  it('between audible points the ramp is exponential (the dB line)', () => {
+    const p = fakeParam();
+    scheduleMasterGain(p, { points: [{ time: 0, db: 0 }, { time: 4, db: -20 }], from: 0, to: 4, at: 0, speed: 1, volume: 1, playing: true });
+    expect(p.calls[2]).toBe('exp 0.100@4');
+  });
+
+  it('stopped, it only sets the value at the position', () => {
+    const p = fakeParam();
+    scheduleMasterGain(p, { points: fade, from: 15, to: 30, at: 7, speed: 1, volume: 1, playing: false });
+    expect(p.calls).toEqual(['hold@7', `set ${masterGainAt(fade, 15).toFixed(3)}@7`]);
   });
 });

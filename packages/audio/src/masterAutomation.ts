@@ -96,3 +96,49 @@ export function applyMasterAutomation(
     }
   }
 }
+
+/** What scheduleMasterGain needs of a gain parameter (a Tone Param or an AudioParam) */
+export interface MasterGainParam {
+  cancelAndHoldAtTime(time: number): unknown;
+  setValueAtTime(value: number, time: number): unknown;
+  linearRampToValueAtTime(value: number, time: number): unknown;
+  exponentialRampToValueAtTime(value: number, time: number): unknown;
+}
+
+export interface MasterGainSchedule {
+  points: MasterPoint[];
+  /** Song time the schedule starts from, and where it ends (a loop's end, or the last point) */
+  from: number;
+  to: number;
+  /** Context time of `from` */
+  at: number;
+  /** Playback speed: song seconds per context second */
+  speed: number;
+  /** The master volume, 0..1 */
+  volume: number;
+  /** Stopped: the value at `from` alone */
+  playing: boolean;
+}
+
+/**
+ * Schedules the master gain from `from` at context time `at`. It HOLDS
+ * whatever ramp is in progress at `at` (cancelAndHoldAtTime) rather than
+ * cancelling it — a cancelled ramp drops the param back to the event before
+ * it, which a replan mid-fade, or a loop wrap a tick before the last ramp
+ * ends, heard as a jump to a stale gain. Exponential ramps between audible
+ * gains are the curve's dB line; a ramp to or from silence is linear in
+ * gain, as the curve is there; a flat stretch schedules nothing.
+ */
+export function scheduleMasterGain(param: MasterGainParam, s: MasterGainSchedule): void {
+  param.cancelAndHoldAtTime(s.at);
+  param.setValueAtTime(s.volume * masterGainAt(s.points, s.from), s.at);
+  if (!s.playing || s.points.length === 0 || !(s.to > s.from)) return;
+  const ramps = planMasterRamps(s.points, s.from, s.to);
+  for (let i = 1; i < ramps.length; i++) {
+    if (ramps[i].gain === ramps[i - 1].gain) continue;
+    const when = s.at + (ramps[i].time - s.from) / s.speed;
+    const value = s.volume * ramps[i].gain;
+    if (ramps[i - 1].gain > 0 && ramps[i].gain > 0) param.exponentialRampToValueAtTime(value, when);
+    else param.linearRampToValueAtTime(value, when);
+  }
+}
