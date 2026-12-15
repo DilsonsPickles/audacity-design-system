@@ -174,8 +174,10 @@ export const AudioEngineProvider: React.FC<{ children: React.ReactNode }> = ({ c
         wet: 1
       });
 
-      // Connect to destination
-      reverb.toDestination();
+      // NOT to the Destination (2026-12-15): it reaches the output through
+      // its effect chain, which ends in the master gain — a second, direct
+      // route skipped the master volume and its automation, and played the
+      // reverb twice
 
       // Store reference
       reverbEffectsRef.current.set(effectId, reverb);
