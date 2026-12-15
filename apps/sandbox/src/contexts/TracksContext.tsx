@@ -14,6 +14,8 @@ import { tracksDomainReducer } from './reducers/tracksDomainReducer';
 import { clipsReducer } from './reducers/clipsReducer';
 import { envelopeReducer } from './reducers/envelopeReducer';
 import { masterTrackReducer } from './reducers/masterTrackReducer';
+import { automationReducer } from './reducers/automationReducer';
+import type { AutomationLane, AutomationParam, AutomationPoint } from '../utils/automationLanes';
 import { MASTER_TRACK_DEFAULT_HEIGHT, type MasterTrackData } from '../utils/masterTrack';
 import { TRACK_COLOR_PALETTE, expandSelectionToGroups, dissolveDegenerateGroups } from './reducers/shared';
 
@@ -138,6 +140,9 @@ export interface Track {
   effectsEnabled?: boolean; // Master toggle for all track effects (independent of individual effect states)
   waveformRulerFormat?: 'linear-amp' | 'logarithmic-db' | 'linear-db'; // Per-track waveform ruler format
   spectrogramScale?: SpectrogramScale; // Per-track spectrogram scale
+  /** AUTOMATION LANES (2026-12-15): one per parameter, under the track,
+   *  in absolute project seconds (utils/automationLanes.ts) */
+  automationLanes?: AutomationLane[];
   spectrogramMinFreq?: number; // Per-track min frequency in Hz
   spectrogramMaxFreq?: number; // Per-track max frequency in Hz
   gain?: number; // Track gain in dB (-60 to +12, default -6)
@@ -451,6 +456,12 @@ export type TracksAction =
   // Master effects actions
   | { type: 'SET_MASTER_EFFECTS'; payload: Effect[] }
   | { type: 'SET_MASTER_ENVELOPE'; payload: EnvelopePoint[] }
+  // Automation lanes (2026-12-15)
+  | { type: 'ADD_AUTOMATION_LANE'; payload: { trackIndex: number; param: AutomationParam } }
+  | { type: 'SET_AUTOMATION_POINTS'; payload: { trackIndex: number; param: AutomationParam; points: AutomationPoint[] } }
+  | { type: 'REMOVE_AUTOMATION_LANE'; payload: { trackIndex: number; param: AutomationParam } }
+  | { type: 'SET_AUTOMATION_LANE_HIDDEN'; payload: { trackIndex: number; param: AutomationParam; hidden: boolean } }
+  | { type: 'SET_AUTOMATION_LANE_HEIGHT'; payload: { trackIndex: number; param: AutomationParam; height: number } }
   | { type: 'SET_SHOW_MASTER_TRACK'; payload: boolean }
   | { type: 'SET_MASTER_TRACK_HEIGHT'; payload: number }
   | { type: 'LOAD_MASTER_TRACK'; payload: MasterTrackData }
@@ -591,6 +602,10 @@ const UNDOABLE_ACTIONS = new Set<TracksAction['type']>([
   // Envelope
   'UPDATE_CLIP_ENVELOPE_POINTS',
   'SET_MASTER_ENVELOPE',
+  // Automation lanes: their content (hiding and resizing are the view)
+  'ADD_AUTOMATION_LANE',
+  'SET_AUTOMATION_POINTS',
+  'REMOVE_AUTOMATION_LANE',
   // Labels
   'ADD_LABEL',
   'UPDATE_LABEL',
@@ -626,6 +641,7 @@ const UNDO_COALESCE_GROUP: Partial<Record<TracksAction['type'], string>> = {
   SET_CROSSFADE_SHAPE: 'crossfade-shape',
   SET_CLIP_FADE_SHAPE: 'clip-fade-drag',
   SET_MASTER_ENVELOPE: 'master-envelope-drag',
+  SET_AUTOMATION_POINTS: 'automation-drag',
   UPDATE_CLIP_ENVELOPE_POINTS: 'envelope-drag',
   RESIZE_MIDI_NOTE: 'midi-resize',
   UPDATE_MIDI_NOTE: 'midi-resize',
@@ -651,9 +667,25 @@ function keepTrackView(restored: Track[], current: Track[]): Track[] {
   let changed = false;
   const out = restored.map((t) => {
     const now = view.get(t.id);
-    if (!now || (now.height === t.height && now.channelSplitRatio === t.channelSplitRatio)) return t;
+    if (!now) return t;
+    const lanes = keepLaneView(t.automationLanes, now.automationLanes);
+    if (now.height === t.height && now.channelSplitRatio === t.channelSplitRatio && lanes === t.automationLanes) return t;
     changed = true;
-    return { ...t, height: now.height, channelSplitRatio: now.channelSplitRatio };
+    return { ...t, height: now.height, channelSplitRatio: now.channelSplitRatio, ...(lanes ? { automationLanes: lanes } : {}) };
+  });
+  return changed ? out : restored;
+}
+
+/** A restored track's lanes keep the CURRENT lanes' view — hidden and
+ *  height are not on the undo chain (automation lanes, 2026-12-15) */
+function keepLaneView(restored: AutomationLane[] | undefined, current: AutomationLane[] | undefined): AutomationLane[] | undefined {
+  if (!restored || !current) return restored;
+  let changed = false;
+  const out = restored.map((l) => {
+    const now = current.find((c) => c.param === l.param);
+    if (!now || (now.hidden === l.hidden && now.height === l.height)) return l;
+    changed = true;
+    return { ...l, hidden: now.hidden, height: now.height };
   });
   return changed ? out : restored;
 }
@@ -865,6 +897,7 @@ function innerReducer(state: TracksState, action: TracksAction): TracksState {
     case 'clips': return clipsReducer(state, action);
     case 'envelope': return envelopeReducer(state, action);
     case 'master': return masterTrackReducer(state, action);
+    case 'automation': return automationReducer(state, action);
     case 'history': return action.type === 'RESET_STATE' ? initialState : state;
     default: return state;
   }

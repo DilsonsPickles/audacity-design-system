@@ -2,11 +2,11 @@ import type { TracksAction } from '../TracksContext';
 
 export type Domain =
   | 'history' | 'tracks' | 'clips' | 'selection'
-  | 'envelope' | 'effects' | 'view' | 'recording' | 'midi' | 'master';
+  | 'envelope' | 'effects' | 'view' | 'recording' | 'midi' | 'master' | 'automation';
 
 export const DOMAINS: Domain[] = [
   'history', 'tracks', 'clips', 'selection',
-  'envelope', 'effects', 'view', 'recording', 'midi', 'master',
+  'envelope', 'effects', 'view', 'recording', 'midi', 'master', 'automation',
 ];
 
 export const ACTION_DOMAIN: Record<TracksAction['type'], Domain> = {
@@ -66,4 +66,9 @@ export const ACTION_DOMAIN: Record<TracksAction['type'], Domain> = {
   // master row
   SET_MASTER_ENVELOPE: 'master', SET_SHOW_MASTER_TRACK: 'master',
   SET_MASTER_TRACK_HEIGHT: 'master', LOAD_MASTER_TRACK: 'master',
+
+  // automation lanes
+  ADD_AUTOMATION_LANE: 'automation', SET_AUTOMATION_POINTS: 'automation',
+  REMOVE_AUTOMATION_LANE: 'automation', SET_AUTOMATION_LANE_HIDDEN: 'automation',
+  SET_AUTOMATION_LANE_HEIGHT: 'automation',
 };

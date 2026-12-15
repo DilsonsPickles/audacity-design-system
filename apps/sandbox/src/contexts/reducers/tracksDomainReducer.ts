@@ -1,4 +1,5 @@
 import type { TracksState, TracksAction, Track } from '../TracksContext';
+import { readAutomationLanes } from '../../utils/automationLanes';
 import { TRACK_COLOR_PALETTE, dissolveDegenerateGroups } from './shared';
 import { ancestorFolderIndices } from '@audacity-ui/core';
 import { folderDescendantIndices, isFolderTrack, moveTrackWithFolders, normalizeFolders } from '../../utils/trackFolders';
@@ -156,10 +157,15 @@ export function tracksDomainReducer(state: TracksState, action: TracksAction): T
       // Assign colors to tracks that don't have one
       let colorIdx = 0;
       const coloredTracks = dedupedTracks.map((track) => {
-        if (track.color) return track;
+        // AUTOMATION LANES (2026-12-15): a saved project's lanes, read back
+        // (JSON writes a −∞ point as null)
+        const withLanes = track.automationLanes
+          ? { ...track, automationLanes: readAutomationLanes(track.automationLanes) }
+          : track;
+        if (withLanes.color) return withLanes;
         const color = TRACK_COLOR_PALETTE[colorIdx % TRACK_COLOR_PALETTE.length];
         colorIdx++;
-        return { ...track, color };
+        return { ...withLanes, color };
       });
       // Auto-select the first track on load — gives the project a
       // sensible starting state instead of "nothing selected". If the
