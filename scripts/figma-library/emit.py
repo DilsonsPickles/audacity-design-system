@@ -12,7 +12,7 @@ import json,itertools,re,sys,os,hashlib,glob
 here=os.path.dirname(os.path.abspath(__file__)); d=json.load(open(here+'/out/library.json')); LOCK=here+'/library.lock.json'
 name_of={(i.get('cp') or 'd:'+i['names'][0]):'/'.join(i['names']) for i in d['icons']}
 tok={t['name']:t for t in d['tokens']}
-KEYS={'f':'n w h bg bc bw r dir gap pad al ju op minW grow ring halo','t':'s size wt c grow','i':'size c'}
+KEYS={'f':'n w h bg bc bw r dir gap pad al ju op minW grow ring halo hx hy bs slot abs sh','t':'s size wt c grow op','i':'size c','c':'set v n p grow'}
 def flat(n,p,o):
     o[p+'t']=n['t']
     c=lambda q:None if not q else '$'+q['v'] if 'v' in q else q['raw']
@@ -39,7 +39,7 @@ def compact(s):
         top=max(t.values(),key=lambda v:sum(x==v for x in t.values()))
         P[p]={'a':list(sub),'d':top,'m':{k:v for k,v in t.items() if v!=top}}
     src=s['component']+(' variant="solid"' if s['name'].endswith('/ Solid') else '')
-    return {'name':s['name'],'src':src,'axes':ax,'hug':s['hug'],'expose':s['expose'],'P':P}
+    return {'name':s['name'],'src':src,'axes':ax,'hug':s['hug'],'expose':s['expose'],'P':P}|{k:s[k] for k in('page','hugV','clip') if s.get(k)}
 js=lambda o:json.dumps(o,separators=(',',':'))
 h=lambda o:hashlib.sha1(js(o).encode()).hexdigest()[:12]
 def walk(o,f):
@@ -71,12 +71,13 @@ for f in glob.glob(out+'/*.js'): os.remove(f)
 def script(ss,ii):
     names=list(dict.fromkeys([BACK,ICON]+[r for s in ss for r in refs(s['P'])]))
     f=lambda x:names.index(x[1:]) if isinstance(x,str) and x.startswith('$') else x
-    return 'const DATA='+js({'page':'Components','commit':d['commit'],'backdrop':0,'iconVar':1,'vars':[val(n) for n in names],'icons':ii,'sets':[{**s,'P':walk(s['P'],f)} for s in ss]})+';\n'+body
+    return 'const DATA='+js({'page':ss[0].get('page','Components') if ss else 'Components','commit':d['commit'],'backdrop':0,'iconVar':1,'vars':[val(n) for n in names],'icons':ii,'sets':[{**s,'P':walk(s['P'],f)} for s in ss]})+';\n'+body
+page=lambda kind,x:kind+x.get('page','') if kind=='s' else kind
 jobs=[('i',i) for i in icons if changed('icon:'+i[0])]+[('s',s) for s in sets if changed('set:'+s['name'])]
 batches=[];LIMIT=45000
 for kind,x in jobs:
-    if batches and batches[-1][0]==kind and len(script(*(([],batches[-1][1]+[x]) if kind=='i' else (batches[-1][1]+[x],[]))))<LIMIT: batches[-1][1].append(x)
-    else: batches.append((kind,[x]))
+    if batches and batches[-1][0]==page(kind,x) and len(script(*(([],batches[-1][1]+[x]) if kind=='i' else (batches[-1][1]+[x],[]))))<LIMIT: batches[-1][1].append(x)
+    else: batches.append((page(kind,x),[x]))
 man={}
 for n,(kind,xs) in enumerate(batches,1):
     man[f'{n:02d}']=['icon:'+x[0] if kind=='i' else 'set:'+x['name'] for x in xs]

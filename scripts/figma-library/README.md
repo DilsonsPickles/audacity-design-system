@@ -45,5 +45,12 @@ the token it came from. `extract.py` lists any colour that bypasses the theme; i
 
 ## Adding a component
 
-Add an entry to `specs.js`, and its import to `harness.jsx`. The builder expects flex layouts; `extract.py` lists any
+Add an entry to `specs.js`, and its import to `harness.jsx`. An entry can also have:
+
+- `nest`: which elements become linked instances of components already in the library, and of which variant
+- `slot`: the element that becomes an open content area, such as a dialog's body
+- `page`: `Composites` for components built from others; list them after the ones they use
+- `axes: {}` for a component with no variants. Giving it axes later keeps its id, as the first variant
+
+The builder expects flex layouts; `extract.py` lists any
 component that is not one. Canvas-drawn components (clips, waveforms, rulers, meters) are not supported yet.

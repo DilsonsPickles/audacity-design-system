@@ -6,28 +6,28 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 here=os.path.dirname(os.path.abspath(__file__)); repo=os.path.abspath(here+'/../..')
 def state(p,i,c,th,sel):
-    p.mouse.move(0,0); p.evaluate("([i,a,t])=>show(i,a,t)",[i,c,th]); s=c['State']; b=p.locator(sel).first.bounding_box()
+    p.mouse.move(0,0); p.evaluate("([i,a,t])=>show(i,a,t)",[i,c,th]); s=c.get('State'); b=p.locator(sel).first.bounding_box()
     if s in('Hover','Pressed','Open'): p.mouse.move(b['x']+b['width']/2,b['y']+b['height']/2)
     if s=='Pressed': p.mouse.down()
     if s=='Open': p.mouse.down();p.mouse.up();p.mouse.move(0,0)
     if s=='Focus': p.keyboard.press('Tab')
     p.wait_for_timeout(15); return b
 with sync_playwright() as pw:
-    br=pw.chromium.launch(); p=br.new_page(viewport={'width':500,'height':300}); errs=[]; p.on('pageerror',lambda e:errs.append(str(e)))
+    br=pw.chromium.launch(); p=br.new_page(viewport={'width':640,'height':400}); errs=[]; p.on('pageerror',lambda e:errs.append(str(e)))
     p.goto('file://'+here+'/out/h.html'); p.wait_for_timeout(300); p.evaluate('document.fonts.ready.then(()=>1)'); assert not errs, errs
     specs=p.evaluate('specs');cases=p.evaluate('cases')
     for s in specs:s['variants']=[]
     for c in cases:
         sp=specs[c['i']]; state(p,c['i'],c['a'],'marked',sp['target']); t=p.evaluate('s=>grab(s)',sp['target'])
         sp['variants'].append({'name':', '.join(f'{k}={v}' for k,v in c['a'].items()),'tree':t})
-        if c['a']['State']=='Pressed':p.mouse.up()
+        if c['a'].get('State')=='Pressed':p.mouse.up()
     os.makedirs(here+'/out/ref',exist_ok=True)
     for th in('light','dark'):
         for c in cases:
             b=state(p,c['i'],c['a'],th,specs[c['i']]['target'])
             n=specs[c['i']]['name'].replace(' / ','_')+'__'+'_'.join(c['a'].values())
             p.screenshot(path=f'{here}/out/ref/{th}__{n}.png',clip={'x':b['x']-4,'y':b['y']-4,'width':b['width']+8,'height':b['height']+8})
-            if c['a']['State']=='Pressed':p.mouse.up()
+            if c['a'].get('State')=='Pressed':p.mouse.up()
     tokens=p.evaluate('tokens'); icons=p.evaluate('icons()'); br.close()
 f=TTFont(repo+'/packages/components/src/assets/fonts/MusescoreIcon.ttf');cm=f.getBestCmap();gs=f.getGlyphSet();u=f['head'].unitsPerEm;hh=f['hhea'];k=16/u
 out={}
@@ -43,7 +43,7 @@ raws=set();odd=set()
 def scan(n,w):
     for q in('bg','bc','c'):
         if n.get(q) and 'raw' in n[q]: raws.add((w,q,str(n[q]['raw'])))
-    if len(n.get('kids',[]))>1 and n.get('disp') not in('flex','inline-flex'): odd.add((w,n['n'],n['disp']))
+    if len(n.get('kids',[]))>1 and not n.get('slot') and n.get('disp') not in('flex','inline-flex'): odd.add((w,n['n'],n['disp']))
     for x in n.get('kids',[]):scan(x,w)
 for s in specs:
     for v in s['variants']:scan(v['tree'],s['name'])
