@@ -2,6 +2,8 @@ export { VerticalRuler } from './VerticalRuler';
 export type { VerticalRulerProps } from './VerticalRuler';
 export { DbRuler } from './DbRuler';
 export type { DbRulerProps } from './DbRuler';
+export { EnvelopeDbRuler } from './EnvelopeDbRuler';
+export type { EnvelopeDbRulerProps } from './EnvelopeDbRuler';
 export { VerticalRulerPanel } from './VerticalRulerPanel';
 export type { VerticalRulerPanelProps, TrackRulerConfig } from './VerticalRulerPanel';
 export { FrequencyRuler } from './FrequencyRuler';

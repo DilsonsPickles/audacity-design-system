@@ -45,7 +45,8 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
       aria-label="Master"
       style={{
         height,
-        ['--master-gold' as string]: theme.accent.secondary,
+        // The line along the row's top: the panels' own divider
+        ['--master-divider' as string]: theme.border.onElevated,
         background: theme.background.trackHeader.parent,
       } as React.CSSProperties}
       onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useTheme } from '@audacity-ui/components';
+import { EnvelopeDbRuler, useTheme } from '@audacity-ui/components';
 import type { MasterEnvelopePoint } from '../../utils/masterTrack';
 import { useTracks } from '../../contexts/useTracks';
 import { MASTER_TRACK_DEFAULT_HEIGHT, MASTER_TRACK_MIN_HEIGHT } from '../../utils/masterTrack';
@@ -70,7 +70,7 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
   if (!state.showMasterTrack) {
     // The strip's other half: a blank line the strip's height, so the columns stay level
     return state.masterEnvelope.length > 0
-      ? <div data-master-strip-spacer="" style={{ height: 20, flexShrink: 0, boxSizing: 'border-box', borderTop: `1px solid ${theme.accent.secondary}`, background: theme.background.surface.default }} />
+      ? <div data-master-strip-spacer="" style={{ height: 20, flexShrink: 0, boxSizing: 'border-box', borderTop: `1px solid ${theme.border.onElevated}`, background: theme.background.surface.default }} />
       : null;
   }
   const height = state.masterTrackHeight;
@@ -90,18 +90,22 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
         />
       </div>
       {rulerWidth > 0 && (
-        // Blank under the vertical rulers, in the rulers' own colour, the gold line carried across
+        // Under the vertical rulers, a track's ruler cell: the track's
+        // colour on the canvas, and the dB scale the line is drawn on
         <div
           data-master-ruler-cell=""
           style={{
             width: rulerWidth,
             flexShrink: 0,
             boxSizing: 'border-box',
-            background: theme.background.panel.timeline,
-            borderTop: `1px solid ${theme.accent.secondary}`,
-            borderLeft: `1px solid ${theme.border.onElevated}`,
+            position: 'relative',
+            overflow: 'hidden',
+            background: `linear-gradient(${theme.background.canvas.track.idle}, ${theme.background.canvas.track.idle}), ${theme.background.canvas.default}`,
+            borderTop: `1px solid ${theme.border.onElevated}`,
           }}
-        />
+        >
+          <EnvelopeDbRuler height={height - 1} width={rulerWidth} />
+        </div>
       )}
     </div>
   );

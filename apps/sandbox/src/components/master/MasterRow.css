@@ -1,10 +1,10 @@
 /* THE MASTER ROW (2026-12-15): pinned under the tracks in the header
-   column and the canvas, a gold line along its top so it never reads as a
-   track. */
+   column and the canvas, the panels' own divider along its top (a gold
+   line there was dropped the same day, "this awful orange line"). */
 
 .master-header {
   box-sizing: border-box;
-  border-top: 1px solid var(--master-gold);
+  border-top: 1px solid var(--master-divider);
   /* the rail: the track header card sits in the track list's own gutter
      (12px), 2px off the line as a track card is off the row above */
   padding: 2px 0 2px 12px;
@@ -22,9 +22,7 @@
   position: relative;
   box-sizing: border-box;
   overflow: hidden;
-  border-top: 1px solid var(--master-gold);
-  /* the empty lane, tinted toward the master gold */
-  background: color-mix(in srgb, var(--master-lane-bg) 92%, var(--master-gold));
+  border-top: 1px solid var(--master-divider);
 }
 
 .master-lane__content {
@@ -49,7 +47,7 @@
 .master-automation-strip {
   box-sizing: border-box;
   height: 20px;
-  border-top: 1px solid var(--master-gold);
+  border-top: 1px solid var(--master-divider);
   display: flex;
   align-items: center;
   gap: 8px;

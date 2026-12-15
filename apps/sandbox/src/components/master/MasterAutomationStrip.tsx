@@ -15,7 +15,8 @@ export const MasterAutomationStrip: React.FC<{ onShow: () => void }> = ({ onShow
       data-master-automation-strip=""
       role="status"
       style={{
-        ['--master-gold' as string]: theme.accent.secondary,
+        // The line along the row's top: the panels' own divider
+        ['--master-divider' as string]: theme.border.onElevated,
         background: theme.background.surface.default,
         color: theme.foreground.text.secondary,
       } as React.CSSProperties}

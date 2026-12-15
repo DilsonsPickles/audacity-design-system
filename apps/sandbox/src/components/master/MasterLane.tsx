@@ -40,8 +40,10 @@ export const MasterLane: React.FC<MasterLaneProps> = ({
       data-master-lane=""
       style={{
         height,
-        ['--master-gold' as string]: theme.accent.secondary,
-        ['--master-lane-bg' as string]: theme.background.canvas.default,
+        // The line along the row's top: the panels' own divider
+        ['--master-divider' as string]: theme.border.onElevated,
+        // An empty track lane: the track's overlay on the canvas
+        background: `linear-gradient(${theme.background.canvas.track.idle}, ${theme.background.canvas.track.idle}), ${theme.background.canvas.default}`,
       } as React.CSSProperties}
     >
       <div
@@ -55,8 +57,8 @@ export const MasterLane: React.FC<MasterLaneProps> = ({
             duration={duration}
             width={width}
             height={height}
-            lineColor={envelopeMode ? theme.audio.envelope.line : theme.accent.secondary}
-            pointColor={envelopeMode ? theme.audio.envelope.point : theme.accent.secondary}
+            lineColor={theme.audio.envelope.line}
+            pointColor={theme.audio.envelope.point}
             pointCenterColor={theme.audio.envelope.pointCenter}
             hiddenPointIndices={hidden}
             hoveredPointIndices={hovered}
