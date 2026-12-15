@@ -474,6 +474,7 @@ export type TracksAction =
   | { type: 'SET_AUTOMATION_LANE_HIDDEN'; payload: { trackIndex: number; laneId: number; hidden: boolean } }
   | { type: 'SET_AUTOMATION_LANE_HEIGHT'; payload: { trackIndex: number; laneId: number; height: number } }
   | { type: 'SET_AUTOMATION_LANES_COLLAPSED'; payload: { trackIndex: number; collapsed: boolean } }
+  | { type: 'MOVE_AUTOMATION_LANE'; payload: { trackIndex: number; laneId: number; /** the lane it lands just before; null = the end of the track's stack */ beforeLaneId: number | null } }
   | { type: 'SET_AUTOMATION_LANE_COLOR'; payload: { trackIndex: number; laneId: number; /** absent = the envelope's own colour */ color?: LaneColour } }
   | { type: 'SET_SHOW_MASTER_TRACK'; payload: boolean }
   | { type: 'SET_MASTER_TRACK_HEIGHT'; payload: number }
@@ -621,6 +622,7 @@ const UNDOABLE_ACTIONS = new Set<TracksAction['type']>([
   'REMOVE_AUTOMATION_LANE',
   'SET_AUTOMATION_LANE_PARAM',
   'SET_AUTOMATION_LANE_COLOR',
+  'MOVE_AUTOMATION_LANE',
   // Labels
   'ADD_LABEL',
   'UPDATE_LABEL',

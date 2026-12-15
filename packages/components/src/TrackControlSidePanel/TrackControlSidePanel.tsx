@@ -14,6 +14,12 @@ import { useTabOrder } from '../hooks/useTabOrder';
 import { useTheme } from '../ThemeProvider';
 import './TrackControlSidePanel.css';
 
+/** What in a lane row is a control: a press or click on one is the
+ *  control's, never the row's (select the track, reorder the lane) */
+const LANE_CONTROLS = 'input, button, [role="slider"], [role="button"], [role="option"], [role="listbox"], [contenteditable="true"]';
+/** A press on a lane row becomes a reorder drag after this much travel */
+const LANE_DRAG_THRESHOLD_PX = 4;
+
 /** The fields of core's GroupRowLayout the panel draws from. */
 export interface TrackGroupRowLayout {
   depth: number;
@@ -141,6 +147,22 @@ export interface TrackControlSidePanelProps {
    */
   onLaneResize?: (trackIndex: number, laneId: string | number, height: number) => void;
   onLaneResizeReset?: (trackIndex: number, laneId: string | number) => void;
+
+  /**
+   * LANES REORDER BY A DRAG (2026-12-15, "I should be able to reorder the
+   * automation lanes"): a press on a lane row's BARE SPACE (never one of
+   * its controls, nor its resize edge) that travels 4px takes the row in
+   * hand; the order then FOLLOWS THE POINTER LIVE — past a neighbour's
+   * middle the lane lands on its far side — within its own track.
+   * `onLaneMove(trackIndex, laneId, beforeLaneId)` asks for each step
+   * (null = the end of the stack; the host applies it, and the rows come
+   * back in the new order); Start / End bracket the drag, for one undo
+   * step. The row in hand is ghosted as a dragged track is. Absent = no
+   * drag. A track with one lane has nothing to reorder.
+   */
+  onLaneMove?: (trackIndex: number, laneId: string | number, beforeLaneId: string | number | null) => void;
+  onLaneMoveStart?: () => void;
+  onLaneMoveEnd?: () => void;
 
   /**
    * Index of the focused track (shows focus border)
@@ -381,6 +403,9 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   trackLanes,
   onLaneResize,
   onLaneResizeReset,
+  onLaneMove,
+  onLaneMoveStart,
+  onLaneMoveEnd,
   focusedTrackIndex = null,
   onResize,
   onResizeEnd,
@@ -681,6 +706,68 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
       doc.removeEventListener('mouseup', onUp);
       doc.body.style.cursor = wasCursor;
       if (!moved) return;
+      // The browser's click after the release lands on the row
+      laneResizedRef.current = true;
+      window.setTimeout(() => { laneResizedRef.current = false; }, 0);
+    };
+    doc.addEventListener('mousemove', onMove);
+    doc.addEventListener('mouseup', onUp);
+  };
+
+  // A LANE'S REORDER DRAG: self-cleaning document listeners; the rows are
+  // read from the DOM on every move (they come back re-ordered after each
+  // step, keyed by id, so the row in hand stays mounted)
+  const [laneInHand, setLaneInHand] = React.useState<{ trackIndex: number; laneId: string | number } | null>(null);
+  const trackLanesRef = React.useRef(trackLanes);
+  React.useEffect(() => { trackLanesRef.current = trackLanes; }, [trackLanes]);
+  const beginLaneMove = (e: React.MouseEvent<HTMLElement>, trackIndex: number, laneId: string | number) => {
+    if (e.button !== 0 || !onLaneMove) return;
+    const row = e.currentTarget;
+    const target = e.target as HTMLElement;
+    if (!row.contains(target)) return;
+    if (target.closest(`${LANE_CONTROLS}, [data-track-lane-resize]`)) return;
+    const stack = row.parentElement;
+    const rowsNow = () => (stack ? Array.from(stack.children).filter((c): c is HTMLElement => c instanceof HTMLElement && c.hasAttribute('data-track-lane-row')) : []);
+    if (rowsNow().length < 2) return;
+    const doc = row.ownerDocument;
+    const startY = e.clientY;
+    let dragging = false;
+    const wasCursor = doc.body.style.cursor;
+    const wasSelect = doc.body.style.userSelect;
+    const onMove = (ev: MouseEvent) => {
+      if (!dragging) {
+        if (Math.abs(ev.clientY - startY) < LANE_DRAG_THRESHOLD_PX) return;
+        dragging = true;
+        doc.body.style.cursor = 'grabbing';
+        doc.body.style.userSelect = 'none';
+        setLaneInHand({ trackIndex, laneId });
+        onLaneMoveStart?.();
+      }
+      const rows = rowsNow();
+      const at = rows.findIndex((r) => r.getAttribute('data-track-lane-id') === String(laneId));
+      if (at < 0) return;
+      const others = rows.filter((_r, i) => i !== at);
+      // Where it lands: after every other lane whose middle the pointer has passed
+      let to = 0;
+      for (const other of others) {
+        const box = other.getBoundingClientRect();
+        if ((box.top + box.bottom) / 2 < ev.clientY) to += 1;
+      }
+      if (to === at) return;
+      const beforeKey = to >= others.length ? null : others[to].getAttribute('data-track-lane-id');
+      const before = beforeKey === null
+        ? null
+        : trackLanesRef.current?.[trackIndex]?.rows.find((r) => String(r.id) === beforeKey)?.id ?? beforeKey;
+      onLaneMove(trackIndex, laneId, before);
+    };
+    const onUp = () => {
+      doc.removeEventListener('mousemove', onMove);
+      doc.removeEventListener('mouseup', onUp);
+      if (!dragging) return;
+      doc.body.style.cursor = wasCursor;
+      doc.body.style.userSelect = wasSelect;
+      setLaneInHand(null);
+      onLaneMoveEnd?.();
       // The browser's click after the release lands on the row
       laneResizedRef.current = true;
       window.setTimeout(() => { laneResizedRef.current = false; }, 0);
@@ -1025,7 +1112,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
             if (!e.currentTarget.contains(target)) return;
             // The click that ends a resize drag let go off its edge
             if (laneResizedRef.current) return;
-            if (target.closest('input, button, [role="slider"], [role="button"], [role="option"], [role="listbox"], [contenteditable="true"]')) return;
+            if (target.closest(LANE_CONTROLS)) return;
             if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) headerClicks.onRangeSelection?.();
             else if (e.metaKey || e.ctrlKey) headerClicks.onToggleSelection?.();
             else headerClicks.onClick?.();
@@ -1051,9 +1138,12 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
                   <div
                     key={row.id}
                     data-track-lane-row=""
+                    data-track-lane-id={row.id}
+                    data-lane-dragging={laneInHand && laneInHand.trackIndex === index && laneInHand.laneId === row.id ? '' : undefined}
                     className="track-control-side-panel__lane-row"
                     style={{ height: row.height, paddingTop: AUTOMATION_LANE_SEAM }}
                     onClick={onLaneRowClick}
+                    onMouseDown={onLaneMove ? (e) => beginLaneMove(e, index, row.id) : undefined}
                   >
                     <div
                       data-track-lane-main=""

@@ -3161,6 +3161,57 @@ describe('folding a track\'s automation lanes away (2026-12-15)', () => {
   });
 });
 
+// 2026-12-15, "I should be able to reorder the automation lanes"
+describe('reordering a track\'s automation lanes (2026-12-15)', () => {
+  const orders = (container: HTMLElement) => ({
+    header: Array.from(container.querySelectorAll('[data-track-row-with-lanes="0"] [data-automation-lane-header]')).map((h) => h.getAttribute('data-automation-lane-header')),
+    canvas: Array.from(container.querySelectorAll('[data-automation-lane][data-track-index="0"]')).map((l) => l.getAttribute('data-automation-lane')),
+    ruler: Array.from(container.querySelectorAll('[data-ruler-lane]')).map((r) => r.querySelector('[data-ruler-kind]')?.getAttribute('data-ruler-kind') ?? 'none'),
+  });
+  const all = (header: string[], ruler: string[]) => ({ header, canvas: header, ruler });
+  const setup = async () => {
+    const rendered = renderApp();
+    await gotoProject(rendered);
+    await addTrackType(rendered.container, 'Mono');
+    await addLane(rendered.container, 0, 'Volume');
+    await addLane(rendered.container, 0, 'Pan');
+    await addLane(rendered.container, 0);
+    expect(orders(rendered.container)).toEqual(all(['volume', 'pan', 'empty'], ['db', 'pan', 'none']));
+    return rendered.container;
+  };
+  const undo = () => fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', metaKey: true });
+
+  it('Move lane down / up in a lane\'s menu reorders it in all three columns; the top lane cannot go up', async () => {
+    const container = await setup();
+    const laneMenu = (name: string) => container.querySelector(`[data-track-row-with-lanes="0"] button[aria-label="${name} lane menu"]`) as HTMLElement;
+    fireEvent.click(laneMenu('Volume'));
+    await waitFor(() => expect(menuItem(container, 'Move lane up').getAttribute('aria-disabled')).toBe('true'));
+    fireEvent.click(menuItem(container, 'Move lane down'));
+    await waitFor(() => expect(orders(container)).toEqual(all(['pan', 'volume', 'empty'], ['pan', 'db', 'none'])));
+    fireEvent.click(laneMenu('Volume'));
+    await clickWhenReady(() => menuItem(container, 'Move lane down'));
+    await waitFor(() => expect(orders(container)).toEqual(all(['pan', 'empty', 'volume'], ['pan', 'none', 'db'])));
+    fireEvent.click(laneMenu('Volume'));
+    await waitFor(() => expect(menuItem(container, 'Move lane down').getAttribute('aria-disabled')).toBe('true'));
+    fireEvent.click(menuItem(container, 'Move lane up'));
+    await waitFor(() => expect(orders(container)).toEqual(all(['pan', 'volume', 'empty'], ['pan', 'db', 'none'])));
+  });
+
+  it('dragging a lane\'s row reorders it in all three columns, and undo puts it back', async () => {
+    const container = await setup();
+    const row = container.querySelector('[data-track-row-with-lanes="0"] [data-track-lane-row] [data-track-lane-main]') as HTMLElement;
+    // jsdom lays nothing out: every row's middle is at 0, so a pointer below
+    // them all has passed every one — the lane goes to the end, in two reports
+    fireEvent.mouseDown(row, { button: 0, clientY: 10 });
+    fireEvent.mouseMove(document, { clientY: 300 });
+    fireEvent.mouseMove(document, { clientY: 320 });
+    fireEvent.mouseUp(document);
+    await waitFor(() => expect(orders(container)).toEqual(all(['pan', 'empty', 'volume'], ['pan', 'none', 'db'])));
+    undo();
+    await waitFor(() => expect(orders(container)).toEqual(all(['volume', 'pan', 'empty'], ['db', 'pan', 'none'])));
+  });
+});
+
 describe('automate a parameter from its effect\'s window (2026-12-15)', () => {
   it('a right-click on a Reverb knob › Automate gives its track a lane on that parameter; again shows it rather than make a second', async () => {
     const rendered = renderApp();

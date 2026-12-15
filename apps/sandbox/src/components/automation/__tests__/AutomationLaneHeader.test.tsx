@@ -96,6 +96,38 @@ describe('an automation lane\'s header (2026-12-15)', () => {
   });
 
   // 2026-12-15, "We also want to be able to change the lane's line color"
+  // 2026-12-15, "I should be able to reorder the automation lanes"
+  describe('Move lane up / down in the lane\'s menu', () => {
+    const open = (move?: { up?: () => void; down?: () => void }) => {
+      const utils = wrap(<AutomationLaneHeader param="volume" onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()} move={move} />);
+      fireEvent.click(utils.container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
+      return utils;
+    };
+    const labels = () => Array.from(document.querySelectorAll('.context-menu-item-label')).map((l) => l.textContent);
+
+    it('a lane that can move both ways offers both, after Hide and Remove, and each moves it', () => {
+      const up = vi.fn();
+      const down = vi.fn();
+      open({ up, down });
+      expect(labels().slice(0, 4)).toEqual(['Hide lane', 'Remove lane', 'Move lane up', 'Move lane down']);
+      fireEvent.click(item('Move lane up'));
+      expect(up).toHaveBeenCalledTimes(1);
+      expect(document.querySelector('.context-menu-item')).toBeNull();
+    });
+
+    it('the top lane\'s Move lane up is dimmed, the bottom lane\'s Move lane down', () => {
+      open({ down: vi.fn() });
+      expect(item('Move lane up').getAttribute('aria-disabled')).toBe('true');
+      expect(item('Move lane down').getAttribute('aria-disabled')).toBe('false');
+    });
+
+    it('a track\'s only lane has neither', () => {
+      open(undefined);
+      expect(labels()).not.toContain('Move lane up');
+      expect(labels()).not.toContain('Move lane down');
+    });
+  });
+
   describe('Line color in the lane\'s menu', () => {
     const openColours = (props: Partial<React.ComponentProps<typeof AutomationLaneHeader>> = {}) => {
       const onColorChange = vi.fn();

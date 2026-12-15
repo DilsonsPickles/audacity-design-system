@@ -14,6 +14,11 @@ export interface AutomationLaneHeaderProps {
   options?: ReadonlyArray<AutomationParamOption>;
   onHide: () => void;
   onRemove: () => void;
+  /** MOVE LANE UP / DOWN (2026-12-15, "I should be able to reorder the
+   *  automation lanes"): the menu's form of the row's drag, and the
+   *  keyboard's. A missing direction is dimmed (the top lane's up, the
+   *  bottom lane's down); absent = neither item (the track's only lane) */
+  move?: { up?: () => void; down?: () => void };
   /** The lane shows another parameter's curve */
   onParamChange: (param: AutomationParam) => void;
   /** The lane's line colour; absent = the envelope's own */
@@ -48,7 +53,7 @@ const INSET = 12;
  * track: no track index, so the track commands and arrow-stepping pass it by.
  */
 export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
-  param: laneParam, options = TRACK_PARAMS, onHide, onRemove, onParamChange, color, onColorChange,
+  param: laneParam, options = TRACK_PARAMS, onHide, onRemove, move, onParamChange, color, onColorChange,
 }) => {
   const { theme } = useTheme();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -99,6 +104,9 @@ export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
         <ContextMenu isOpen x={menu.x} y={menu.y} onClose={close}>
           <ContextMenuItem label="Hide lane" onClick={() => { close(); onHide(); }} onClose={close} />
           <ContextMenuItem label="Remove lane" onClick={() => { close(); onRemove(); }} onClose={close} />
+          {move && <ContextMenuItem isDivider label="" />}
+          {move && <ContextMenuItem label="Move lane up" disabled={!move.up} onClick={() => { close(); move.up?.(); }} onClose={close} />}
+          {move && <ContextMenuItem label="Move lane down" disabled={!move.down} onClick={() => { close(); move.down?.(); }} onClose={close} />}
           {/* THE LINE'S COLOUR (2026-12-15, "We also want to be able to change
               the lane's line color"): the track palette's nine, as the track
               menu's Track color ▸ lists them, and Default — the envelope's own */}

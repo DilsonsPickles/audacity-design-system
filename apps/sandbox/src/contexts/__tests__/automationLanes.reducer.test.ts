@@ -268,3 +268,41 @@ describe('folding a track\'s lanes away', () => {
   });
 });
 
+// 2026-12-15, "I should be able to reorder the automation lanes"
+describe('reordering a track\'s lanes', () => {
+  const move = (laneId: number, beforeLaneId: number | null): TracksAction => ({ type: 'MOVE_AUTOMATION_LANE', payload: { trackIndex: 0, laneId, beforeLaneId } });
+  const three = () => run(seed(), add(), add('pan'), addEmpty);
+  const order = (s: TracksState) => lanes(s).map((l) => l.id);
+
+  it('moves a lane to just before another, or to the end; the lanes themselves and the curves are untouched', () => {
+    const s0 = run(three(), points([{ time: 1, db: -6 }]));
+    expect(order(s0)).toEqual([1, 2, 3]);
+    const up = run(s0, move(3, 1));
+    expect(order(up)).toEqual([3, 1, 2]);
+    expect(lanes(up).find((l) => l.id === 1)).toBe(lanes(s0).find((l) => l.id === 1));
+    expect(curve(up)).toEqual([{ time: 1, db: -6 }]);
+    expect(order(run(s0, move(1, null)))).toEqual([2, 3, 1]);
+    expect(order(run(s0, move(1, 3)))).toEqual([2, 1, 3]);
+  });
+
+  it('a move that changes nothing returns the state as it was', () => {
+    const s0 = three();
+    expect(run(s0, move(1, 2))).toBe(s0);      // already just before lane 2
+    expect(run(s0, move(3, null))).toBe(s0);   // already last
+    expect(run(s0, move(2, 2))).toBe(s0);      // before itself
+    expect(run(s0, move(9, 1))).toBe(s0);      // no such lane
+    expect(run(s0, move(1, 9))).toBe(s0);      // no such target
+  });
+
+  it('is an edit: one undo step puts the order back, and a drag\'s many moves are one step inside an undo gesture', () => {
+    const s0 = three();
+    const moved = run(s0, move(3, 1));
+    expect(hasUnsavedChanges({ ...moved, savedRevision: s0.revision })).toBe(true);
+    expect(order(run(moved, { type: 'UNDO' }))).toEqual([1, 2, 3]);
+    const dragged = run(s0, { type: 'BEGIN_UNDO_GESTURE' }, move(3, 2), move(3, 1), { type: 'END_UNDO_GESTURE' });
+    expect(order(dragged)).toEqual([3, 1, 2]);
+    expect(dragged.past.length).toBe(s0.past.length + 1);
+    expect(order(run(dragged, { type: 'UNDO' }))).toEqual([1, 2, 3]);
+  });
+});
+

@@ -221,6 +221,10 @@
   box-sizing: border-box;
   position: relative;
 }
+/* THE LANE IN HAND during a reorder drag: ghosted, as a dragged track is */
+.track-control-side-panel__lane-row[data-lane-dragging] {
+  opacity: 0.55;
+}
 /* A LANE'S RESIZE EDGE (2026-12-15): its bottom 5px, across the row; the
    resize cursor is the whole affordance, as on a track's own edge */
 .track-control-side-panel__lane-resize {

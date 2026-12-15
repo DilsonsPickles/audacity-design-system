@@ -123,6 +123,23 @@ export function automationReducer(state: TracksState, action: TracksAction): Tra
           : rest;
       });
     }
+    // REORDER (2026-12-15, "I should be able to reorder the automation
+    // lanes"): a lane to just before another of its track's, or to the end.
+    // Within its track only — a lane is a view of THAT track's curves.
+    // An edit, as a track's order is.
+    case 'MOVE_AUTOMATION_LANE': {
+      const { trackIndex, laneId, beforeLaneId } = action.payload;
+      return withTrack(state, trackIndex, (track) => {
+        const lanes = track.automationLanes ?? [];
+        const from = lanes.findIndex((l) => l.id === laneId);
+        if (from < 0 || beforeLaneId === laneId) return track;
+        if (beforeLaneId !== null && !lanes.some((l) => l.id === beforeLaneId)) return track;
+        const rest = lanes.filter((l) => l.id !== laneId);
+        const to = beforeLaneId === null ? rest.length : rest.findIndex((l) => l.id === beforeLaneId);
+        if (to === from) return track;
+        return { ...track, automationLanes: [...rest.slice(0, to), lanes[from], ...rest.slice(to)] };
+      });
+    }
     // The line's colour in this lane — an edit, as a track's colour is
     case 'SET_AUTOMATION_LANE_COLOR': {
       const { trackIndex, laneId, color } = action.payload;

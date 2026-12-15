@@ -123,6 +123,137 @@ describe('TrackControlSidePanel — the extended track header', () => {
   });
 });
 
+// 2026-12-15, "I should be able to reorder the automation lanes"
+describe('TrackControlSidePanel — a lane row drags to reorder', () => {
+  // jsdom lays nothing out: give each lane row the box its order and height imply
+  const layOut = (c: HTMLElement) => {
+    let top = 200;
+    for (const row of Array.from(c.querySelectorAll<HTMLElement>('[data-track-lane-row]'))) {
+      const height = parseFloat(row.style.height);
+      const y = top;
+      row.getBoundingClientRect = () => ({ top: y, bottom: y + height, left: 0, right: 268, width: 268, height, x: 0, y, toJSON: () => ({}) });
+      top += height;
+    }
+  };
+  type Row = { id: number; height: number };
+  const Host = ({ initial, handlers }: {
+    initial: Row[];
+    handlers: { onLaneMove: (t: number, id: string | number, before: string | number | null) => void; onLaneMoveStart?: () => void; onLaneMoveEnd?: () => void; onClick?: () => void };
+  }) => {
+    const [rows, setRows] = React.useState(initial);
+    const ref = React.useRef<HTMLDivElement>(null);
+    React.useLayoutEffect(() => { if (ref.current) layOut(ref.current); });
+    return (
+      <div ref={ref}>
+        <TrackControlSidePanel
+          trackHeights={[114 + rows.reduce((n, r) => n + r.height, 0)]}
+          onLaneMove={(t, id, before) => {
+            handlers.onLaneMove(t, id, before);
+            setRows((was) => {
+              const moving = was.find((r) => r.id === id)!;
+              const rest = was.filter((r) => r.id !== id);
+              const at = before === null ? rest.length : rest.findIndex((r) => r.id === before);
+              return [...rest.slice(0, at), moving, ...rest.slice(at)];
+            });
+          }}
+          onLaneMoveStart={handlers.onLaneMoveStart}
+          onLaneMoveEnd={handlers.onLaneMoveEnd}
+          trackLanes={[{ height: rows.reduce((n, r) => n + r.height, 0), rows: rows.map((r) => ({ id: r.id, height: r.height, content: <div>lane {r.id}<button data-test-lane-button>menu</button></div> })) }]}
+        >
+          <TrackControlPanel trackName="A" trackIndex={0} trackType="mono" onClick={handlers.onClick} />
+        </TrackControlSidePanel>
+      </div>
+    );
+  };
+  const setup = (initial: Row[], extra: { onLaneMoveStart?: () => void; onLaneMoveEnd?: () => void; onClick?: () => void } = {}) => {
+    const onLaneMove = vi.fn();
+    const utils = render(
+      <ThemeProvider theme={lightTheme}>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <Host initial={initial} handlers={{ onLaneMove, ...extra }} />
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const main = (id: number) => utils.container.querySelector(`[data-track-lane-row][data-track-lane-id="${id}"] [data-track-lane-main]`) as HTMLElement;
+    const order = () => Array.from(utils.container.querySelectorAll('[data-track-lane-row]')).map((r) => Number(r.getAttribute('data-track-lane-id')));
+    return { ...utils, onLaneMove, main, order };
+  };
+  // Three 64px lanes: 200–264, 264–328, 328–392
+  const three = [{ id: 1, height: 64 }, { id: 2, height: 64 }, { id: 3, height: 64 }];
+
+  it('a press that does not travel moves nothing; past 4px the row is in hand and says so', () => {
+    const onLaneMoveStart = vi.fn();
+    const { main, onLaneMove, container } = setup(three, { onLaneMoveStart });
+    fireEvent.mouseDown(main(1), { button: 0, clientY: 230 });
+    fireEvent.mouseMove(document, { clientY: 233 });
+    expect(onLaneMoveStart).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-lane-dragging]')).toBeNull();
+    fireEvent.mouseMove(document, { clientY: 240 });
+    expect(onLaneMoveStart).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-lane-dragging]')?.getAttribute('data-track-lane-id')).toBe('1');
+    expect(onLaneMove).not.toHaveBeenCalled();
+    fireEvent.mouseUp(document);
+    expect(container.querySelector('[data-lane-dragging]')).toBeNull();
+  });
+
+  it('the order follows the pointer live: past a neighbour\'s middle the lane lands on its far side, and back again', () => {
+    const onLaneMoveEnd = vi.fn();
+    const { main, onLaneMove, order } = setup(three, { onLaneMoveEnd });
+    fireEvent.mouseDown(main(1), { button: 0, clientY: 230 });
+    fireEvent.mouseMove(document, { clientY: 290 });   // short of lane 2's middle (296)
+    expect(onLaneMove).not.toHaveBeenCalled();
+    fireEvent.mouseMove(document, { clientY: 300 });   // past it
+    expect(onLaneMove).toHaveBeenLastCalledWith(0, 1, 3);
+    expect(order()).toEqual([2, 1, 3]);
+    fireEvent.mouseMove(document, { clientY: 380 });   // past lane 3's middle (360)
+    expect(onLaneMove).toHaveBeenLastCalledWith(0, 1, null);
+    expect(order()).toEqual([2, 3, 1]);
+    fireEvent.mouseMove(document, { clientY: 210 });   // all the way back up
+    expect(onLaneMove).toHaveBeenLastCalledWith(0, 1, 2);
+    expect(order()).toEqual([1, 2, 3]);
+    expect(onLaneMove).toHaveBeenCalledTimes(3);
+    fireEvent.mouseUp(document);
+    expect(onLaneMoveEnd).toHaveBeenCalledTimes(1);
+    onLaneMove.mockClear();
+    fireEvent.mouseMove(document, { clientY: 380 });
+    expect(onLaneMove).not.toHaveBeenCalled();
+  });
+
+  it('lanes of different heights do not flicker: one swap as the pointer crosses, none while it rests', () => {
+    // A short lane over a tall one: 200–244, 244–444
+    const { main, onLaneMove, order } = setup([{ id: 1, height: 44 }, { id: 2, height: 200 }]);
+    fireEvent.mouseDown(main(1), { button: 0, clientY: 220 });
+    fireEvent.mouseMove(document, { clientY: 350 });   // past the tall lane's middle (344)
+    expect(order()).toEqual([2, 1]);
+    fireEvent.mouseMove(document, { clientY: 351 });
+    fireEvent.mouseMove(document, { clientY: 352 });
+    expect(onLaneMove).toHaveBeenCalledTimes(1);
+    fireEvent.mouseUp(document);
+  });
+
+  it('a press on one of the lane\'s controls starts no drag; the click after a drag does not select the track', async () => {
+    const onClick = vi.fn();
+    const { main, onLaneMove, container } = setup(three, { onClick });
+    fireEvent.mouseDown(main(1).querySelector('[data-test-lane-button]') as HTMLElement, { button: 0, clientY: 230 });
+    fireEvent.mouseMove(document, { clientY: 380 });
+    fireEvent.mouseUp(document);
+    expect(onLaneMove).not.toHaveBeenCalled();
+    fireEvent.mouseDown(main(1), { button: 0, clientY: 230 });
+    fireEvent.mouseMove(document, { clientY: 300 });
+    fireEvent.mouseUp(document);
+    fireEvent.click(container.querySelector('[data-track-lane-main]') as HTMLElement);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it('a track with one lane has nothing to reorder', () => {
+    const { main, onLaneMove } = setup([{ id: 1, height: 64 }]);
+    fireEvent.mouseDown(main(1), { button: 0, clientY: 230 });
+    fireEvent.mouseMove(document, { clientY: 500 });
+    fireEvent.mouseUp(document);
+    expect(onLaneMove).not.toHaveBeenCalled();
+  });
+});
+
 // 2026-12-15, "Should I be able to resize each one?"
 describe('TrackControlSidePanel — each lane resizes by its bottom edge', () => {
   const setup = (handlers: {

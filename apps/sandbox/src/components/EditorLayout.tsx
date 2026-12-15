@@ -1005,6 +1005,14 @@ export function EditorLayout(props: EditorLayoutProps) {
           // view: not on the undo chain.
           onLaneResize={(i, laneId, height) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: i, laneId: Number(laneId), height } })}
           onLaneResizeReset={(i, laneId) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: i, laneId: Number(laneId), height: AUTOMATION_LANE_DEFAULT_HEIGHT } })}
+          // LANES REORDER (2026-12-15): a drag of a lane's row, live, within
+          // its track — one undo step for the whole drag (the undo gesture)
+          onLaneMove={(i, laneId, beforeLaneId) => dispatch({
+            type: 'MOVE_AUTOMATION_LANE',
+            payload: { trackIndex: i, laneId: Number(laneId), beforeLaneId: beforeLaneId === null ? null : Number(beforeLaneId) },
+          })}
+          onLaneMoveStart={() => dispatch({ type: 'BEGIN_UNDO_GESTURE' })}
+          onLaneMoveEnd={() => dispatch({ type: 'END_UNDO_GESTURE' })}
           trackLanes={state.tracks.map((t, i) => {
             // Folded away by the header's chevron: no rows, the header alone
             const shown = t.automationLanesCollapsed ? [] : (t.automationLanes ?? []).filter((l) => !l.hidden);
@@ -1013,13 +1021,22 @@ export function EditorLayout(props: EditorLayoutProps) {
             const options = automationParamOptions(t);
             return {
               height: laneStackHeight(t),
-              rows: shown.map((lane) => ({
+              rows: shown.map((lane, at) => ({
                 id: lane.id,
                 height: lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT,
                 content: (
                   <AutomationLaneHeader
                     param={lane.param}
                     options={options}
+                    // Move lane up / down: past the lane shown above or below it
+                    move={shown.length < 2 ? undefined : {
+                      up: at === 0 ? undefined : () => dispatch({
+                        type: 'MOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id, beforeLaneId: shown[at - 1].id },
+                      }),
+                      down: at === shown.length - 1 ? undefined : () => dispatch({
+                        type: 'MOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id, beforeLaneId: shown[at + 2]?.id ?? null },
+                      }),
+                    }}
                     color={lane.color}
                     onColorChange={(color) => dispatch({ type: 'SET_AUTOMATION_LANE_COLOR', payload: { trackIndex: i, laneId: lane.id, color } })}
                     onHide={() => dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: i, laneId: lane.id, hidden: true } })}
