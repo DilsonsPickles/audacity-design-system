@@ -5,9 +5,10 @@ import * as C1 from '@src/Button'; import * as C2 from '@src/GhostButton'; impor
 import * as C5 from '@src/Checkbox'; import * as C6 from '@src/Radio'; import * as C7 from '@src/TextInput'; import * as C8 from '@src/Dropdown';
 import * as C9 from '@src/DialogHeader'; import * as C10 from '@src/Footer'; import * as C11 from '@src/LabeledInput'; import * as C12 from '@src/LabeledCheckbox';
 import * as C13 from '@src/LabeledFormDivider'; import * as C14 from '@src/Dialog';
+import * as C15 from '@src/ToolButton'; import * as C16 from '@src/TransportButton';
 import '@src/styles/focusFrame.css';
 import {specs} from './specs.js';
-const C=Object.assign({},C1,C2,C3,C4,C5,C6,C7,C8,C9,C10,C11,C12,C13,C14);
+const C=Object.assign({},C1,C2,C3,C4,C5,C6,C7,C8,C9,C10,C11,C12,C13,C14,C15,C16);
 const isCol=v=>typeof v==='string'&&/^(#|rgb|transparent)/.test(v);
 // Each token gets its own marker colour, so a painted pixel names the token that painted it.
 const tokens=[];const get=(o,p)=>p.reduce((x,k)=>x?.[k],o);

@@ -20,6 +20,10 @@ export const specs=[
  {name:'Dropdown',target:'.dropdown__trigger',width:160,axes:{Size:['Small','Default'],State:['Idle','Hover','Focus','Open','Disabled']},
   props:a=>({size:a.Size.toLowerCase(),options:[{value:'a',label:'Option'}],value:'a'}),expose:{text:'Value'}},
 
+ {name:'ToolButton',target:'.tool-button',axes:{State:S},props:()=>({icon:'cut',ariaLabel:'Cut'}),expose:{icon:'Icon'}},
+ {name:'TransportButton',target:'.transport-button',axes:{State:[...S,'Recording']},props:a=>({icon:a.State==='Recording'?'record':'skip-back',recording:a.State==='Recording',ariaLabel:'Skip to start'}),expose:{icon:'Icon'}},
+ {name:'GhostButton / Label',component:'GhostButton',target:'.ghost-button',hug:true,axes:{State:S},props:()=>({size:'compact',icon:'cog',label:'Label'}),expose:{text:'Label',icon:'Icon'}},
+
  // Composites: built from the components above. `nest` says which elements become linked instances, and of which variant.
  {name:'DialogHeader',page:'Composites',target:'.dialog-header',width:478,axes:{OS:['macOS','Windows']},
   props:a=>({title:'Dialog title',os:a.OS.toLowerCase(),onClose(){}}),expose:{text:'Title'}},
