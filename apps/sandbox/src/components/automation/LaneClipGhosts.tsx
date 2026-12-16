@@ -1,5 +1,5 @@
 import React from 'react';
-import { ClipBody } from '@audacity-ui/components';
+import { ClipBody, computeFadeCurves, localFadeRegionsByClip } from '@audacity-ui/components';
 import type { Clip, Track } from '../../contexts/TracksContext';
 
 /** How faint a ghost is: enough to read the audio's shape, never enough to
@@ -32,7 +32,8 @@ export function laneGhostWaveforms(clip: Clip): { mono?: number[]; left?: number
  * that the User has a reference to the audio?"): behind an automation
  * lane's line, each of the track's clips drawn again where it is in time —
  * THE CLIP'S OWN BODY (the design system's `ClipBody`: its waveform, in its
- * colour, a stereo clip's two channels), as tall as the lane's body, faint.
+ * colour, a stereo clip's two channels, shaped by its fades and its clip
+ * envelope as the body above is), as tall as the lane's body, faint.
  * A picture: it takes no pointer (the lane's line is what is edited there)
  * and no screen reader. A clip that carries no waveform is a plain block
  * its length. Drawn only while the preference is on — the host decides.
@@ -46,7 +47,13 @@ export const LaneClipGhosts: React.FC<{
   pixelsPerSecond: number;
   /** The lane's body height */
   height: number;
-}> = React.memo(({ clips, trackColor, classic = false, pixelsPerSecond, height }) => (
+}> = React.memo(({ clips, trackColor, classic = false, pixelsPerSecond, height }) => {
+  // THE GHOST MATCHES ITS CLIP (2026-12-16): the body above draws its
+  // waveform as it will sound — shrunk by its quick fades, its crossfades
+  // and its clip envelope — and the ghost is handed the same regions, by
+  // the track's own two functions, so the two never disagree
+  const fadeRegions = React.useMemo(() => localFadeRegionsByClip(clips, computeFadeCurves(clips)), [clips]);
+  return (
   <>
     {clips.map((clip) => {
       const width = clip.duration * pixelsPerSecond;
@@ -86,10 +93,15 @@ export const LaneClipGhosts: React.FC<{
             clipFullDuration={clip.fullDuration || trimStart + clip.duration}
             clipStretchFactor={clip.stretchFactor || 1}
             pixelsPerSecond={pixelsPerSecond}
+            fadeRegions={fadeRegions.get(clip.id)}
+            // The envelope scales the waveform; its line is the clip's own
+            envelope={clip.envelopePoints}
+            showEnvelope={false}
           />
         </div>
       );
     })}
   </>
-));
+  );
+});
 LaneClipGhosts.displayName = 'LaneClipGhosts';
