@@ -70,6 +70,16 @@ describe('a selected automation lane', () => {
     expect(selectedLaneOf({ ...selected, selectedTrackIndices: [1] })).toBeNull();
   });
 
+  it('a removed lane takes the selection with it for good: a new lane that gets its id is not selected', () => {
+    const selected = run(seed(), select(1, 1));
+    const again = run(selected,
+      { type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: 1, laneId: 1 } },
+      { type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: 1, param: 'volume' } });
+    expect(again.tracks[1].automationLanes).toEqual([{ id: 1, param: 'volume' }]);
+    expect(again.selectedLane).toBeNull();
+    expect(selectedLaneOf(again)).toBeNull();
+  });
+
   it('an edit to the selected lane keeps it selected', () => {
     const selected = run(seed(), select(0, 1));
     const edited = run(selected, { type: 'SET_AUTOMATION_POINTS', payload: { trackIndex: 0, param: 'volume', points: [{ time: 1, db: -6 }] } });

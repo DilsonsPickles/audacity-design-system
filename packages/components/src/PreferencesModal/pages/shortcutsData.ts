@@ -61,7 +61,7 @@ export const SHORTCUT_ROWS: ReadonlyArray<ShortcutRow> = [
     { id: '22', action: 'Copy (the selected clips, else the focused clip; or the selected range)', shortcut: '⌘C', contexts: ['clip', 'clip-selected', 'time'] },
     { id: '23', action: 'Cut (the selected clips, else the focused clip; or the selected range)', shortcut: '⌘X', contexts: ['clip', 'clip-selected', 'time'] },
     { id: '23a', action: 'Split tool (cut) on / off', shortcut: 'C' },
-    { id: '24', action: 'Delete (the selected clips, else the focused clip; or the selected range)', shortcut: '⌫', contexts: ['clip', 'clip-selected', 'time'] },
+    { id: '24', action: 'Delete (the selected clips, else the focused clip; the selected range; or the selected automation lane, with its points)', shortcut: '⌫', contexts: ['clip', 'clip-selected', 'time'] },
     { id: '25', action: 'Distortion', shortcut: '' },
     { id: '26', action: 'Duplicate (the selected clips, else the focused clip; or the selected range)', shortcut: '⌘D', contexts: ['clip', 'clip-selected', 'time'] },
     { id: '27', action: 'Echo', shortcut: '' },

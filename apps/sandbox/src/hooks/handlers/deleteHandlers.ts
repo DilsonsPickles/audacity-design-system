@@ -1,6 +1,8 @@
 import type { TracksState, TracksAction } from '../../contexts/TracksContext';
 import { confirmTrackDelete } from '../../utils/confirmTrackDelete';
 import { selectionElseFocus } from '../../utils/selectionElseFocus';
+import { selectedLaneOf } from '../../utils/automationLanes';
+import { announce } from '@audacity-ui/components';
 
 export interface DeleteHandlerDeps {
   state: TracksState;
@@ -12,6 +14,7 @@ export interface DeleteHandlerDeps {
 
 /**
  * Handles Delete/Backspace key with priority-based deletion:
+ * 0. The selected automation lane (2026-12-16)
  * 1. Selected labels
  * 2. Time selection (canvas-rendered)
  * 3. Focused/selected clips
@@ -19,6 +22,20 @@ export interface DeleteHandlerDeps {
  */
 export function handleDelete(deps: DeleteHandlerDeps): void {
   const { state } = deps;
+
+  // Priority 0: THE SELECTED AUTOMATION LANE (2026-12-16, "I'd also like to
+  // be able to press delete to delete the lane" → "Yes, lane and points").
+  // Any other selection made after it lets the lane go, so a lane that is
+  // still selected is the LAST thing selected: it comes before the labels,
+  // the range and the clips. It is the lane's own Remove lane — the lane
+  // goes, and its points with it unless another lane still shows them;
+  // one undo step.
+  const lane = selectedLaneOf(state);
+  if (lane) {
+    deps.dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: lane });
+    announce('Automation lane removed');
+    return;
+  }
 
   // Priority 1: If there are selected labels, delete them
   if (state.selectedLabelIds.length > 0) {

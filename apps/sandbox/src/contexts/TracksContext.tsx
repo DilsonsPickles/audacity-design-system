@@ -770,6 +770,12 @@ export function tracksReducer(state: TracksState, action: TracksAction): TracksS
   }
   const next = tracksReducerInner(state, action);
   if (!next.selectedLane) return next;
+  // A lane that has GONE takes the selection with it for good (2026-12-16):
+  // lane ids are reused, so a pair left behind would select the next lane
+  // made on that track. A track that is merely away (an undo) keeps it.
+  const picked = next.selectedLane;
+  const home = next.tracks.find((t) => t.id === picked.trackId);
+  if (home && !home.automationLanes?.some((l) => l.id === picked.laneId)) return { ...next, selectedLane: null };
   const letsGo = LETS_LANE_GO.has(action.type) || (action.type === 'SET_TIME_SELECTION' && action.payload !== null);
   return letsGo ? { ...next, selectedLane: null } : next;
 }

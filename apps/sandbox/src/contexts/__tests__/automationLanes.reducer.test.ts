@@ -70,10 +70,23 @@ describe('automation lanes', () => {
     expect(curve(run(s, { type: 'UNDO' }))).toBeUndefined();
   });
 
-  it('a lane can be pointed at another parameter; the curves stay', () => {
-    const s = run(seed(), add(), points([{ time: 1, db: -6 }]),
-      { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 1, param: 'pan' } });
+  // NO LANE, NO AUTOMATION (2026-12-16): until then the old parameter's
+  // points stayed and went on playing with no lane showing them
+  it('a lane pointed at another parameter takes the old one\'s points away, as the last lane showing them', () => {
+    const repoint: TracksAction = { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 1, param: 'pan' } };
+    const s = run(seed(), add(), points([{ time: 1, db: -6 }]), repoint);
     expect(lanes(s)).toEqual([{ id: 1, param: 'pan' }]);
+    expect(curve(s)).toBeUndefined();
+    // One undo step: the lane is back on its parameter, points and all
+    const back = run(s, { type: 'UNDO' });
+    expect(lanes(back)).toEqual([{ id: 1, param: 'volume' }]);
+    expect(curve(back)).toEqual([{ time: 1, db: -6 }]);
+  });
+
+  it('a lane pointed at another parameter leaves the old one\'s points while another lane shows them', () => {
+    const s = run(seed(), add(), add(), points([{ time: 1, db: -6 }]),
+      { type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 0, laneId: 1, param: 'pan' } });
+    expect(lanes(s)).toEqual([{ id: 1, param: 'pan' }, { id: 2, param: 'volume' }]);
     expect(curve(s)).toEqual([{ time: 1, db: -6 }]);
   });
 

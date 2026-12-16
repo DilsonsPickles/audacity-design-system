@@ -3241,6 +3241,30 @@ describe('selecting an automation lane (2026-12-16)', () => {
     fireEvent.click(container.querySelector('[data-track-panel-index="1"]') as HTMLElement);
     await waitFor(() => expect(marked(container)).toEqual(all(-1)));
   });
+
+  // "I'd also like to be able to press delete to delete the lane" → "Yes,
+  // lane and points"
+  it('Delete removes the selected lane from all three columns, the other lane and the track stay; Cmd+Z brings it back', async () => {
+    const container = await setup();
+    const counts = () => ({
+      header: container.querySelectorAll('[data-track-row-with-lanes="0"] [data-track-lane-row]').length,
+      canvas: container.querySelectorAll('[data-automation-lane][data-track-index="0"]').length,
+      ruler: container.querySelectorAll('[data-ruler-lane]').length,
+    });
+    const params = () => Array.from(container.querySelectorAll('[data-track-row-with-lanes="0"] [data-automation-lane-param]')).map((el) => el.textContent);
+    expect(counts()).toEqual({ header: 2, canvas: 2, ruler: 2 });
+    fireEvent.click(rowMain(container, 0));
+    await waitFor(() => expect(marked(container)).toEqual(all(0)));
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    await waitFor(() => expect(counts()).toEqual({ header: 1, canvas: 1, ruler: 1 }));
+    expect(params().join()).toContain('Pan');
+    expect(params().join()).not.toContain('Volume');
+    // Nothing is left selected as a lane, and both tracks are still there
+    expect(marked(container)).toEqual(all(-1));
+    expect(container.querySelectorAll('[data-track-panel-index]')).toHaveLength(2);
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await waitFor(() => expect(counts()).toEqual({ header: 2, canvas: 2, ruler: 2 }));
+  });
 });
 
 // 2026-12-16, "let's look into clearing envelope points. That should be an

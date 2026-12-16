@@ -70,9 +70,16 @@ export function automationReducer(state: TracksState, action: TracksAction): Tra
     }
     case 'SET_AUTOMATION_LANE_PARAM': {
       const { trackIndex, laneId, param } = action.payload;
-      return withTrack(state, trackIndex, (track) => (laneParamInfo(track, param)
-        ? withLane(track, laneId, (lane) => (lane.param === param ? lane : { ...lane, param }))
-        : track));
+      return withTrack(state, trackIndex, (track) => {
+        if (!laneParamInfo(track, param)) return track;
+        const was = track.automationLanes?.find((l) => l.id === laneId)?.param;
+        const out = withLane(track, laneId, (lane) => (lane.param === param ? lane : { ...lane, param }));
+        // NO LANE, NO AUTOMATION (2026-12-16): the parameter the lane leaves
+        // loses its points with the last lane that showed them, as Remove
+        // lane does it — until then they stayed and went on playing unseen
+        if (out === track || !was || out.automationLanes?.some((l) => l.param === was)) return out;
+        return withCurve(out, was, []);
+      });
     }
     case 'REMOVE_AUTOMATION_LANE': {
       const { trackIndex, laneId } = action.payload;
