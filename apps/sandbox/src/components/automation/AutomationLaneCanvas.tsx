@@ -1,7 +1,7 @@
 import React, { useCallback, useRef } from 'react';
 import { useTheme, useAppearancePrefs, CLIP_CONTENT_OFFSET } from '@audacity-ui/components';
 import { AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
-import { AUTOMATION_LANE_DEFAULT_HEIGHT, laneParamInfo, type AutomationLane, type AutomationPoint, type LaneEffect, type LaneParamInfo, type TrackAutomation } from '../../utils/automationLanes';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT, laneParamInfo, type AutomationLane, type AutomationPoint, type LaneEffect, type LaneOwner, type LaneParamInfo, type TrackAutomation } from '../../utils/automationLanes';
 import type { Clip, Track, TracksAction } from '../../contexts/TracksContext';
 import { LaneClipGhosts } from './LaneClipGhosts';
 import { clearAutomationPoints, useClearPointsMenu } from './useClearPointsMenu';
@@ -20,7 +20,8 @@ export const AutomationLanesCanvas: React.FC<{
   lanes: readonly AutomationLane[] | undefined;
   /** The track's curves, one per parameter */
   automation: TrackAutomation | undefined;
-  trackIndex: number;
+  /** The lanes' owner: a track's index, or the master */
+  trackIndex: LaneOwner;
   /** Where the lanes' part of the row starts: the track's own height */
   top: number;
   /** THE LANES' HEADING ROW (2026-12-16, a trial): the height of the blank
@@ -109,7 +110,8 @@ const AutomationLaneCanvas: React.FC<{
   lane: AutomationLane;
   info: LaneParamInfo | null;
   points: AutomationPoint[];
-  trackIndex: number;
+  /** The lanes' owner: a track's index, or the master */
+  trackIndex: LaneOwner;
   top: number;
   height: number;
   pixelsPerSecond: number;

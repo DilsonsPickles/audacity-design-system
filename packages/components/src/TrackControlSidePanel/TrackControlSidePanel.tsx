@@ -31,6 +31,26 @@ export interface TrackGroupRowLayout {
   opensBelow: boolean;
 }
 
+/** One card's lanes: a track's, or the pinned footer's */
+export type TrackLanes = {
+    height: number;
+    /**
+     * THE LANES' HEADING ROW (2026-12-16, a trial — "for organisation I'm
+     * leaning towards C"): the first row of the lanes, drawn by this panel
+     * — a chevron, "Automation" and the count ("2 lanes", or "1 of 2
+     * lanes" while some are hidden one by one) — and the whole row folds
+     * the lanes away and brings them back (`onToggle`); a + at its right
+     * end adds a lane (`onAdd`; absent = none). It stays while the lanes
+     * are folded (`rows` empty then): it is the way back. `height`
+     * (above) includes it. Absent = no heading row.
+     */
+    heading?: { height: number; count: number; shown: number; collapsed: boolean; onToggle: () => void; onAdd?: () => void };
+    rows: Array<{ id: string | number; height: number; content: React.ReactNode }>;
+  };
+
+/** The pinned footer's place in the lane callbacks, where a track's index goes */
+export const FOOTER_LANES_INDEX = -1;
+
 export interface TrackControlSidePanelProps {
   /** Track-folder items for the row's kebab menu (folders v1). The
    *  host supplies the model; this component only renders it. */
@@ -133,21 +153,18 @@ export interface TrackControlSidePanelProps {
    * edge, tone and focus frame carried down); the host draws only what is
    * in each row.
    */
-  trackLanes?: Array<{
-    height: number;
-    /**
-     * THE LANES' HEADING ROW (2026-12-16, a trial — "for organisation I'm
-     * leaning towards C"): the first row of the lanes, drawn by this panel
-     * — a chevron, "Automation" and the count ("2 lanes", or "1 of 2
-     * lanes" while some are hidden one by one) — and the whole row folds
-     * the lanes away and brings them back (`onToggle`); a + at its right
-     * end adds a lane (`onAdd`; absent = none). It stays while the lanes
-     * are folded (`rows` empty then): it is the way back. `height`
-     * (above) includes it. Absent = no heading row.
-     */
-    heading?: { height: number; count: number; shown: number; collapsed: boolean; onToggle: () => void; onAdd?: () => void };
-    rows: Array<{ id: string | number; height: number; content: React.ReactNode }>;
-  } | undefined>;
+  trackLanes?: Array<TrackLanes | undefined>;
+  /**
+   * LANES UNDER THE PINNED FOOTER (2026-12-16, the master's): the footer
+   * and these lanes are drawn as ONE card, as a track's header and its
+   * lanes are — the same heading row and lane rows. Every lane callback
+   * (`onLaneSelect`, `onLaneResize`, `onLaneMove`…) and `selectedLane`
+   * name it by `FOOTER_LANES_INDEX` (-1) where a track's index goes; a
+   * click on one of its rows selects the lane and no track. `colour` is
+   * the card's colour edge, carried down the lanes. Absent = the footer as
+   * it is.
+   */
+  footerLanes?: TrackLanes & { colour?: string };
 
   /**
    * A LANE IS SELECTED BY A CLICK ON ITS ROW (2026-12-16, "fighting the urge
@@ -427,6 +444,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   maxWidth = 280,
   trackHeights = [],
   trackLanes,
+  footerLanes,
   onLaneSelect,
   selectedLane,
   onLaneResize,
@@ -751,6 +769,8 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   const [laneInHand, setLaneInHand] = React.useState<{ trackIndex: number; laneId: string | number } | null>(null);
   const trackLanesRef = React.useRef(trackLanes);
   React.useEffect(() => { trackLanesRef.current = trackLanes; }, [trackLanes]);
+  const footerLanesRef = React.useRef(footerLanes);
+  React.useEffect(() => { footerLanesRef.current = footerLanes; }, [footerLanes]);
   const beginLaneMove = (e: React.MouseEvent<HTMLElement>, trackIndex: number, laneId: string | number) => {
     if (e.button !== 0 || !onLaneMove) return;
     const row = e.currentTarget;
@@ -792,7 +812,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
       const beforeKey = to >= others.length ? null : others[to].getAttribute('data-track-lane-id');
       const before = beforeKey === null
         ? null
-        : trackLanesRef.current?.[trackIndex]?.rows.find((r) => String(r.id) === beforeKey)?.id ?? beforeKey;
+        : (trackIndex === FOOTER_LANES_INDEX ? footerLanesRef.current : trackLanesRef.current?.[trackIndex])?.rows.find((r) => String(r.id) === beforeKey)?.id ?? beforeKey;
       onLaneMove(trackIndex, laneId, before);
     };
     const onUp = () => {
@@ -809,6 +829,120 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
     };
     doc.addEventListener('mousemove', onMove);
     doc.addEventListener('mouseup', onUp);
+  };
+
+  // THE LANES OF ONE CARD — the heading row, a row per lane, the colour
+  // edge — for a track's row and for the pinned footer's (the master's,
+  // 2026-12-16), which is `FOOTER_LANES_INDEX` to every lane callback
+  const renderLanes = (
+    index: number,
+    lanes: TrackLanes,
+    laneHeight: number,
+    onLaneRowClick: (e: React.MouseEvent<HTMLElement>, laneId: string | number) => void,
+    trackColour: string | undefined,
+    trackActive: boolean,
+  ) => (
+    <div data-track-lane-headers="" className="track-control-side-panel__lanes" style={{ height: laneHeight }}>
+      {lanes.heading && (() => {
+        const heading = lanes.heading;
+        const lanesWord = heading.count === 1 ? 'lane' : 'lanes';
+        return (
+          <div
+            data-track-lanes-heading=""
+            data-collapsed={heading.collapsed ? '' : undefined}
+            className="track-control-side-panel__lane-row track-control-side-panel__lanes-heading"
+            style={{ height: heading.height, paddingTop: AUTOMATION_LANE_SEAM }}
+            // The whole row folds and unfolds — its + is its own
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest('[data-track-lanes-add]')) return;
+              heading.onToggle();
+            }}
+          >
+            <div
+              data-track-lanes-heading-main=""
+              className={`track-control-side-panel__lane-main track-control-side-panel__lanes-heading-main${lanes.rows.length === 0 ? ' track-control-side-panel__lane-main--last' : ''}`}
+            >
+              <button
+                type="button"
+                data-track-lanes-toggle=""
+                className="track-control-side-panel__lanes-toggle"
+                aria-expanded={!heading.collapsed}
+                aria-label={heading.collapsed ? `Show ${heading.count} automation ${lanesWord}` : 'Hide automation lanes'}
+                tabIndex={-1}
+              >
+                <svg className="track-control-side-panel__lanes-toggle-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                  <path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+                <span className="track-control-side-panel__lanes-toggle-name">Automation</span>
+                <span className="track-control-side-panel__lanes-toggle-count">
+                  {heading.shown < heading.count && !heading.collapsed ? `${heading.shown} of ${heading.count} ${lanesWord}` : `${heading.count} ${lanesWord}`}
+                </span>
+              </button>
+              {heading.onAdd && (
+                <span data-track-lanes-add="" className="track-control-side-panel__lanes-add">
+                  <GhostButton icon="plus" size="small" ariaLabel="Add automation lane" tabIndex={-1} onClick={() => heading.onAdd?.()} />
+                </span>
+              )}
+            </div>
+            {/* Under the meter strip: empty, as every lane row's */}
+            <div data-track-lane-strip="" className="track-control-side-panel__lane-strip" />
+          </div>
+        );
+      })()}
+      {lanes.rows.map((row, ri) => (
+        <div
+          key={row.id}
+          data-track-lane-row=""
+          data-track-lane-id={row.id}
+          data-lane-dragging={laneInHand && laneInHand.trackIndex === index && laneInHand.laneId === row.id ? '' : undefined}
+          data-lane-selected={selectedLane && selectedLane.trackIndex === index && selectedLane.laneId === row.id ? '' : undefined}
+          className="track-control-side-panel__lane-row"
+          style={{ height: row.height, paddingTop: AUTOMATION_LANE_SEAM }}
+          onClick={(e) => onLaneRowClick(e, row.id)}
+          onMouseDown={onLaneMove ? (e) => beginLaneMove(e, index, row.id) : undefined}
+        >
+          <div
+            data-track-lane-main=""
+            className={`track-control-side-panel__lane-main${ri === lanes.rows.length - 1 ? ' track-control-side-panel__lane-main--last' : ''}`}
+          >
+            {row.content}
+          </div>
+          {/* The cell under the meter strip stays EMPTY and is no
+              handle (2026-12-16, "we're misappropriating that gap
+              left by the absence of the track meter. I don't want
+              to fill it" — a grip stood here for a day; the grip
+              is the host's, left of its dropdown) */}
+          <div data-track-lane-strip="" className="track-control-side-panel__lane-strip" />
+          {onLaneResize && (
+            <div
+              data-track-lane-resize=""
+              className="track-control-side-panel__lane-resize"
+              onMouseDown={(e) => beginLaneResize(e, index, row.id, row.height)}
+              onDoubleClick={(e) => { e.stopPropagation(); onLaneResizeReset?.(index, row.id); }}
+              onClick={(e) => e.stopPropagation()}
+            />
+          )}
+        </div>
+      ))}
+      {trackColour && (
+        <div
+          className="track-control-side-panel__lane-colour-edge"
+          data-track-lane-colour-edge={trackActive ? 'bright' : 'muted'}
+          style={{ ['--tcsp-lane-colour' as string]: trackColour }}
+        />
+      )}
+    </div>
+  );
+
+  // A FOOTER LANE ROW'S CLICK: the footer is no track, so it selects the
+  // lane and nothing else — never from one of the lane's controls
+  const onFooterLaneRowClick = (e: React.MouseEvent<HTMLElement>, laneId: string | number) => {
+    const target = e.target as HTMLElement;
+    if (!e.currentTarget.contains(target)) return;
+    if (laneResizedRef.current) return;
+    if (target.closest(LANE_CONTROLS)) return;
+    if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+    onLaneSelect?.(FOOTER_LANES_INDEX, laneId);
   };
 
     const handleMenuClose = () => {
@@ -1173,96 +1307,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
             >
               {groupUnderlay(index)}
               {panel}
-              <div data-track-lane-headers="" className="track-control-side-panel__lanes" style={{ height: laneHeight }}>
-                {lanes!.heading && (() => {
-                  const heading = lanes!.heading;
-                  const lanesWord = heading.count === 1 ? 'lane' : 'lanes';
-                  return (
-                    <div
-                      data-track-lanes-heading=""
-                      data-collapsed={heading.collapsed ? '' : undefined}
-                      className="track-control-side-panel__lane-row track-control-side-panel__lanes-heading"
-                      style={{ height: heading.height, paddingTop: AUTOMATION_LANE_SEAM }}
-                      // The whole row folds and unfolds — its + is its own
-                      onClick={(e) => {
-                        if ((e.target as HTMLElement).closest('[data-track-lanes-add]')) return;
-                        heading.onToggle();
-                      }}
-                    >
-                      <div
-                        data-track-lanes-heading-main=""
-                        className={`track-control-side-panel__lane-main track-control-side-panel__lanes-heading-main${lanes!.rows.length === 0 ? ' track-control-side-panel__lane-main--last' : ''}`}
-                      >
-                        <button
-                          type="button"
-                          data-track-lanes-toggle=""
-                          className="track-control-side-panel__lanes-toggle"
-                          aria-expanded={!heading.collapsed}
-                          aria-label={heading.collapsed ? `Show ${heading.count} automation ${lanesWord}` : 'Hide automation lanes'}
-                          tabIndex={-1}
-                        >
-                          <svg className="track-control-side-panel__lanes-toggle-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-                            <path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                          </svg>
-                          <span className="track-control-side-panel__lanes-toggle-name">Automation</span>
-                          <span className="track-control-side-panel__lanes-toggle-count">
-                            {heading.shown < heading.count && !heading.collapsed ? `${heading.shown} of ${heading.count} ${lanesWord}` : `${heading.count} ${lanesWord}`}
-                          </span>
-                        </button>
-                        {heading.onAdd && (
-                          <span data-track-lanes-add="" className="track-control-side-panel__lanes-add">
-                            <GhostButton icon="plus" size="small" ariaLabel="Add automation lane" tabIndex={-1} onClick={() => heading.onAdd?.()} />
-                          </span>
-                        )}
-                      </div>
-                      {/* Under the meter strip: empty, as every lane row's */}
-                      <div data-track-lane-strip="" className="track-control-side-panel__lane-strip" />
-                    </div>
-                  );
-                })()}
-                {lanes!.rows.map((row, ri) => (
-                  <div
-                    key={row.id}
-                    data-track-lane-row=""
-                    data-track-lane-id={row.id}
-                    data-lane-dragging={laneInHand && laneInHand.trackIndex === index && laneInHand.laneId === row.id ? '' : undefined}
-                    data-lane-selected={selectedLane && selectedLane.trackIndex === index && selectedLane.laneId === row.id ? '' : undefined}
-                    className="track-control-side-panel__lane-row"
-                    style={{ height: row.height, paddingTop: AUTOMATION_LANE_SEAM }}
-                    onClick={(e) => onLaneRowClick(e, row.id)}
-                    onMouseDown={onLaneMove ? (e) => beginLaneMove(e, index, row.id) : undefined}
-                  >
-                    <div
-                      data-track-lane-main=""
-                      className={`track-control-side-panel__lane-main${ri === lanes!.rows.length - 1 ? ' track-control-side-panel__lane-main--last' : ''}`}
-                    >
-                      {row.content}
-                    </div>
-                    {/* The cell under the meter strip stays EMPTY and is no
-                        handle (2026-12-16, "we're misappropriating that gap
-                        left by the absence of the track meter. I don't want
-                        to fill it" — a grip stood here for a day; the grip
-                        is the host's, left of its dropdown) */}
-                    <div data-track-lane-strip="" className="track-control-side-panel__lane-strip" />
-                    {onLaneResize && (
-                      <div
-                        data-track-lane-resize=""
-                        className="track-control-side-panel__lane-resize"
-                        onMouseDown={(e) => beginLaneResize(e, index, row.id, row.height)}
-                        onDoubleClick={(e) => { e.stopPropagation(); onLaneResizeReset?.(index, row.id); }}
-                        onClick={(e) => e.stopPropagation()}
-                      />
-                    )}
-                  </div>
-                ))}
-                {trackColour && (
-                  <div
-                    className="track-control-side-panel__lane-colour-edge"
-                    data-track-lane-colour-edge={trackActive ? 'bright' : 'muted'}
-                    style={{ ['--tcsp-lane-colour' as string]: trackColour }}
-                  />
-                )}
-              </div>
+              {renderLanes(index, lanes!, laneHeight, onLaneRowClick, trackColour, trackActive)}
             </div>
           );
         })}
@@ -1671,7 +1716,17 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
         })()}
       </ContextMenu>
 
-      {footer && <div className="track-control-side-panel__footer">{footer}</div>}
+      {footer && (
+        <div className="track-control-side-panel__footer">
+          {footerLanes ? (
+            // The footer's header and its lanes: one card
+            <div data-track-row-with-lanes="footer" className="track-control-side-panel__extended track-control-side-panel__extended--footer">
+              {footer}
+              {renderLanes(FOOTER_LANES_INDEX, footerLanes, footerLanes.height, onFooterLaneRowClick, footerLanes.colour, false)}
+            </div>
+          ) : footer}
+        </div>
+      )}
 
       {/* Add Track Flyout */}
       <AddTrackFlyout

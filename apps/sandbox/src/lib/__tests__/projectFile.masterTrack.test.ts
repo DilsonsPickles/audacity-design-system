@@ -9,7 +9,9 @@ describe('the master row in a project file', () => {
   it('comes back as it was saved, a −∞ point included', async () => {
     const masterTrack = { envelope: [{ time: 1, db: 0 }, { time: 5, db: -Infinity }], show: true, height: 200 };
     const read = await readProjectFile(await buildProjectFile({ ...bundle, masterTrack }));
-    expect(read.masterTrack).toEqual(masterTrack);
+    // …with the master's lanes beside it (none, in this one)
+    expect(read.masterTrack).toMatchObject(masterTrack);
+    expect(read.masterTrack.lanes).toEqual([]);
   });
 
   it('a file saved before the master row reads as the default', async () => {

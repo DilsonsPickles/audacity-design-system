@@ -591,3 +591,89 @@ describe('TrackControlSidePanel — a lane is selected by a click on its row', (
   });
 });
 
+
+// THE MASTER'S LANES (2026-12-16): the pinned footer — the master row's
+// header — takes lanes under it as a track's header does: the same heading
+// row and lane rows, in one card with the footer's header
+describe('TrackControlSidePanel — lanes under the pinned footer', () => {
+  function renderFooter(props: { selectedLane?: { trackIndex: number; laneId: number } | null; lanes?: boolean } = {}) {
+    const onLaneSelect = vi.fn();
+    const onLaneResize = vi.fn();
+    const onToggle = vi.fn();
+    const utils = render(
+      <ThemeProvider theme={lightTheme}>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <TrackControlSidePanel
+            trackHeights={[114]}
+            onLaneSelect={onLaneSelect}
+            onLaneResize={onLaneResize}
+            selectedLane={props.selectedLane}
+            footer={<div data-test-footer style={{ height: 64 }}>Master</div>}
+            footerLanes={props.lanes === false ? undefined : {
+              height: 32 + 64 + 80,
+              colour: '#cc8800',
+              heading: { height: 32, count: 2, shown: 2, collapsed: false, onToggle },
+              rows: [
+                { id: 1, height: 64, content: <div data-test-lane>Wet/Dry<button data-test-lane-button>menu</button></div> },
+                { id: 2, height: 80, content: <div data-test-lane>Decay</div> },
+              ],
+            }}
+          >
+            <TrackControlPanel trackName="A" trackIndex={0} onClick={onClick} />
+          </TrackControlSidePanel>
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const card = () => utils.container.querySelector('[data-track-row-with-lanes="footer"]') as HTMLElement;
+    const rows = () => Array.from(card().querySelectorAll('[data-track-lane-row]')) as HTMLElement[];
+    return { ...utils, onLaneSelect, onLaneResize, onToggle, card, rows };
+  }
+
+  it('the footer and its lanes are one card, outside the scrolling list: the heading row, then a row per lane', () => {
+    const { container, card, rows } = renderFooter();
+    expect(card().closest('.track-control-side-panel__footer')).not.toBeNull();
+    expect(card().closest('.track-control-side-panel__list')).toBeNull();
+    expect(card().querySelector('[data-test-footer]')).not.toBeNull();
+    expect((card().querySelector('[data-track-lane-headers]') as HTMLElement).style.height).toBe('176px');
+    expect(card().querySelector('[data-track-lanes-heading]')).not.toBeNull();
+    expect(rows().map((r) => r.style.height)).toEqual(['64px', '80px']);
+    // Its colour edge runs down the lanes
+    expect(card().querySelector('[data-track-lane-colour-edge]')).not.toBeNull();
+    // The track above has no lanes of its own
+    expect(container.querySelector('[data-track-row-with-lanes="0"]')).toBeNull();
+  });
+
+  it('no lanes, no card: the footer is drawn as it was', () => {
+    const { container } = renderFooter({ lanes: false });
+    expect(container.querySelector('[data-track-row-with-lanes="footer"]')).toBeNull();
+    expect(container.querySelector('.track-control-side-panel__footer [data-test-footer]')).not.toBeNull();
+  });
+
+  it('a click on a lane\'s row selects it — the footer\'s index, -1 — and never a track; a control selects nothing', () => {
+    const { rows, onLaneSelect } = renderFooter();
+    onClick.mockClear();
+    fireEvent.click(rows()[1].querySelector('[data-track-lane-main]') as HTMLElement);
+    expect(onLaneSelect).toHaveBeenCalledWith(-1, 2);
+    expect(onClick).not.toHaveBeenCalled();
+    onLaneSelect.mockClear();
+    fireEvent.click(rows()[0].querySelector('[data-test-lane-button]') as HTMLElement);
+    expect(onLaneSelect).not.toHaveBeenCalled();
+  });
+
+  it('the selected footer lane is marked, and a track\'s lane of the same id is not it', () => {
+    expect(renderFooter({ selectedLane: { trackIndex: -1, laneId: 2 } }).rows().map((r) => r.hasAttribute('data-lane-selected'))).toEqual([false, true]);
+    cleanup();
+    expect(renderFooter({ selectedLane: { trackIndex: 0, laneId: 2 } }).rows().some((r) => r.hasAttribute('data-lane-selected'))).toBe(false);
+  });
+
+  it('the heading row folds, and a lane resizes by its bottom edge, reported with the footer\'s index', () => {
+    const { card, rows, onToggle, onLaneResize } = renderFooter();
+    fireEvent.click(card().querySelector('[data-track-lanes-heading]') as HTMLElement);
+    expect(onToggle).toHaveBeenCalled();
+    const edge = rows()[0].querySelector('[data-track-lane-resize]') as HTMLElement;
+    fireEvent.mouseDown(edge, { button: 0, clientY: 100 });
+    fireEvent.mouseMove(document, { clientY: 130 });
+    fireEvent.mouseUp(document, { clientY: 130 });
+    expect(onLaneResize).toHaveBeenCalledWith(-1, 1, 94);
+  });
+});

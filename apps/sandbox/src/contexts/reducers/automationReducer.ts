@@ -1,13 +1,14 @@
 import type { TracksState, TracksAction, Track } from '../TracksContext';
-import { clampLaneHeight, laneParamInfo, type AutomationLane, type AutomationParam, type AutomationPoint } from '../../utils/automationLanes';
+import { clampLaneHeight, laneParamInfo, MASTER_LANES, MASTER_LANE_TRACK_ID, type AutomationLane, type AutomationParam, type AutomationPoint, type LaneOwner, type TrackAutomation } from '../../utils/automationLanes';
 
 /** Change one track's lanes and curves; lanes are refused on label, folder
  *  and MIDI tracks. Returns the state as it was when nothing changed. */
 function withTrack(
   state: TracksState,
-  trackIndex: number,
+  trackIndex: LaneOwner,
   edit: (track: Track) => Track,
 ): TracksState {
+  if (trackIndex === MASTER_LANES) return withMaster(state, edit);
   const track = state.tracks[trackIndex];
   if (!track || track.type === 'label' || track.type === 'folder' || track.type === 'midi') return state;
   const next = edit(track);
@@ -20,6 +21,44 @@ function withTrack(
   tracks[trackIndex] = next;
   return { ...state, tracks };
 }
+
+/**
+ * THE MASTER AS A LANE OWNER (2026-12-16): the same edits, run over the
+ * master standing in as a track — its effects, its lanes and its effects'
+ * curves — and written back. The master's VOLUME is its row's own line
+ * (`masterEnvelope`), never one of these curves.
+ */
+function withMaster(state: TracksState, edit: (track: Track) => Track): TracksState {
+  const stand: Track = {
+    id: MASTER_LANE_TRACK_ID,
+    name: 'Master',
+    clips: [],
+    effects: state.masterEffects,
+    automation: state.masterAutomation,
+    automationLanes: state.masterLanes,
+    ...(state.masterLanesCollapsed ? { automationLanesCollapsed: true } : {}),
+  };
+  const next = edit(stand);
+  if (next === stand) return state;
+  const automation: TrackAutomation = next.automation ?? {};
+  const same = (a: TrackAutomation, b: TrackAutomation) => {
+    const ka = Object.keys(a) as AutomationParam[];
+    return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
+  };
+  const lanes = next.automationLanes ?? [];
+  return {
+    ...state,
+    masterLanes: lanes,
+    masterAutomation: same(automation, state.masterAutomation) ? state.masterAutomation : automation,
+    // No lanes, nothing folded
+    masterLanesCollapsed: !!next.automationLanesCollapsed && lanes.length > 0,
+  };
+}
+
+/** The master's volume is its row's own line and it has no pan: only its
+ *  effects' parameters go in its lanes */
+const refusedByMaster = (owner: LaneOwner, param: AutomationParam | undefined) =>
+  owner === MASTER_LANES && (param === 'volume' || param === 'pan');
 
 /** A track with one curve set; no points clears it */
 function withCurve(track: Track, param: AutomationParam, points: AutomationPoint[]): Track {
@@ -52,6 +91,7 @@ export function automationReducer(state: TracksState, action: TracksAction): Tra
   switch (action.type) {
     case 'ADD_AUTOMATION_LANE': {
       const { trackIndex, param } = action.payload;
+      if (refusedByMaster(trackIndex, param)) return state;
       return withTrack(state, trackIndex, (track) => {
         const lanes = track.automationLanes ?? [];
         const id = 1 + lanes.reduce((m, l) => Math.max(m, l.id), 0);
@@ -66,10 +106,12 @@ export function automationReducer(state: TracksState, action: TracksAction): Tra
     // chain — is refused by both (2026-12-15, effect parameters)
     case 'SET_AUTOMATION_POINTS': {
       const { trackIndex, param, points } = action.payload;
+      if (refusedByMaster(trackIndex, param)) return state;
       return withTrack(state, trackIndex, (track) => (laneParamInfo(track, param) ? withCurve(track, param, points) : track));
     }
     case 'SET_AUTOMATION_LANE_PARAM': {
       const { trackIndex, laneId, param } = action.payload;
+      if (refusedByMaster(trackIndex, param)) return state;
       return withTrack(state, trackIndex, (track) => {
         if (!laneParamInfo(track, param)) return track;
         const was = track.automationLanes?.find((l) => l.id === laneId)?.param;

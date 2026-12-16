@@ -85,17 +85,19 @@ export function effectsReducer(state: TracksState, action: TracksAction): Tracks
     }
 
     // Master effects actions
+    // Master effects get instance ids as a track's do (2026-12-16): what
+    // the automation of their parameters is keyed by
     case 'SET_MASTER_EFFECTS': {
       return {
         ...state,
-        masterEffects: action.payload,
+        masterEffects: withEffectInstanceIds(action.payload),
       };
     }
 
     case 'ADD_MASTER_EFFECT': {
       return {
         ...state,
-        masterEffects: [...state.masterEffects, action.payload],
+        masterEffects: withEffectInstanceIds([...state.masterEffects, { ...action.payload, instanceId: undefined }]),
       };
     }
 
@@ -110,9 +112,22 @@ export function effectsReducer(state: TracksState, action: TracksAction): Tracks
     }
 
     case 'REMOVE_MASTER_EFFECT': {
+      // …and its automation goes with it: the master lanes that showed its
+      // parameters become empty, their curves go
+      const instanceId = state.masterEffects[action.payload]?.instanceId;
+      const isIts = (param: string | undefined) => instanceId !== undefined && !!param && parseEffectParam(param)?.instanceId === instanceId;
+      const masterLanes = state.masterLanes.some((l) => isIts(l.param))
+        ? state.masterLanes.map((l) => { if (!isIts(l.param)) return l; const { param: _was, ...empty } = l; return empty; })
+        : state.masterLanes;
+      const kept = Object.entries(state.masterAutomation).filter(([param]) => !isIts(param));
+      const masterAutomation = kept.length === Object.keys(state.masterAutomation).length
+        ? state.masterAutomation
+        : Object.fromEntries(kept) as TracksState['masterAutomation'];
       return {
         ...state,
         masterEffects: state.masterEffects.filter((_, idx) => idx !== action.payload),
+        masterLanes,
+        masterAutomation,
       };
     }
 

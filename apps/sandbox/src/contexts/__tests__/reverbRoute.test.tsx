@@ -34,7 +34,9 @@ afterEach(cleanup);
 
 const WET_CURVE = [{ time: 1, db: 100 }, { time: 3, db: 0 }];
 
-function Chains() {
+const MASTER_WET_CURVE = [{ time: 2, db: 30 }];
+
+function Chains({ masterAutomation }: { masterAutomation?: Record<string, { time: number; db: number }[]> }) {
   const engine = useAudioEngine();
   React.useEffect(() => {
     engine.updateEffectChains(
@@ -43,9 +45,10 @@ function Chains() {
         effects: [{ name: 'Reverb', enabled: true, instanceId: 1 }],
         automation: { 'fx:1:wet': WET_CURVE },
       } as unknown as Track],
-      [{ name: 'Reverb', enabled: true } as never],
+      [{ name: 'Reverb', enabled: true, instanceId: 1 } as never],
+      masterAutomation,
     );
-  }, [engine]);
+  }, [engine, masterAutomation]);
   return null;
 }
 
@@ -63,12 +66,26 @@ describe('a reverb', () => {
     render(<AudioEngineProvider><Chains /></AudioEngineProvider>);
     expect(setEffectParamAutomation).toHaveBeenCalledTimes(1);
     const entries = setEffectParamAutomation.mock.calls[0][0] as Array<{ param: unknown; points: unknown; base: () => number; toParam: (v: number) => number }>;
-    expect(entries).toHaveLength(1);
+    // The track's Reverb, then the master's (no curve: it rests at its own value)
+    expect(entries).toHaveLength(2);
+    expect(entries[1].points).toEqual([]);
     expect(entries[0].points).toBe(WET_CURVE);
     expect(entries[0].param).toEqual({ value: 1 });
     expect(entries[0].base()).toBe(100);
     expect(entries[0].toParam(50)).toBe(0.5);
     expect(entries[0].toParam(250)).toBe(1);
+  });
+
+  // THE MASTER'S LANES (2026-12-16): a master Reverb's Wet/Dry curve is heard too
+  it('a master Reverb\'s Wet/Dry automation reaches the engine with the master\'s curve', () => {
+    setEffectParamAutomation.mockClear();
+    render(<AudioEngineProvider><Chains masterAutomation={{ 'fx:1:wet': MASTER_WET_CURVE }} /></AudioEngineProvider>);
+    const entries = setEffectParamAutomation.mock.calls[0][0] as Array<{ param: unknown; points: unknown; toParam: (v: number) => number }>;
+    expect(entries).toHaveLength(2);
+    expect(entries[1].points).toBe(MASTER_WET_CURVE);
+    expect(entries[1].toParam(30)).toBeCloseTo(0.3);
+    // …and it is the master's own node, not the track's
+    expect(entries[1].param).not.toBe(entries[0].param);
   });
 });
 

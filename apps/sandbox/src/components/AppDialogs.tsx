@@ -31,7 +31,7 @@ import { encodeBufferMap } from '../lib/binary';
 import { usePlayback } from '../contexts/PlaybackContext';
 import { useLoopRegionContext } from '../contexts/LoopRegionContext';
 import { masterTrackOf } from '../utils/masterTrack';
-import { automatedValue, effectParam } from '../utils/automationLanes';
+import { automatedValue, effectParam, MASTER_LANES, type LaneOwner } from '../utils/automationLanes';
 
 const openAdieu = (path: string) => {
   window.open(`${ADIEU_BASE}${path}`, '_blank', 'noopener,noreferrer');
@@ -311,7 +311,12 @@ export function AppDialogs(props: AppDialogsProps) {
               // curve shows the curve's value at the playhead, in the
               // knob's own units (the lanes keep pre-delay in ms and
               // Wet/Dry as a percentage)
-              const track = effectDialog.trackIndex !== undefined ? tracks[effectDialog.trackIndex] : undefined;
+              // THE MASTER'S EFFECTS TOO (2026-12-16): its lanes are the
+              // master's own, under the master row
+              const isMaster = effectDialog.trackIndex === undefined;
+              const track = isMaster
+                ? { automation: state.masterAutomation, automationLanes: state.masterLanes, automationLanesCollapsed: state.masterLanesCollapsed }
+                : tracks[effectDialog.trackIndex as number];
               const at = (paramId: string, scale: number): number | undefined => {
                 if (!track || typeof effect?.instanceId !== 'number') return undefined;
                 const value = automatedValue(track, effectParam(effect.instanceId, paramId), state.playheadPosition);
@@ -323,9 +328,9 @@ export function AppDialogs(props: AppDialogsProps) {
               // able to open an effect, right click a parameter and
               // automate that"): the parameter gets a lane under its
               // track — the lane it already has is SHOWN (unhidden)
-              // rather than a second one made. A track's effects only:
-              // the master's have no lanes.
-              const trackIndex = effectDialog.trackIndex;
+              // rather than a second one made. A master effect's lane
+              // goes under the master row, which is shown for it.
+              const trackIndex: LaneOwner | undefined = isMaster ? MASTER_LANES : effectDialog.trackIndex;
               const instanceId = effect?.instanceId;
               const laneOf = (paramId: string) => (typeof instanceId === 'number'
                 ? track?.automationLanes?.find((l) => l.param === effectParam(instanceId, paramId))
@@ -333,6 +338,7 @@ export function AppDialogs(props: AppDialogsProps) {
               const canAutomate = track !== undefined && trackIndex !== undefined && typeof instanceId === 'number';
               const automate = (paramId: ReverbParam) => {
                 if (!canAutomate) return;
+                if (isMaster && !state.showMasterTrack) dispatch({ type: 'SET_SHOW_MASTER_TRACK', payload: true });
                 const lane = laneOf(paramId);
                 if (!lane) dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex, param: effectParam(instanceId, paramId) } });
                 // Hidden on its own, or with the track's lanes folded away: shown

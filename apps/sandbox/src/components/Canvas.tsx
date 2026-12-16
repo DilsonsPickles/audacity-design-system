@@ -947,7 +947,8 @@ export function Canvas({
           dragPreview={trackDragPreview}
           tracks={tracks}
           enteredGroupId={enteredGroupId}
-          selectedLaneTrackIndex={selectedLane?.trackIndex ?? null}
+          // A track's lane only: the master's is drawn by its own row
+          selectedLaneTrackIndex={typeof selectedLane?.trackIndex === 'number' ? selectedLane.trackIndex : null}
           selectedLaneId={selectedLane?.laneId ?? null}
           selectedTrackIndices={selectedTrackIndices}
           focusedTrackIndex={focusedTrackIndex}

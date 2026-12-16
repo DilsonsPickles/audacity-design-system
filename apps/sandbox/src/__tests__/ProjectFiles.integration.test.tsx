@@ -178,7 +178,7 @@ describe('projects are files (the desktop app)', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(disk.has(path)).toBe(true));
     const written = await readProjectFile(bytesToBlob(disk.get(path)!));
-    expect(written.masterTrack).toEqual(masterTrack);
+    expect(written.masterTrack).toMatchObject(masterTrack);
   });
 
   describe('a project whose file is missing', () => {

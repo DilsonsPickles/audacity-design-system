@@ -7,7 +7,7 @@ import './MasterRow.css';
  * the master row hidden, its automation still plays — this 20px line says
  * so and shows the row again.
  */
-export const MasterAutomationStrip: React.FC<{ onShow: () => void }> = ({ onShow }) => {
+export const MasterAutomationStrip: React.FC<{ onShow: () => void; /** The volume line alone has points (no effect's curve) */ volumeOnly?: boolean }> = ({ onShow, volumeOnly = true }) => {
   const { theme } = useTheme();
   return (
     <div
@@ -21,7 +21,7 @@ export const MasterAutomationStrip: React.FC<{ onShow: () => void }> = ({ onShow
         color: theme.foreground.text.secondary,
       } as React.CSSProperties}
     >
-      <span>Master volume automation is on</span>
+      <span>{volumeOnly ? 'Master volume automation is on' : 'Master automation is on'}</span>
       <Button variant="secondary" size="small" onClick={onShow}>Show</Button>
     </div>
   );

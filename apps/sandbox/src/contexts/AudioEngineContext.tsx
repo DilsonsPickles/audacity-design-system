@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useRef, useEffect, useState, useCallback } from 'react';
 import * as Tone from 'tone';
 import { getAudioPlaybackManager, type EffectParamAutomation } from '@audacity-ui/audio';
-import { playableEffectAutomation } from '../utils/automationLanes';
+import { playableEffectAutomation, type TrackAutomation } from '../utils/automationLanes';
 import type { Track, Effect } from './TracksContext';
 
 /**
@@ -39,7 +39,7 @@ export interface AudioEngineContextValue {
   updateReverbParams: (effectId: string, params: { decay?: number; preDelay?: number; wet?: number }) => void;
   removeEffect: (effectId: string) => void;
   startAudio: () => Promise<void>;
-  updateEffectChains: (tracks: Track[], masterEffects: Effect[]) => void;
+  updateEffectChains: (tracks: Track[], masterEffects: Effect[], masterAutomation?: TrackAutomation) => void;
   /** Play a MIDI note by pitch number (0-127), with optional duration and instrument */
   playMidiNote: (pitch: number, duration?: number, instrumentId?: string) => void;
   /** Current MIDI instrument id */
@@ -230,7 +230,7 @@ export const AudioEngineProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await Tone.start();
   };
 
-  const updateEffectChains = (tracks: Track[], masterEffects: Effect[]) => {
+  const updateEffectChains = (tracks: Track[], masterEffects: Effect[], masterAutomation?: TrackAutomation) => {
     const playbackManager = getAudioPlaybackManager();
 
     // Update master effect chain
@@ -273,6 +273,16 @@ export const AudioEngineProvider: React.FC<{ children: React.ReactNode }> = ({ c
         });
       }
     });
+    // THE MASTER'S (2026-12-16): its Reverbs' Wet/Dry, by its own lanes' curves
+    for (const { effectIndex, points } of playableEffectAutomation({ effects: masterEffects, automation: masterAutomation })) {
+      const effectId = `master-effect-${effectIndex}`;
+      automated.push({
+        param: getReverbEffect(effectId).wet,
+        points,
+        base: () => (reverbWetRef.current.get(effectId) ?? 1) * 100,
+        toParam: (percent) => Math.max(0, Math.min(1, percent / 100)),
+      });
+    }
     const before = effectAutomationRef.current;
     const changed = before.length !== automated.length
       || automated.some((e, i) => e.param !== before[i].param || e.points !== before[i].points);

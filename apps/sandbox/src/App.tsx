@@ -752,8 +752,8 @@ function CanvasDemoContent() {
 
   // Update effect chains whenever effects change
   React.useEffect(() => {
-    audioEngine.updateEffectChains(state.tracks, state.masterEffects);
-  }, [state.tracks, state.masterEffects, audioEngine]);
+    audioEngine.updateEffectChains(state.tracks, state.masterEffects, state.masterAutomation);
+  }, [state.tracks, state.masterEffects, state.masterAutomation, audioEngine]);
 
   // Update effects panel when track selection changes
   React.useEffect(() => {

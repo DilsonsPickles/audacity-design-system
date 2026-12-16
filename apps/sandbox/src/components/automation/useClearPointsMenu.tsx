@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ContextMenu, ContextMenuItem } from '@audacity-ui/components';
 import type { TracksAction } from '../../contexts/TracksContext';
-import type { AutomationParam } from '../../utils/automationLanes';
+import type { AutomationParam, LaneOwner } from '../../utils/automationLanes';
 
 /** What the action is called wherever it appears: a lane's ⋯ menu, a
  *  right-click in a lane, the master's menu */
@@ -12,7 +12,7 @@ export const CLEAR_POINTS_LABEL = 'Clear envelope points';
  * a 250ms window), so a clear made straight after an edit would fold into
  * it and one undo would take both back. The undo gesture brackets it.
  */
-export function clearAutomationPoints(dispatch: React.Dispatch<TracksAction>, trackIndex: number, param: AutomationParam): void {
+export function clearAutomationPoints(dispatch: React.Dispatch<TracksAction>, trackIndex: LaneOwner, param: AutomationParam): void {
   dispatch({ type: 'BEGIN_UNDO_GESTURE' });
   dispatch({ type: 'SET_AUTOMATION_POINTS', payload: { trackIndex, param, points: [] } });
   dispatch({ type: 'END_UNDO_GESTURE' });

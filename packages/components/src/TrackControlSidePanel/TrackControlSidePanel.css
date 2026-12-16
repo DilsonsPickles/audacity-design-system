@@ -200,6 +200,20 @@
   --tcsp-lane-bg: var(--tcsp-card-active);
 }
 
+/* THE PINNED FOOTER'S CARD (2026-12-16, the master's lanes): the footer's
+   own header, then its lanes in the list's gutter — on the rail, which
+   shows through the seams as it does in the list */
+.track-control-side-panel__extended--footer {
+  border-radius: 0;
+  background: var(--tcsp-list-bg);
+}
+.track-control-side-panel__extended--footer:has(.track-control-panel--hover) {
+  --tcsp-lane-bg: var(--tcsp-card-hover);
+}
+.track-control-side-panel__extended--footer > .track-control-side-panel__lanes {
+  margin-left: 12px;
+}
+
 /* The header's bottom-left corner is no longer the card's: square it, so
    the card runs on into its lanes */
 .track-control-side-panel__extended .track-control-panel,

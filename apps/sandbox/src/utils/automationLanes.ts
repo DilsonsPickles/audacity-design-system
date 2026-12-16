@@ -54,6 +54,13 @@ export interface AutomationPoint {
  *  no points has no entry */
 export type TrackAutomation = Partial<Record<AutomationParam, AutomationPoint[]>>;
 
+/** WHO A LANE BELONGS TO (2026-12-16): a track, by its index, or the master
+ *  — the master row's lanes are the tracks' lanes, owned by the master */
+export const MASTER_LANES = 'master' as const;
+export type LaneOwner = number | typeof MASTER_LANES;
+/** The master's stand-in for a track id in `TracksState.selectedLane` (no track has it) */
+export const MASTER_LANE_TRACK_ID = -1;
+
 /** The colours a lane's line can take: the track palette's nine, in the
  *  Track color menu's order (2026-12-15, "We also want to be able to
  *  change the lane's line color") */
@@ -302,9 +309,18 @@ export function selectedLaneOf(state: {
   tracks: ReadonlyArray<{ id: number; automationLanes?: readonly AutomationLane[]; automationLanesCollapsed?: boolean }>;
   selectedTrackIndices: readonly number[];
   selectedLane: { trackId: number; laneId: number } | null;
-}): { trackIndex: number; laneId: number } | null {
+  masterLanes?: readonly AutomationLane[];
+  masterLanesCollapsed?: boolean;
+  showMasterTrack?: boolean;
+}): { trackIndex: LaneOwner; laneId: number } | null {
   const picked = state.selectedLane;
   if (!picked) return null;
+  // The master's: while its row is shown and its lanes are not folded away
+  if (picked.trackId === MASTER_LANE_TRACK_ID) {
+    if (!state.showMasterTrack || state.masterLanesCollapsed) return null;
+    const lane = state.masterLanes?.find((l) => l.id === picked.laneId);
+    return lane && !lane.hidden ? { trackIndex: MASTER_LANES, laneId: lane.id } : null;
+  }
   const trackIndex = state.tracks.findIndex((t) => t.id === picked.trackId);
   if (trackIndex < 0 || !state.selectedTrackIndices.includes(trackIndex)) return null;
   const track = state.tracks[trackIndex];

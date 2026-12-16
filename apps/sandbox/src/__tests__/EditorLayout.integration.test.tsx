@@ -3578,3 +3578,103 @@ describe('the mixer\'s Master column is the master volume', () => {
     expect(fader.getAttribute('aria-valuenow')).toBe('0');
   });
 });
+
+// 2026-12-16, "Have we done enough to weave this back into master track?
+// The whole exercise was to explore how we'd deal with master effects" →
+// "you tell me": the master row keeps its volume line as its body and takes
+// LANES under it for its effects' parameters, as a track's lanes sit under
+// its clips
+describe('the master\'s automation lanes (2026-12-16)', () => {
+  const byText = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item'))
+    .find((el) => el.querySelector('.context-menu-item-label')?.textContent?.trim() === label);
+  const menuLabels = () => Array.from(document.querySelectorAll('.context-menu-item-label')).map((l) => l.textContent);
+  const wetKnob = () => document.querySelector('[data-reverb-knob="wet"]') as HTMLElement;
+  const counts = (container: HTMLElement) => ({
+    header: container.querySelectorAll('[data-track-row-with-lanes="footer"] [data-track-lane-row]').length,
+    canvas: container.querySelectorAll('[data-automation-lane][data-track-index="master"]').length,
+    ruler: container.querySelectorAll('[data-master-ruler-lane]').length,
+  });
+  const headings = (container: HTMLElement) => ({
+    header: container.querySelectorAll('[data-track-row-with-lanes="footer"] [data-track-lanes-heading]').length,
+    canvas: container.querySelectorAll('[data-automation-lanes-heading][data-track-index="master"]').length,
+    ruler: container.querySelectorAll('[data-master-ruler-lanes-heading]').length,
+  });
+  const each = (n: number) => ({ header: n, canvas: n, ruler: n });
+
+  /** A project with one track, the master row shown, a Reverb on the master and its window open */
+  const setup = async () => {
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await addTrackType(container, 'Mono');
+    await runFromPalette('Show master track');
+    await waitFor(() => expect(container.querySelector('[data-master-header]')).toBeTruthy());
+    // The master's fx button opens the effects panel; the MASTER section's
+    // own add button (the second) opens the picker: Audacity ▸ Reverb
+    fireEvent.click(Array.from(container.querySelectorAll<HTMLElement>('[data-master-header] button')).find((b) => b.textContent?.trim().toLowerCase() === 'fx')!);
+    await waitFor(() => expect(container.querySelectorAll('.effects-stack-header__add-button').length).toBeGreaterThan(1));
+    fireEvent.click(container.querySelectorAll<HTMLElement>('.effects-stack-header__add-button')[1]);
+    await waitFor(() => expect(byText('Audacity')).toBeTruthy());
+    fireEvent.mouseEnter(byText('Audacity')!);
+    fireEvent.click(byText('Audacity')!);
+    await clickWhenReady(() => {
+      const reverb = byText('Reverb');
+      if (!reverb) throw new Error('no Reverb in the effect picker');
+      return reverb;
+    });
+    await clickWhenReady(() => {
+      const name = container.querySelector<HTMLElement>('.effect-slot[aria-label="Reverb"] button[aria-label="Select effect"]');
+      if (!name) throw new Error('no Reverb slot in the effects panel');
+      return name;
+    });
+    await waitFor(() => expect(wetKnob()).toBeTruthy());
+    return container;
+  };
+
+  it('a master Reverb\'s knob › Automate gives the master a lane under its row, in all three columns; the track gets none', async () => {
+    const container = await setup();
+    expect(counts(container)).toEqual(each(0));
+    expect(headings(container)).toEqual(each(0));
+    fireEvent.contextMenu(wetKnob());
+    await waitFor(() => expect(menuLabels()).toContain('Automate Wet/Dry'));
+    fireEvent.click(byText('Automate Wet/Dry')!);
+    await waitFor(() => expect(counts(container)).toEqual(each(1)));
+    expect(headings(container)).toEqual(each(1));
+    expect(container.querySelector('[data-automation-lane][data-track-index="master"]')?.getAttribute('data-automation-lane')).toBe('fx:1:wet');
+    expect(container.querySelectorAll('[data-automation-lane][data-track-index="0"]')).toHaveLength(0);
+    // The master's volume line is still its row's own
+    expect(container.querySelector('[data-master-lane]')).toBeTruthy();
+    // The lane names its parameter; the knob now offers to show the lane
+    expect(container.querySelector('[data-track-row-with-lanes="footer"] [data-automation-lane-param]')?.textContent).toContain('Reverb: Wet/Dry');
+    fireEvent.contextMenu(wetKnob());
+    await waitFor(() => expect(menuLabels()).toContain('Show Wet/Dry automation'));
+  });
+
+  it('the master\'s lane lists its effects\' parameters only — no Volume, no Pan — and is selected and deleted like a track\'s', async () => {
+    const container = await setup();
+    fireEvent.contextMenu(wetKnob());
+    await waitFor(() => expect(menuLabels()).toContain('Automate Wet/Dry'));
+    fireEvent.click(byText('Automate Wet/Dry')!);
+    await waitFor(() => expect(counts(container)).toEqual(each(1)));
+    const row = () => container.querySelector('[data-track-row-with-lanes="footer"] [data-track-lane-row]') as HTMLElement;
+    fireEvent.click(row().querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement);
+    await waitFor(() => expect(document.querySelectorAll('.dropdown__menu:not(.dropdown__menu--sub) > [role="option"]').length).toBeGreaterThan(0));
+    const options = Array.from(document.querySelectorAll('.dropdown__menu:not(.dropdown__menu--sub) > [role="option"]'))
+      .map((o) => (o.querySelector('.dropdown__option-label')?.textContent ?? o.textContent)?.trim());
+    expect(options).toEqual(['Reverb']);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    // Select it by its row: marked in all three columns
+    fireEvent.click(row().querySelector('[data-track-lane-main]') as HTMLElement);
+    await waitFor(() => expect(row().hasAttribute('data-lane-selected')).toBe(true));
+    expect(container.querySelector('[data-automation-lane][data-track-index="master"]')?.hasAttribute('data-lane-selected')).toBe(true);
+    expect(container.querySelector('[data-master-ruler-lane]')?.hasAttribute('data-lane-selected')).toBe(true);
+    // Delete takes the lane — and its heading row, its last — never the track
+    const tracksBefore = trackPanels(container).length;
+    fireEvent.keyDown(document.body, { key: 'Delete' });
+    await waitFor(() => expect(counts(container)).toEqual(each(0)));
+    expect(headings(container)).toEqual(each(0));
+    expect(trackPanels(container)).toHaveLength(tracksBefore);
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await waitFor(() => expect(counts(container)).toEqual(each(1)));
+  });
+});

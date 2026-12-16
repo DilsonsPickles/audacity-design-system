@@ -21,6 +21,9 @@ export function masterTrackReducer(state: TracksState, action: TracksAction): Tr
         masterEnvelope: action.payload.envelope,
         showMasterTrack: action.payload.show,
         masterTrackHeight: clampMasterTrackHeight(action.payload.height),
+        masterLanes: action.payload.lanes ?? [],
+        masterAutomation: action.payload.automation ?? {},
+        masterLanesCollapsed: !!action.payload.lanesCollapsed,
       };
     default:
       return state;

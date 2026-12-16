@@ -1,7 +1,7 @@
 import type { TracksState, TracksAction } from '../../contexts/TracksContext';
 import { confirmTrackDelete } from '../../utils/confirmTrackDelete';
 import { selectionElseFocus } from '../../utils/selectionElseFocus';
-import { selectedLaneOf } from '../../utils/automationLanes';
+import { MASTER_LANES, selectedLaneOf } from '../../utils/automationLanes';
 import { announce } from '@audacity-ui/components';
 
 export interface DeleteHandlerDeps {
@@ -35,7 +35,9 @@ export function handleDelete(deps: DeleteHandlerDeps): void {
     // THE NEXT LANE TAKES THE SELECTION ("1. Moves to next lane", the same
     // day — a list's rule, Plot spectrum's): the shown lane below, else the
     // one above; the track's last lane leaves none, its track still selected
-    const shown = (state.tracks[lane.trackIndex].automationLanes ?? []).filter((l) => !l.hidden);
+    // …a track's lanes, or the master's (2026-12-16)
+    const owned = lane.trackIndex === MASTER_LANES ? state.masterLanes : state.tracks[lane.trackIndex].automationLanes ?? [];
+    const shown = owned.filter((l) => !l.hidden);
     const at = shown.findIndex((l) => l.id === lane.laneId);
     const heir = shown[at + 1] ?? shown[at - 1];
     deps.dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: lane });

@@ -78,6 +78,30 @@ describe('Delete on a selected automation lane', () => {
     expect(back.tracks[0].automation?.pan).toEqual([{ time: 2, db: 50 }]);
   });
 
+  // THE MASTER'S LANES (2026-12-16): the same Delete — and with no track
+  // selected by a master lane, the press after its last lane takes nothing
+  it('removes a selected master lane, the next taking the selection; after the last, nothing else goes', () => {
+    const master: TracksState = {
+      ...seed(),
+      showMasterTrack: true,
+      masterEffects: [{ id: 'reverb', name: 'Reverb', enabled: true, instanceId: 1 }],
+      masterLanes: [{ id: 1, param: 'fx:1:wet' }, { id: 2 }],
+      masterAutomation: { 'fx:1:wet': [{ time: 1, db: 50 }] },
+      tracks: [{ ...seed().tracks[0], clips: [] as Track['clips'] }],
+    };
+    const one = press(reduce(master, { type: 'SELECT_AUTOMATION_LANE', payload: { trackIndex: 'master', laneId: 1 } }));
+    expect(one.masterLanes.map((l) => l.id)).toEqual([2]);
+    expect(one.masterAutomation).toEqual({});
+    expect(selectedLaneOf(one)).toEqual({ trackIndex: 'master', laneId: 2 });
+    const none = press(one);
+    expect(none.masterLanes).toEqual([]);
+    expect(selectedLaneOf(none)).toBeNull();
+    // No track was selected with it: a further Delete takes no track
+    const after = press(none);
+    expect(after.tracks).toHaveLength(1);
+    expect(laneIds(after)).toEqual([1, 2, 3]);
+  });
+
   it('with no lane selected, Delete is what it was: the selected clip goes', () => {
     const after = press(seed());
     expect(laneIds(after)).toEqual([1, 2, 3]);

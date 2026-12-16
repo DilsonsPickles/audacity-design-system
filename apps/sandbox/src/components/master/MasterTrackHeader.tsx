@@ -20,6 +20,14 @@ export interface MasterTrackHeaderProps {
   onExpand: () => void;
   onResetHeight: () => void;
   onHide: () => void;
+  /** THE MASTER'S LANES (2026-12-16): the card runs on into them — no
+   *  2px under it */
+  hasLanes?: boolean;
+  /** Add automation lane: an empty lane under the row, its parameter
+   *  picked in its header. Absent = no item; `canAddLane` false = dimmed
+   *  (no master effect has a parameter to show). */
+  onAddLane?: () => void;
+  canAddLane?: boolean;
   /** CLEAR ENVELOPE POINTS (2026-12-16): empties the master volume
    *  automation; dimmed while it has no points; absent = no such item */
   onClearPoints?: () => void;
@@ -36,7 +44,7 @@ export interface MasterTrackHeaderProps {
  * no track index, so arrow keys, ⌘A and the track commands never land on it.
  */
 export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
-  volume, onVolumeChange, level, muted, onMuteToggle, height, onOpenEffects, onCollapse, onExpand, onResetHeight, onHide, onClearPoints, hasPoints = false,
+  volume, onVolumeChange, level, muted, onMuteToggle, height, onOpenEffects, onCollapse, onExpand, onResetHeight, onHide, onClearPoints, hasPoints = false, hasLanes = false, onAddLane, canAddLane = false,
 }) => {
   const { theme } = useTheme();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -53,7 +61,7 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
         height,
         // As far below the line as in from the left
         paddingTop: MASTER_CARD_INSET_TOP,
-        paddingBottom: MASTER_CARD_INSET_BOTTOM,
+        paddingBottom: hasLanes ? 0 : MASTER_CARD_INSET_BOTTOM,
         paddingLeft: 12,
         // The line along the row's top: the panels' own divider
         ['--master-divider' as string]: theme.border.onElevated,
@@ -66,7 +74,7 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
         trackType="stereo"
         icon="volume"
         trackColor={theme.accent.secondary}
-        trackHeight={height - MASTER_CARD_INSET_TOP - MASTER_CARD_INSET_BOTTOM}
+        trackHeight={height - MASTER_CARD_INSET_TOP - (hasLanes ? 0 : MASTER_CARD_INSET_BOTTOM)}
         volume={Math.round(volume * 100)}
         onVolumeChange={(v) => onVolumeChange(v / 100)}
         isMuted={muted}
@@ -91,6 +99,7 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
             <div className="context-menu-separator" />
             <ContextMenuItem label="Reset height" onClick={act(onResetHeight)} onClose={close} />
           </ContextMenuItem>
+          {onAddLane && <ContextMenuItem label="Add automation lane" disabled={!canAddLane} onClick={act(onAddLane)} onClose={close} />}
           {onClearPoints && <ContextMenuItem label={CLEAR_POINTS_LABEL} disabled={!hasPoints} onClick={act(onClearPoints)} onClose={close} />}
           <div className="context-menu-separator" />
           <ContextMenuItem label="Hide master track" onClick={act(onHide)} onClose={close} />

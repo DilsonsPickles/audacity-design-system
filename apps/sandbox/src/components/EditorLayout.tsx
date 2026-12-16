@@ -10,7 +10,7 @@ import type { FilePlacement } from '../files/planPlacement';
 import { MarketplaceModal, type MarketplaceEffect } from './MarketplaceModal';
 import { EffectPickerMenu } from './EffectPickerMenu';
 import { useMuseHub } from '../contexts/MuseHubContext';
-import { TrackControlSidePanel, TimelineRuler, PlayheadCursor, VerticalRulerPanel, CustomScrollbar, TrackType, ThemeProvider, RulerFlyout, useTabOrder, useAccessibilityProfile, useEditingBehaviorPrefs, useAppearancePrefs, useGeneralPrefs, DockPanel, ContextMenu, ContextMenuItem, type PanelHeaderTab } from '@audacity-ui/components';
+import { TrackControlSidePanel, FOOTER_LANES_INDEX, TimelineRuler, PlayheadCursor, VerticalRulerPanel, CustomScrollbar, TrackType, ThemeProvider, RulerFlyout, useTabOrder, useAccessibilityProfile, useEditingBehaviorPrefs, useAppearancePrefs, useGeneralPrefs, DockPanel, ContextMenu, ContextMenuItem, type PanelHeaderTab } from '@audacity-ui/components';
 import type { SpectrogramScale, WaveformRulerFormat, ThemeTokens } from '@audacity-ui/components';
 import { trackColourEdge } from '../utils/trackColourEdge';
 import type { EnvelopePointStyleKey } from '@audacity-ui/core';
@@ -54,9 +54,12 @@ import { useFadeDialogHotkey } from '../hooks/useFadeDialogHotkey';
 import { usePlayheadClipHotkeys } from '../hooks/usePlayheadClipHotkeys';
 import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS } from './editor/dockPanels';
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
-import { AutomationLaneHeader } from './automation/AutomationLaneHeader';
-import { AUTOMATION_LANE_DEFAULT_HEIGHT, automatedValue, automationParamOptions, laneParamInfo, selectedLaneOf } from '../utils/automationLanes';
-import { clearAutomationPoints } from './automation/useClearPointsMenu';
+import { buildLaneRows } from './automation/laneRows';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT, MASTER_LANES, automatedValue, automationParamOptions, laneParamInfo, selectedLaneOf, type LaneOwner } from '../utils/automationLanes';
+import { masterLaneStackHeight, masterParamOptions } from '../utils/masterTrack';
+
+/** The side panel names the master's lanes by its footer's index */
+const laneOwnerOf = (index: number): LaneOwner => (index === FOOTER_LANES_INDEX ? MASTER_LANES : index);
 import { isSpectrumAnalyzerEffect } from './SpectrumAnalyzerWindow';
 import {
   findTrackControlPanelByIndex,
@@ -1006,70 +1009,50 @@ export function EditorLayout(props: EditorLayoutProps) {
           // EACH LANE RESIZES by its bottom edge (44–400, the reducer's
           // clamp); a double-click on the edge puts it back to 64. The
           // view: not on the undo chain.
-          onLaneResize={(i, laneId, height) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: i, laneId: Number(laneId), height } })}
-          onLaneResizeReset={(i, laneId) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: i, laneId: Number(laneId), height: AUTOMATION_LANE_DEFAULT_HEIGHT } })}
+          onLaneResize={(i, laneId, height) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId), height } })}
+          onLaneResizeReset={(i, laneId) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId), height: AUTOMATION_LANE_DEFAULT_HEIGHT } })}
           // LANES REORDER (2026-12-15): a drag of a lane's row, live, within
           // its track — one undo step for the whole drag (the undo gesture)
           onLaneMove={(i, laneId, beforeLaneId) => dispatch({
             type: 'MOVE_AUTOMATION_LANE',
-            payload: { trackIndex: i, laneId: Number(laneId), beforeLaneId: beforeLaneId === null ? null : Number(beforeLaneId) },
+            payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId), beforeLaneId: beforeLaneId === null ? null : Number(beforeLaneId) },
           })}
           onLaneMoveStart={() => dispatch({ type: 'BEGIN_UNDO_GESTURE' })}
           onLaneMoveEnd={() => dispatch({ type: 'END_UNDO_GESTURE' })}
           // A LANE IS SELECTED BY A CLICK ON ITS ROW (2026-12-16): its track
           // is selected with it (the header's own click ran first)
-          onLaneSelect={(i, laneId) => dispatch({ type: 'SELECT_AUTOMATION_LANE', payload: { trackIndex: i, laneId: Number(laneId) } })}
-          selectedLane={selectedLane}
+          onLaneSelect={(i, laneId) => dispatch({ type: 'SELECT_AUTOMATION_LANE', payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId) } })}
+          // The master's lane is the footer's to the panel
+          selectedLane={selectedLane && { trackIndex: selectedLane.trackIndex === MASTER_LANES ? FOOTER_LANES_INDEX : selectedLane.trackIndex, laneId: selectedLane.laneId }}
+          // THE MASTER'S LANES (2026-12-16): under its header in the pinned
+          // footer, one card with it — its effects' parameters only
+          footerLanes={master && state.showMasterTrack && state.masterLanes.length > 0 ? {
+            ...buildLaneRows({
+              owner: MASTER_LANES,
+              lanes: state.masterLanes,
+              lanesCollapsed: state.masterLanesCollapsed,
+              automation: state.masterAutomation,
+              options: masterParamOptions(state),
+              stackHeight: masterLaneStackHeight(state),
+              dispatch,
+            }),
+            colour: theme.accent.secondary,
+          } : undefined}
           trackLanes={state.tracks.map((t, i) => {
             const all = t.automationLanes ?? [];
             if (all.length === 0 || t.type === 'folder') return undefined;
-            // Folded away: no lane rows, the heading row alone
-            const shown = t.automationLanesCollapsed ? [] : all.filter((l) => !l.hidden);
-            // Folded = the flag, or every lane hidden one by one
-            const collapsed = shown.length === 0;
-            // Volume, Pan, then each of this track's effects' parameters
-            const options = automationParamOptions(t);
-            return {
-              height: laneStackHeight(t),
-              // THE LANES' HEADING ROW (2026-12-16, a trial, in place of the
-              // header's chevron): "Automation · 2 lanes" — the whole row
-              // folds the lanes away and brings every one back; its + adds
-              // an empty lane
-              heading: {
-                height: AUTOMATION_LANES_HEADING_HEIGHT,
-                count: all.length,
-                shown: shown.length,
-                collapsed,
-                onToggle: () => dispatch({ type: 'SET_AUTOMATION_LANES_COLLAPSED', payload: { trackIndex: i, collapsed: !collapsed } }),
-                onAdd: () => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: i } }),
-              },
-              rows: shown.map((lane, at) => ({
-                id: lane.id,
-                height: lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT,
-                content: (
-                  <AutomationLaneHeader
-                    param={lane.param}
-                    options={options}
-                    // Move lane up / down: past the lane shown above or below it
-                    move={shown.length < 2 ? undefined : {
-                      up: at === 0 ? undefined : () => dispatch({
-                        type: 'MOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id, beforeLaneId: shown[at - 1].id },
-                      }),
-                      down: at === shown.length - 1 ? undefined : () => dispatch({
-                        type: 'MOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id, beforeLaneId: shown[at + 2]?.id ?? null },
-                      }),
-                    }}
-                    color={lane.color}
-                    onColorChange={(color) => dispatch({ type: 'SET_AUTOMATION_LANE_COLOR', payload: { trackIndex: i, laneId: lane.id, color } })}
-                    onRemove={() => dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id } })}
-                    // Clear envelope points: the lane's parameter's whole curve
-                    hasPoints={!!lane.param && (t.automation?.[lane.param]?.length ?? 0) > 0}
-                    onClearPoints={() => { if (lane.param) clearAutomationPoints(dispatch, i, lane.param); }}
-                    onParamChange={(param) => dispatch({ type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: i, laneId: lane.id, param } })}
-                  />
-                ),
-              })),
-            };
+            // The heading row and a row per shown lane (`buildLaneRows`,
+            // shared with the master's lanes): Volume, Pan, then each of
+            // this track's effects' parameters
+            return buildLaneRows({
+              owner: i,
+              lanes: all,
+              lanesCollapsed: !!t.automationLanesCollapsed,
+              automation: t.automation,
+              options: automationParamOptions(t),
+              stackHeight: laneStackHeight(t),
+              dispatch,
+            });
           })}
           dragPreview={trackDragPreview}
           // While a reorder drag is live the panel draws the PREVIEWED
