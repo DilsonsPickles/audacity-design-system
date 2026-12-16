@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ContextMenu, ContextMenuItem, TrackControlPanel, useTheme } from '@audacity-ui/components';
+import { CLEAR_POINTS_LABEL } from '../automation/useClearPointsMenu';
 import { MASTER_CARD_INSET_BOTTOM, MASTER_CARD_INSET_TOP } from '../../utils/masterTrack';
 import './MasterRow.css';
 
@@ -19,6 +20,10 @@ export interface MasterTrackHeaderProps {
   onExpand: () => void;
   onResetHeight: () => void;
   onHide: () => void;
+  /** CLEAR ENVELOPE POINTS (2026-12-16): empties the master volume
+   *  automation; dimmed while it has no points; absent = no such item */
+  onClearPoints?: () => void;
+  hasPoints?: boolean;
 }
 
 /**
@@ -31,7 +36,7 @@ export interface MasterTrackHeaderProps {
  * no track index, so arrow keys, ⌘A and the track commands never land on it.
  */
 export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
-  volume, onVolumeChange, level, muted, onMuteToggle, height, onOpenEffects, onCollapse, onExpand, onResetHeight, onHide,
+  volume, onVolumeChange, level, muted, onMuteToggle, height, onOpenEffects, onCollapse, onExpand, onResetHeight, onHide, onClearPoints, hasPoints = false,
 }) => {
   const { theme } = useTheme();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -86,6 +91,7 @@ export const MasterTrackHeader: React.FC<MasterTrackHeaderProps> = ({
             <div className="context-menu-separator" />
             <ContextMenuItem label="Reset height" onClick={act(onResetHeight)} onClose={close} />
           </ContextMenuItem>
+          {onClearPoints && <ContextMenuItem label={CLEAR_POINTS_LABEL} disabled={!hasPoints} onClick={act(onClearPoints)} onClose={close} />}
           <div className="context-menu-separator" />
           <ContextMenuItem label="Hide master track" onClick={act(onHide)} onClose={close} />
         </ContextMenu>

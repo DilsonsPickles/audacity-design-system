@@ -34,6 +34,19 @@ describe('the master lane', () => {
     expect(points[0].db).toBeCloseTo(0, 0);
   });
 
+  // 2026-12-16, clearing envelope points
+  it('a right-click in the lane offers Clear envelope points: it empties the line, and is dimmed with no points', () => {
+    const find = () => Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item')).find((i) => i.textContent?.includes('Clear envelope points'))!;
+    const { props, container } = lane({ points: [{ time: 1, db: -6 }] });
+    fireEvent.contextMenu(container.querySelector('[data-master-lane]') as HTMLElement, { clientX: 300, clientY: 40 });
+    fireEvent.click(find());
+    expect(props.onPointsChange).toHaveBeenCalledWith([]);
+    cleanup();
+    const empty = lane();
+    fireEvent.contextMenu(empty.container.querySelector('[data-master-lane]') as HTMLElement, { clientX: 300, clientY: 40 });
+    expect(find().getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('a point dragged to the project\'s start keeps the other points (no clip-origin wipe)', () => {
     const points = [{ time: 0.5, db: 0 }, { time: 3, db: 0 }];
     const { props, container } = lane({ points });
@@ -104,6 +117,18 @@ describe('the master header', () => {
     expect(row.querySelector('button[aria-label="Effects"]')).not.toBeNull();
     expect(row.querySelector('button[aria-label="Track menu"]')).not.toBeNull();
     expect(container.querySelector('[data-tcp-slot="volume"]')).toBeNull();
+  });
+
+  it('its menu has Clear envelope points, dimmed until the line has points', () => {
+    const find = () => Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item')).find((i) => i.textContent?.includes('Clear envelope points'))!;
+    const first = header({ hasPoints: false, onClearPoints: vi.fn() });
+    fireEvent.click(first.container.querySelector('button[aria-label="Track menu"]') as HTMLElement);
+    expect(find().getAttribute('aria-disabled')).toBe('true');
+    cleanup();
+    const { props, container } = header({ hasPoints: true, onClearPoints: vi.fn() });
+    fireEvent.click(container.querySelector('button[aria-label="Track menu"]') as HTMLElement);
+    fireEvent.click(find());
+    expect(props.onClearPoints).toHaveBeenCalledTimes(1);
   });
 
   it('its menu has Track height and Hide master track; Hide hides', () => {

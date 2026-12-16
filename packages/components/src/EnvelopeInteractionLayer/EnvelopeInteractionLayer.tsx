@@ -183,6 +183,10 @@ const EnvelopeInteractionLayerComponent: React.FC<EnvelopeInteractionLayerProps>
 
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!enabled || !containerRef.current) return;
+    // ONLY THE LEFT BUTTON EDITS (2026-12-16): a right press opens a menu
+    // (a lane's Clear envelope points) and a middle one pans — until then
+    // either added a point on the line, or deleted the point under it
+    if (e.button !== 0) return;
 
     const rect = containerRef.current.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;

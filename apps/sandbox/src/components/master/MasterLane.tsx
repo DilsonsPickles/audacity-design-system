@@ -1,6 +1,7 @@
 import React from 'react';
 import { PlayheadCursor, useTheme, CLIP_CONTENT_OFFSET } from '@audacity-ui/components';
 import { AutomationLaneLine } from '../automation/AutomationLaneLine';
+import { useClearPointsMenu } from '../automation/useClearPointsMenu';
 import type { MasterEnvelopePoint } from '../../utils/masterTrack';
 import './MasterRow.css';
 
@@ -8,6 +9,9 @@ export interface MasterLaneProps {
   /** The master volume automation, absolute project seconds */
   points: MasterEnvelopePoint[];
   onPointsChange: (points: MasterEnvelopePoint[]) => void;
+  /** Clear envelope points (the lane's right-click menu). The host makes it
+   *  an undo step of its own; absent = an ordinary change to no points */
+  onClearPoints?: () => void;
   pixelsPerSecond: number;
   /** The canvas content's width (the timeline's) */
   contentWidth: number;
@@ -25,14 +29,17 @@ export interface MasterLaneProps {
  * seconds. Drawn as an empty track lane, with the tracks' playhead.
  */
 export const MasterLane: React.FC<MasterLaneProps> = ({
-  points, onPointsChange, pixelsPerSecond, contentWidth, scrollLeft, height, playheadPosition,
+  points, onPointsChange, onClearPoints, pixelsPerSecond, contentWidth, scrollLeft, height, playheadPosition,
 }) => {
   const { theme } = useTheme();
   const width = Math.max(1, contentWidth);
+  // A right-click in the lane: Clear envelope points, as in a track's lane
+  const clearMenu = useClearPointsMenu({ hasPoints: points.length > 0, onClear: () => (onClearPoints ? onClearPoints() : onPointsChange([])) });
   return (
     <div
       className="master-lane"
       data-master-lane=""
+      onContextMenu={clearMenu.onContextMenu}
       style={{
         height,
         // The line along the row's top: the panels' own divider
@@ -56,6 +63,7 @@ export const MasterLane: React.FC<MasterLaneProps> = ({
         {/* The tracks' own playhead (white, edged in black) */}
         <PlayheadCursor position={playheadPosition} pixelsPerSecond={pixelsPerSecond} height={height} showTopIcon={false} />
       </div>
+      {clearMenu.menu}
     </div>
   );
 };

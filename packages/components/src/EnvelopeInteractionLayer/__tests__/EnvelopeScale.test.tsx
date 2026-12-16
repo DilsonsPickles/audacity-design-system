@@ -105,3 +105,30 @@ describe('an envelope on a linear scale', () => {
     expect(PAN_ENVELOPE_SCALE.rest ?? 0).toBe(0);
   });
 });
+
+// 2026-12-16 (clearing envelope points from a lane's right-click menu): a
+// right press on an envelope opens a menu — it must never edit the line
+describe('only the left button edits an envelope', () => {
+  it('a right or middle press on the line adds no point, and on a point deletes none', () => {
+    const onChange = vi.fn();
+    const { container, rerender } = render(
+      <EnvelopeInteractionLayer envelopePoints={[]} onEnvelopePointsChange={onChange} width={1000} height={H} duration={10} scale={PAN_ENVELOPE_SCALE} />,
+    );
+    for (const button of [2, 1]) {
+      fireEvent.mouseDown(layer(container), { button, clientX: 500, clientY: 51.5 });
+      fireEvent.mouseUp(document, { button, clientX: 500, clientY: 51.5 });
+    }
+    expect(onChange).not.toHaveBeenCalled();
+    rerender(
+      <EnvelopeInteractionLayer envelopePoints={[{ time: 5, db: 0 }]} onEnvelopePointsChange={onChange} width={1000} height={H} duration={10} scale={PAN_ENVELOPE_SCALE} />,
+    );
+    fireEvent.mouseDown(layer(container), { button: 2, clientX: 500, clientY: 51.5 });
+    fireEvent.mouseUp(document, { button: 2, clientX: 500, clientY: 51.5 });
+    expect(onChange).not.toHaveBeenCalled();
+    // The left button still does: a click on the point deletes it
+    fireEvent.mouseDown(layer(container), { button: 0, clientX: 500, clientY: 51.5 });
+    fireEvent.mouseUp(document, { button: 0, clientX: 500, clientY: 51.5 });
+    expect(last(onChange)).toEqual([]);
+  });
+});
+

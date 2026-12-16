@@ -96,6 +96,39 @@ describe('an automation lane\'s header (2026-12-15)', () => {
   });
 
   // 2026-12-15, "We also want to be able to change the lane's line color"
+  // 2026-12-16, "let's look into clearing envelope points. That should be an
+  // action in the 3 dot menu as well as right clicking in the automation lane"
+  describe('Clear envelope points in the lane\'s menu', () => {
+    const open = (props: { hasPoints?: boolean; onClearPoints?: () => void }) => {
+      const utils = wrap(<AutomationLaneHeader param="volume" onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()} {...props} />);
+      fireEvent.click(utils.container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
+      return utils;
+    };
+    const labels = () => Array.from(document.querySelectorAll('.context-menu-item-label')).map((l) => l.textContent);
+
+    it('a lane with points offers it, after Hide and Remove, and it clears', () => {
+      const onClearPoints = vi.fn();
+      open({ hasPoints: true, onClearPoints });
+      expect(labels().slice(0, 3)).toEqual(['Hide lane', 'Remove lane', 'Clear envelope points']);
+      fireEvent.click(item('Clear envelope points'));
+      expect(onClearPoints).toHaveBeenCalledTimes(1);
+      expect(document.querySelector('.context-menu-item')).toBeNull();
+    });
+
+    it('with no points on the line it is dimmed and does nothing', () => {
+      const onClearPoints = vi.fn();
+      open({ hasPoints: false, onClearPoints });
+      expect(item('Clear envelope points').getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(item('Clear envelope points'));
+      expect(onClearPoints).not.toHaveBeenCalled();
+    });
+
+    it('a host that takes no clears has no such item', () => {
+      open({});
+      expect(labels()).not.toContain('Clear envelope points');
+    });
+  });
+
   // 2026-12-15, "I should be able to reorder the automation lanes"
   describe('Move lane up / down in the lane\'s menu', () => {
     const open = (move?: { up?: () => void; down?: () => void }) => {

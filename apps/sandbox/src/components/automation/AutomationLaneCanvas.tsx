@@ -4,6 +4,7 @@ import { AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
 import { AUTOMATION_LANE_DEFAULT_HEIGHT, laneParamInfo, type AutomationLane, type AutomationPoint, type LaneEffect, type LaneParamInfo, type TrackAutomation } from '../../utils/automationLanes';
 import type { Clip, Track, TracksAction } from '../../contexts/TracksContext';
 import { LaneClipGhosts } from './LaneClipGhosts';
+import { clearAutomationPoints, useClearPointsMenu } from './useClearPointsMenu';
 import { AutomationLaneLine } from './AutomationLaneLine';
 
 /**
@@ -96,9 +97,15 @@ const AutomationLaneCanvas: React.FC<{
     },
     [dispatch, trackIndex, param],
   );
+  // A right-click anywhere in the lane: Clear envelope points
+  const clearMenu = useClearPointsMenu({
+    hasPoints: !!param && points.length > 0,
+    onClear: () => { if (param) clearAutomationPoints(dispatch, trackIndex, param); },
+  });
   return (
     <div
       data-automation-lane={lane.param ?? 'empty'}
+      onContextMenu={clearMenu.onContextMenu}
       data-automation-lane-id={lane.id}
       data-lane-colour={lane.color}
       data-track-index={trackIndex}
@@ -143,6 +150,7 @@ const AutomationLaneCanvas: React.FC<{
           />
         )}
       </div>
+      {clearMenu.menu}
     </div>
   );
 };

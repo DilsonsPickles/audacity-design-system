@@ -7,6 +7,7 @@ import { MasterTrackHeader } from './MasterTrackHeader';
 import { MasterLane } from './MasterLane';
 import { MasterAutomationStrip } from './MasterAutomationStrip';
 import { MasterRowResizeEdge } from './MasterRowResizeEdge';
+import { clearMasterEnvelope } from '../automation/useClearPointsMenu';
 
 export interface MasterVolumeProps {
   /** 0..1, 1 = 0 dB */
@@ -47,6 +48,9 @@ export function MasterHeaderSlot({ master, onOpenEffects }: { master: MasterVolu
         onExpand={() => setHeight(MASTER_TRACK_DEFAULT_HEIGHT)}
         onResetHeight={() => setHeight(MASTER_TRACK_DEFAULT_HEIGHT)}
         onHide={() => dispatch({ type: 'SET_SHOW_MASTER_TRACK', payload: false })}
+        // Clear envelope points: the master volume automation, emptied
+        hasPoints={state.masterEnvelope.length > 0}
+        onClearPoints={() => clearMasterEnvelope(dispatch)}
       />
     </div>
   );
@@ -81,6 +85,7 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
         <MasterLane
           points={state.masterEnvelope}
           onPointsChange={setPoints}
+          onClearPoints={() => clearMasterEnvelope(dispatch)}
           pixelsPerSecond={pixelsPerSecond}
           contentWidth={contentWidth}
           scrollLeft={scrollLeft}

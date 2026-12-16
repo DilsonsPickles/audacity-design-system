@@ -6,7 +6,7 @@
  * its row of the header card.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent } from '@testing-library/react';
 import { PreferencesProvider, ThemeProvider } from '@audacity-ui/components';
 import { lightTheme } from '@audacity-ui/tokens';
 import { AutomationLanesCanvas } from '../AutomationLaneCanvas';
@@ -156,6 +156,45 @@ describe('a track\'s lanes in the canvas', () => {
         </ThemeProvider></PreferencesProvider>,
       );
       expect(container.querySelector('[data-lane-ghosts]')).toBeNull();
+    });
+  });
+
+  // 2026-12-16, "clearing envelope points… as well as right clicking in the
+  // automation lane"
+  describe('a right-click in a lane', () => {
+    const draw = (automation: Record<string, { time: number; db: number }[]> | undefined, onOuterMenu = vi.fn()) => {
+      const dispatch = vi.fn();
+      const utils = render(
+        <PreferencesProvider><ThemeProvider>
+          <div onContextMenu={onOuterMenu}>
+            <AutomationLanesCanvas lanes={[{ id: 1, param: 'volume' }, { id: 2 }]} automation={automation} trackIndex={3} top={114} pixelsPerSecond={100} width={1000} dispatch={dispatch} />
+          </div>
+        </ThemeProvider></PreferencesProvider>,
+      );
+      const lanes = Array.from(utils.container.querySelectorAll('[data-automation-lane]')) as HTMLElement[];
+      return { ...utils, dispatch, lanes, onOuterMenu };
+    };
+    const item = () => Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item')).find((i) => i.textContent?.includes('Clear envelope points'));
+
+    it('opens the lane\'s own menu — nothing behind it gets the click — and Clear envelope points empties that lane\'s curve', () => {
+      const { lanes, dispatch, onOuterMenu } = draw({ volume: [{ time: 1, db: -6 }, { time: 2, db: 0 }] });
+      fireEvent.contextMenu(lanes[0], { clientX: 300, clientY: 150 });
+      expect(onOuterMenu).not.toHaveBeenCalled();
+      expect(item()!.getAttribute('aria-disabled')).toBe('false');
+      fireEvent.click(item()!);
+      expect(dispatch).toHaveBeenCalledWith({ type: 'SET_AUTOMATION_POINTS', payload: { trackIndex: 3, param: 'volume', points: [] } });
+      expect(item()).toBeUndefined();
+    });
+
+    it('a lane with no points, and an empty lane, show it dimmed', () => {
+      const { lanes, dispatch } = draw(undefined);
+      for (const lane of lanes) {
+        fireEvent.contextMenu(lane, { clientX: 300, clientY: 150 });
+        expect(item()!.getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(item()!);
+        fireEvent.keyDown(document, { key: 'Escape' });
+      }
+      expect(dispatch).not.toHaveBeenCalled();
     });
   });
 });

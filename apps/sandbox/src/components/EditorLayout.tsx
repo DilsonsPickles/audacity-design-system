@@ -56,6 +56,7 @@ import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS 
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
 import { AutomationLaneHeader } from './automation/AutomationLaneHeader';
 import { AUTOMATION_LANE_DEFAULT_HEIGHT, automatedValue, automationParamOptions, laneParamInfo } from '../utils/automationLanes';
+import { clearAutomationPoints } from './automation/useClearPointsMenu';
 import { isSpectrumAnalyzerEffect } from './SpectrumAnalyzerWindow';
 import {
   findTrackControlPanelByIndex,
@@ -1041,6 +1042,9 @@ export function EditorLayout(props: EditorLayoutProps) {
                     onColorChange={(color) => dispatch({ type: 'SET_AUTOMATION_LANE_COLOR', payload: { trackIndex: i, laneId: lane.id, color } })}
                     onHide={() => dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: i, laneId: lane.id, hidden: true } })}
                     onRemove={() => dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id } })}
+                    // Clear envelope points: the lane's parameter's whole curve
+                    hasPoints={!!lane.param && (t.automation?.[lane.param]?.length ?? 0) > 0}
+                    onClearPoints={() => { if (lane.param) clearAutomationPoints(dispatch, i, lane.param); }}
                     onParamChange={(param) => dispatch({ type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: i, laneId: lane.id, param } })}
                   />
                 ),

@@ -3161,6 +3161,67 @@ describe('folding a track\'s automation lanes away (2026-12-15)', () => {
   });
 });
 
+// 2026-12-16, "let's look into clearing envelope points. That should be an
+// action in the 3 dot menu as well as right clicking in the automation lane"
+describe('clearing a lane\'s envelope points (2026-12-16)', () => {
+  const setup = async () => {
+    const rendered = renderApp();
+    await gotoProject(rendered);
+    await addTrackType(rendered.container, 'Mono');
+    await addLane(rendered.container, 0, 'Volume');
+    const container = rendered.container;
+    const lane = container.querySelector('[data-automation-lane="volume"][data-track-index="0"]') as HTMLElement;
+    const points = () => lane.querySelectorAll('svg circle').length;
+    const addPoint = async (x: number) => {
+      const editor = lane.querySelector('[data-automation-lane-editor] > div') as HTMLElement;
+      const height = parseFloat(lane.style.height) - 1;
+      const zeroDbY = (height - 3) - ((60 / 72) ** 3) * (height - 3);
+      const before = points();
+      fireEvent.mouseDown(editor, { clientX: x, clientY: zeroDbY });
+      fireEvent.mouseUp(document, { clientX: x, clientY: zeroDbY });
+      await waitFor(() => expect(points()).toBeGreaterThan(before));
+    };
+    return { container, lane, points, addPoint };
+  };
+  const undo = () => fireEvent.keyDown(document.body, { key: 'z', code: 'KeyZ', metaKey: true });
+
+  it('the lane\'s ⋯ menu: dimmed on an empty line, clears every point, and one undo brings them back', async () => {
+    const { container, points, addPoint } = await setup();
+    const openMenu = () => fireEvent.click(container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
+    openMenu();
+    await waitFor(() => expect(menuItem(container, 'Clear envelope points').getAttribute('aria-disabled')).toBe('true'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await addPoint(200);
+    await addPoint(400);
+    const withPoints = points();
+    openMenu();
+    await clickWhenReady(() => menuItem(container, 'Clear envelope points'));
+    await waitFor(() => expect(points()).toBe(0));
+    // The lane stays
+    expect(container.querySelector('[data-automation-lane="volume"][data-track-index="0"]')).toBeTruthy();
+    undo();
+    await waitFor(() => expect(points()).toBe(withPoints));
+  });
+
+  it('a right-click in the lane opens its menu, adds no point, and Clear envelope points clears', async () => {
+    const { container, lane, points, addPoint } = await setup();
+    await addPoint(200);
+    const withPoint = points();
+    const editor = lane.querySelector('[data-automation-lane-editor] > div') as HTMLElement;
+    const height = parseFloat(lane.style.height) - 1;
+    const zeroDbY = (height - 3) - ((60 / 72) ** 3) * (height - 3);
+    // A real right-click is a press, a release and a contextmenu
+    fireEvent.mouseDown(editor, { button: 2, clientX: 500, clientY: zeroDbY });
+    fireEvent.mouseUp(document, { button: 2, clientX: 500, clientY: zeroDbY });
+    fireEvent.contextMenu(editor, { clientX: 500, clientY: zeroDbY });
+    expect(points()).toBe(withPoint);
+    await clickWhenReady(() => menuItem(container, 'Clear envelope points'));
+    await waitFor(() => expect(points()).toBe(0));
+    // The canvas's own empty-space menu did not open behind it
+    expect(document.querySelector('[data-canvas-menu]')).toBeNull();
+  });
+});
+
 // 2026-12-15, "I should be able to reorder the automation lanes"
 describe('reordering a track\'s automation lanes (2026-12-15)', () => {
   const orders = (container: HTMLElement) => ({
