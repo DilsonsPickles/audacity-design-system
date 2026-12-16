@@ -118,3 +118,32 @@ describe('a parameter\'s automated value at a time', () => {
   });
 });
 
+// 2026-12-16, "Can we add a little pip next to the parameters that have
+// been automated?"
+describe('the picker marks the parameters that are automated', () => {
+  const track = {
+    effects: [fx('Reverb', 1), fx('Limiter', 2)],
+    automation: {
+      pan: [{ time: 1, db: -50 }],
+      [effectParam(1, 'wet')]: [{ time: 0, db: 100 }, { time: 2, db: 0 }],
+      // A curve with no points is not automation
+      volume: [],
+    },
+  };
+
+  it('a parameter whose curve has points is marked; one with no curve, or an empty one, is not', () => {
+    const options = automationParamOptions(track);
+    const byLabel = (label: string) => options.find((o) => o.label === label)!;
+    expect(byLabel('Volume').marked).toBeFalsy();
+    expect(byLabel('Pan').marked).toBe(true);
+    const reverb = byLabel('Reverb').children!;
+    expect(reverb.map((c) => [c.label, !!c.marked])).toEqual([['Decay', false], ['Pre-delay', false], ['Wet/Dry', true]]);
+    expect(byLabel('Limiter').children!.some((c) => c.marked)).toBe(false);
+  });
+
+  it('a track with no automation marks nothing', () => {
+    const options = automationParamOptions({ effects: [fx('Reverb', 1)] });
+    expect(options.some((o) => o.marked || o.children?.some((c) => c.marked))).toBe(false);
+  });
+});
+

@@ -128,6 +128,25 @@ describe('an automation lane\'s header (2026-12-15)', () => {
     });
   });
 
+  // 2026-12-16, "a little pip next to the parameters that have been automated"
+  it('the picker\'s rows for automated parameters wear a pip, and say so to a screen reader', () => {
+    const { container } = wrap(
+      <AutomationLaneHeader
+        param="volume"
+        options={[
+          { value: 'volume', label: 'Volume' },
+          { value: 'pan', label: 'Pan', marked: true },
+          { value: 'fx:1', label: 'Reverb', children: [{ value: 'fx:1:decay', label: 'Decay' }, { value: 'fx:1:wet', label: 'Wet/Dry', marked: true }] },
+        ]}
+        onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()}
+      />,
+    );
+    fireEvent.click(trigger(container));
+    const rows = Array.from(document.querySelectorAll<HTMLElement>('.dropdown__menu:not(.dropdown__menu--sub) > [role="option"]'));
+    expect(rows.map((r) => !!r.querySelector('.dropdown__option-pip'))).toEqual([false, true, true]);
+    expect(rows[1].getAttribute('aria-label')).toBe('Pan, automated');
+  });
+
   describe('Line color in the lane\'s menu', () => {
     const openColours = (props: Partial<React.ComponentProps<typeof AutomationLaneHeader>> = {}) => {
       const onColorChange = vi.fn();

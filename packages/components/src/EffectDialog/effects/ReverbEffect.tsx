@@ -97,6 +97,12 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
     wet: automated?.wet ?? wet,
   };
   const isAutomated = (id: 'decay' | 'preDelay' | 'wet') => automated?.[id] !== undefined;
+  /** THE PIP (2026-12-16, "a little pip next to the parameters that have
+   *  been automated"): after an automated knob's name — the lane picker's
+   *  own dot */
+  const pipFor = (id: ReverbParam) => (isAutomated(id)
+    ? <span className="reverb-effect__knob-pip" data-automated-pip="" role="img" aria-label="Automated" />
+    : null);
   /** Set one knob from its menu: Reset, or the typed value */
   const setParam = (id: ReverbParam, value: number) => {
     if (id === 'decay') handleDecayChange(value);
@@ -106,6 +112,7 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
 
   const style = {
     '--reverb-label-color': theme.foreground.text.primary,
+    '--reverb-pip-color': theme.accent.primary,
     '--reverb-input-bg': theme.background.control.input.idle,
     '--reverb-input-border': theme.border.input.idle,
   } as React.CSSProperties;
@@ -139,7 +146,7 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
             label="Decay"
             onChange={isAutomated('decay') ? undefined : handleDecayChange}
           />
-          <span className="reverb-effect__knob-label">Decay</span>
+          <span className="reverb-effect__knob-label">Decay{pipFor('decay')}</span>
           <span className="reverb-effect__knob-value">{shown.decay.toFixed(1)}s</span>
         </div>
 
@@ -153,7 +160,7 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
             label="Pre-Delay"
             onChange={isAutomated('preDelay') ? undefined : handlePreDelayChange}
           />
-          <span className="reverb-effect__knob-label">Pre-Delay</span>
+          <span className="reverb-effect__knob-label">Pre-Delay{pipFor('preDelay')}</span>
           <span className="reverb-effect__knob-value">{(shown.preDelay * 1000).toFixed(0)}ms</span>
         </div>
 
@@ -167,7 +174,7 @@ export const ReverbEffect: React.FC<ReverbEffectProps> = ({
             label="Wet/Dry"
             onChange={isAutomated('wet') ? undefined : handleWetChange}
           />
-          <span className="reverb-effect__knob-label">Wet/Dry</span>
+          <span className="reverb-effect__knob-label">Wet/Dry{pipFor('wet')}</span>
           <span className="reverb-effect__knob-value">{(shown.wet * 100).toFixed(0)}%</span>
         </div>
       </div>

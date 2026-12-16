@@ -185,6 +185,20 @@
   white-space: nowrap;
 }
 
+/* A MARKED OPTION'S PIP (2026-12-16): a 6px dot after the label, in the
+   theme's accent */
+.dropdown__option-pip {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--dropdown-pip, currentColor);
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+}
+
 .dropdown__option-arrow {
   flex-shrink: 0;
   font-size: 10px;

@@ -41,4 +41,22 @@ describe('ReverbEffect — automated parameters', () => {
     fireEvent.keyDown(knob(container, 'decay'), { key: 'ArrowUp' });
     expect(onChange).toHaveBeenCalledTimes(1);
   });
+
+  // 2026-12-16, "Can we add a little pip next to the parameters that have
+  // been automated?"
+  it('an automated knob\'s name wears a pip, said to a screen reader; the others have none', () => {
+    const { container, rerender } = render(<ThemeProvider><ReverbEffect automated={{ wet: 0.37 }} /></ThemeProvider>);
+    const label = (id: string) => container.querySelector(`[data-reverb-knob="${id}"] .reverb-effect__knob-label`) as HTMLElement;
+    const pip = (id: string) => label(id).querySelector('[data-automated-pip]');
+    expect(pip('wet')).toBeTruthy();
+    expect(pip('wet')!.getAttribute('aria-label')).toBe('Automated');
+    expect(pip('decay')).toBeNull();
+    expect(pip('preDelay')).toBeNull();
+    // The name itself reads as before
+    expect(label('wet').textContent).toBe('Wet/Dry');
+    // Its points gone, the pip goes
+    rerender(<ThemeProvider><ReverbEffect automated={{}} /></ThemeProvider>);
+    expect(pip('wet')).toBeNull();
+  });
 });
+

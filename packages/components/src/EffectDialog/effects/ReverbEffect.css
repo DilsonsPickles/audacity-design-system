@@ -35,6 +35,19 @@
   text-align: center;
 }
 
+/* An automated knob's pip: the Dropdown's marked-option dot, after the name */
+.reverb-effect__knob-pip {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--reverb-pip-color, currentColor);
+  vertical-align: middle;
+  position: relative;
+  top: -1px;
+}
+
 .reverb-effect__knob-value {
   font-family: 'Inter', sans-serif;
   font-size: 13px;

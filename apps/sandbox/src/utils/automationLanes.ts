@@ -113,7 +113,10 @@ function effectsWithParameters(effects: ReadonlyArray<LaneEffect>): Array<{ inst
 export interface AutomationParamOption {
   value: string;
   label: string;
-  children?: Array<{ value: AutomationParam; label: string }>;
+  /** AUTOMATED (2026-12-16, "a little pip next to the parameters that have
+   *  been automated"): its curve has points — the picker gives it a pip */
+  marked?: boolean;
+  children?: Array<{ value: AutomationParam; label: string; marked?: boolean }>;
 }
 
 /**
@@ -122,13 +125,18 @@ export interface AutomationParamOption {
  * each effect will be a parent menu item in the automation parameter
  * picker?" — a flat "Reverb: Wet/Dry" list for the first hours).
  */
-export function automationParamOptions(track: { effects?: ReadonlyArray<LaneEffect> }): AutomationParamOption[] {
+export function automationParamOptions(track: { effects?: ReadonlyArray<LaneEffect>; automation?: TrackAutomation }): AutomationParamOption[] {
+  // Automated = its curve has points: what plays, and what a control follows
+  const mark = (param: AutomationParam) => ((track.automation?.[param]?.length ?? 0) > 0 ? { marked: true } : {});
   return [
-    ...AUTOMATION_PARAMS.map((p) => ({ value: p.param as string, label: p.label })),
+    ...AUTOMATION_PARAMS.map((p) => ({ value: p.param as string, label: p.label, ...mark(p.param) })),
     ...effectsWithParameters(track.effects ?? []).map((e) => ({
       value: `fx:${e.instanceId}`,
       label: e.label,
-      children: e.parameters.map((p) => ({ value: effectParam(e.instanceId, p.id), label: p.name })),
+      children: e.parameters.map((p) => {
+        const param = effectParam(e.instanceId, p.id);
+        return { value: param, label: p.name, ...mark(param) };
+      }),
     })),
   ];
 }

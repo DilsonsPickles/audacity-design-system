@@ -87,7 +87,9 @@ export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
             size="small"
             value={param}
             placeholder="Choose parameter"
-            options={options.map((o) => ({ value: o.value, label: o.label, children: o.children }))}
+            // A parameter that is automated wears a pip in the list
+            options={options.map((o) => ({ value: o.value, label: o.label, marked: o.marked, children: o.children }))}
+            markLabel="automated"
             onChange={(value) => { if (value !== param) onParamChange(value as AutomationParam); }}
           />
         </div>

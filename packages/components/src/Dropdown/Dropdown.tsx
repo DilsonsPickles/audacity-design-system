@@ -17,6 +17,14 @@ export interface DropdownOption {
    * a chosen child with its parent: "Reverb: Wet/Dry". One level deep.
    */
   children?: DropdownOption[];
+  /**
+   * A PIP (2026-12-16, "Can we add a little pip next to the parameters that
+   * have been automated?"): a small dot after the option's label — the
+   * host's way to say "this one has something on it". A parent row wears
+   * one when any of its children does. What the mark MEANS is the
+   * Dropdown's `markLabel`, read to screen readers.
+   */
+  marked?: boolean;
 }
 
 export interface DropdownProps {
@@ -55,6 +63,12 @@ export interface DropdownProps {
   /** 'small': a 24px trigger, for tight bars such as the app's title bar
    *  (2026-11-11); the default is 28px */
   size?: 'default' | 'small';
+  /**
+   * What a marked option's pip means, in a word ("automated"): added to
+   * the accessible name of each marked row. Absent = the pip is a picture
+   * only.
+   */
+  markLabel?: string;
 }
 
 // THE LIST TOUCHES ITS TRIGGER (2026-11-18, "they should be touching
@@ -64,6 +78,10 @@ const MENU_GAP = 0;
 /** How long an open child list waits before closing when the pointer is on
  *  another row of the main list: long enough to cross it on the way over */
 const SUB_CLOSE_MS = 200;
+
+/** A marked option's pip: after its label, a picture (the row's accessible
+ *  name carries the word) */
+const PIP = <span className="dropdown__option-pip" aria-hidden="true" />;
 
 export const Dropdown: React.FC<DropdownProps> = ({
   options,
@@ -75,6 +93,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
   width,
   tabIndex,
   size = 'default',
+  markLabel,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number>(-1);
@@ -383,6 +402,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
     '--dropdown-menu-shadow': '0px 10px 30px 0px rgba(20, 21, 26, 0.3)',
     '--dropdown-option-hover-bg': theme.background.surface.hover,
     '--dropdown-option-hover-outline': theme.border.focus,
+    '--dropdown-pip': theme.accent.primary,
     ...(width ? { width } : {}),
   } as React.CSSProperties;
 
@@ -392,6 +412,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
     '--dropdown-text': theme.foreground.text.primary,
     '--dropdown-option-hover-bg': theme.background.surface.hover,
     '--dropdown-option-hover-outline': theme.border.focus,
+    '--dropdown-pip': theme.accent.primary,
   } as React.CSSProperties;
 
   const getStateClass = () => {
@@ -452,6 +473,8 @@ export const Dropdown: React.FC<DropdownProps> = ({
             // a click, → or Enter; it is never the value itself
             if (option.children && option.children.length > 0) {
               const holdsValue = option.children.some((c) => c.value === value);
+              // A parent is marked when any of its children is
+              const parentMarked = option.marked || option.children.some((c) => c.marked);
               return (
                 <div
                   key={option.value}
@@ -464,8 +487,9 @@ export const Dropdown: React.FC<DropdownProps> = ({
                   aria-selected={holdsValue}
                   aria-haspopup="listbox"
                   aria-expanded={openParent === index}
+                  aria-label={parentMarked && markLabel ? `${option.label}, ${markLabel}` : undefined}
                 >
-                  <span className="dropdown__option-label">{option.label}</span>
+                  <span className="dropdown__option-label">{option.label}{parentMarked && PIP}</span>
                   <span className="dropdown__option-arrow" aria-hidden="true">▸</span>
                 </div>
               );
@@ -486,8 +510,9 @@ export const Dropdown: React.FC<DropdownProps> = ({
                 onMouseLeave={() => setHoveredIndex(-1)}
                 role="option"
                 aria-selected={option.value === value}
+                aria-label={option.marked && markLabel ? `${option.label}, ${markLabel}` : undefined}
               >
-                {option.label}
+                {option.label}{option.marked && PIP}
               </div>
             );
           })}
@@ -526,8 +551,9 @@ export const Dropdown: React.FC<DropdownProps> = ({
               onMouseLeave={() => setSubIndex(-1)}
               role="option"
               aria-selected={child.value === value}
+              aria-label={child.marked && markLabel ? `${child.label}, ${markLabel}` : undefined}
             >
-              {child.label}
+              {child.label}{child.marked && PIP}
             </div>
           ))}
         </div>,
