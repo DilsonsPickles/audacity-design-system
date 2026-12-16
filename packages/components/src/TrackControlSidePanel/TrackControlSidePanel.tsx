@@ -588,6 +588,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
     '--tcsp-border': theme.border.onElevated,
     '--tcsp-focus-outline': theme.border.focus,
     // The track header card's own tones, for the lane rows that extend it
+    '--tcsp-lane-grip': theme.foreground.icon.primary,
     '--tcsp-card-idle': theme.background.trackHeader.idle,
     '--tcsp-card-hover': theme.background.trackHeader.hover,
     '--tcsp-card-active': theme.background.trackHeader.selected,
@@ -1151,7 +1152,20 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
                     >
                       {row.content}
                     </div>
-                    <div data-track-lane-strip="" className="track-control-side-panel__lane-strip" />
+                    <div data-track-lane-strip="" className="track-control-side-panel__lane-strip">
+                      {/* THE GRIP (2026-12-16, "Add a grip": nothing at rest
+                          said a lane row drags): the app's gripper, in the
+                          cell under the meter strip — the row's one bare
+                          cell, so nothing in the row moves for it. A picture
+                          of the row's own drag, not a control: the press is
+                          the row's. Only where there is something to
+                          reorder. */}
+                      {onLaneMove && lanes!.rows.length > 1 && (
+                        <span data-track-lane-grip="" className="track-control-side-panel__lane-grip" aria-hidden="true">
+                          <Icon name="gripper" size={16} />
+                        </span>
+                      )}
+                    </div>
                     {onLaneResize && (
                       <div
                         data-track-lane-resize=""

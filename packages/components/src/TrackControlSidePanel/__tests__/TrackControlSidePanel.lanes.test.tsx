@@ -245,6 +245,24 @@ describe('TrackControlSidePanel — a lane row drags to reorder', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  // 2026-12-16, "Add a grip": nothing at rest said a lane row drags
+  it('each lane row of a track with two or more wears a grip, in the cell under the meter strip; a drag from it reorders', () => {
+    const { container, onLaneMove, order } = setup(three);
+    const grips = Array.from(container.querySelectorAll('[data-track-lane-row] [data-track-lane-strip] [data-track-lane-grip]')) as HTMLElement[];
+    expect(grips).toHaveLength(3);
+    expect(grips[0].getAttribute('aria-hidden')).toBe('true');
+    fireEvent.mouseDown(grips[0], { button: 0, clientY: 230 });
+    fireEvent.mouseMove(document, { clientY: 300 });
+    expect(onLaneMove).toHaveBeenLastCalledWith(0, 1, 3);
+    expect(order()).toEqual([2, 1, 3]);
+    fireEvent.mouseUp(document);
+  });
+
+  it('a track\'s only lane has no grip', () => {
+    const { container } = setup([{ id: 1, height: 64 }]);
+    expect(container.querySelector('[data-track-lane-grip]')).toBeNull();
+  });
+
   it('a track with one lane has nothing to reorder', () => {
     const { main, onLaneMove } = setup([{ id: 1, height: 64 }]);
     fireEvent.mouseDown(main(1), { button: 0, clientY: 230 });

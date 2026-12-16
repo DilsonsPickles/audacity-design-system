@@ -249,6 +249,29 @@
   width: 24px;
   flex-shrink: 0;
   background: var(--tcsp-lane-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* THE LANE'S GRIP: the toolbar groups' measure — the dots at 55% at rest,
+   full while the pointer is on the row's grip cell or the row is in hand */
+.track-control-side-panel__lane-grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--tcsp-lane-grip);
+  opacity: 0.55;
+  cursor: grab;
+  transition: opacity 0.06s;
+}
+.track-control-side-panel__lane-strip:hover .track-control-side-panel__lane-grip,
+.track-control-side-panel__lane-row[data-lane-dragging] .track-control-side-panel__lane-grip {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .track-control-side-panel__lane-grip { transition: none; }
 }
 
 /* ONE colour edge: the header's 4px strip carried down the lanes — over
