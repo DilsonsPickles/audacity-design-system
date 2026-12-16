@@ -36,9 +36,10 @@ export const AUTOMATION_LANE_SEAM = 1;
  * leaning towards C"): a track WITH lanes keeps one row for them under its
  * header — "Automation · 2 lanes" — which folds them away and brings them
  * back. It stays while they are folded (it is the way back), so it is part
- * of the row's height in every column, the 1px seam inside it.
+ * of the row's height in every column, the 1px seam inside it. 32px since
+ * later the same day ("Can we try 32px?"; it was 24, its controls' height).
  */
-export const AUTOMATION_LANES_HEADING_HEIGHT = 24;
+export const AUTOMATION_LANES_HEADING_HEIGHT = 32;
 
 /**
  * AUTOMATION LANES (2026-12-15): the room a track's lanes take under it —

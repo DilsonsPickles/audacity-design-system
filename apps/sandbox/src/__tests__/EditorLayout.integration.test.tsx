@@ -3109,18 +3109,18 @@ describe('folding a track\'s automation lanes away (2026-12-15)', () => {
     await addLane(container, 0, 'Pan');
     expect(container.querySelector('[data-lanes-chevron]')).toBeNull();
     expect(laneCounts(container)).toEqual({ canvas: 2, header: 2, ruler: 2 });
-    expect(headingStrips(container)).toEqual({ canvas: ['24px'], header: '24px', ruler: ['24px'] });
+    expect(headingStrips(container)).toEqual({ canvas: ['32px'], header: '32px', ruler: ['32px'] });
     expect(toggle(container)!.getAttribute('aria-expanded')).toBe('true');
     expect(toggle(container)!.textContent).toBe('Automation2 lanes');
     // The lanes start under the heading row
     const track = container.querySelector('[data-track-row-with-lanes="0"] .resizable-panel') as HTMLElement;
     const firstLane = container.querySelector('[data-automation-lane][data-track-index="0"]') as HTMLElement;
-    expect(parseFloat(firstLane.style.top)).toBe(parseFloat(track.style.height) + 24);
+    expect(parseFloat(firstLane.style.top)).toBe(parseFloat(track.style.height) + 32);
 
     fireEvent.click(toggle(container)!);
     await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 0, header: 0, ruler: 0 }));
     // The heading row stays in all three columns: it is the way back
-    expect(headingStrips(container)).toEqual({ canvas: ['24px'], header: '24px', ruler: ['24px'] });
+    expect(headingStrips(container)).toEqual({ canvas: ['32px'], header: '32px', ruler: ['32px'] });
     expect(toggle(container)!.getAttribute('aria-label')).toBe('Show 2 automation lanes');
 
     fireEvent.click(toggle(container)!);

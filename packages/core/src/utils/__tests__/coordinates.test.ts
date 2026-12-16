@@ -296,22 +296,22 @@ describe('a track whose automation lanes are folded away', () => {
     const { laneStackHeight, effectiveRowHeight } = await import('../coordinates');
     const lanes = [{}, { height: 80 }];
     // 2026-12-16, the lanes' HEADING ROW: a track with lanes keeps one
-    // 24px row for them, folded or not — it is the way back
+    // 32px row for them ("Can we try 32px?" — 24 at first), folded or not — it is the way back
     const { AUTOMATION_LANES_HEADING_HEIGHT } = await import('../coordinates');
-    expect(AUTOMATION_LANES_HEADING_HEIGHT).toBe(24);
-    expect(laneStackHeight({ automationLanes: lanes })).toBe(24 + 144);
-    expect(laneStackHeight({ automationLanes: lanes, automationLanesCollapsed: true })).toBe(24);
+    expect(AUTOMATION_LANES_HEADING_HEIGHT).toBe(32);
+    expect(laneStackHeight({ automationLanes: lanes })).toBe(32 + 144);
+    expect(laneStackHeight({ automationLanes: lanes, automationLanesCollapsed: true })).toBe(32);
     const open = effectiveRowHeight([{ height: 114, automationLanes: lanes }], 0, 114);
     const folded = effectiveRowHeight([{ height: 114, automationLanes: lanes, automationLanesCollapsed: true }], 0, 114);
     expect(open - folded).toBe(144);
-    expect(folded).toBe(114 + 24);
+    expect(folded).toBe(114 + 32);
   });
 
   it('a track with no lanes has no heading row; one whose lanes are all hidden one by one keeps it', async () => {
     const { laneStackHeight } = await import('../coordinates');
     expect(laneStackHeight({})).toBe(0);
     expect(laneStackHeight({ automationLanes: [] })).toBe(0);
-    expect(laneStackHeight({ automationLanes: [{ hidden: true }, { hidden: true, height: 80 }] })).toBe(24);
+    expect(laneStackHeight({ automationLanes: [{ hidden: true }, { hidden: true, height: 80 }] })).toBe(32);
   });
 });
 
