@@ -1,7 +1,7 @@
 import { movingTrackSpan } from '../../utils/groupMoves';
 import React from 'react';
 import { TrackNew, CLIP_CONTENT_OFFSET, scrollIntoViewIfNeeded, announce, useCollapseTransition, type SpectrogramScale, type ClipHandleHint } from '@audacity-ui/components';
-import { GROUP_COLLAPSE_MS, GROUP_COLLAPSE_EASING, computeGroupLayout, groupLabelIndent, laneStackHeight, type GroupRowLayout } from '@audacity-ui/core';
+import { GROUP_COLLAPSE_MS, GROUP_COLLAPSE_EASING, computeGroupLayout, groupLabelIndent, laneStackHeight, AUTOMATION_LANES_HEADING_HEIGHT, type GroupRowLayout } from '@audacity-ui/core';
 import { type Clip, type Track, type TimeSelection, type TracksAction } from '../../contexts/TracksContext';
 import { useTracksDispatch } from '../../contexts/useTracks';
 import { buildTrimParticipants } from '../../utils/trimParticipants';
@@ -1268,8 +1268,10 @@ const CanvasTrack = React.memo(function CanvasTrack({
 
       {/* AUTOMATION LANES (2026-12-15): under the track, inside its row */}
       <AutomationLanesCanvas
-        // Folded away by the header's chevron: none drawn (they still play)
+        // Folded away: none drawn (they still play) — the blank strip level
+        // with the lanes' heading row stays
         lanes={track.automationLanesCollapsed ? undefined : track.automationLanes}
+        headingHeight={(track.automationLanes ?? []).length > 0 ? AUTOMATION_LANES_HEADING_HEIGHT : 0}
         automation={track.automation}
         trackIndex={trackIndex}
         top={trackHeight}

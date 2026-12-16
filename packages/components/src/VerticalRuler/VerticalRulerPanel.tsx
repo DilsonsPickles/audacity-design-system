@@ -69,6 +69,10 @@ export interface TrackRulerConfig {
   /** AUTOMATION LANES (2026-12-15): the track's visible lanes, under it in
    *  its row. `height` includes them; the track's ruler keeps the rest and
    *  each lane gets its scale (`EnvelopeDbRuler`, dB unless `kind` says pan). */
+  /** THE LANES' HEADING ROW (2026-12-16, a trial): the height of the
+   *  blank cell kept level with it, above the lanes — there while the
+   *  lanes are folded away too. `height` includes it. Absent / 0 = none. */
+  lanesHeading?: number;
   lanes?: ReadonlyArray<{ height: number; /** 'none' = an empty lane: a blank cell; 'linear' = an effect parameter's `min`…`max`, the maximum at the top */ kind?: 'db' | 'pan' | 'none' | 'linear'; min?: number; max?: number }>;
   /** Spectrogram scale for this track */
   spectrogramScale?: SpectrogramScale;
@@ -239,7 +243,9 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
           // clipped box so the ruler shrinks away rather than vanishing.
           const visibleLanes = (row.lanes ?? []).filter((l) => l.height > 0);
           const laneHeights = visibleLanes.map((l) => l.height);
-          const laneSum = laneHeights.reduce((a, h) => a + h, 0);
+          const headingHeight = row.lanesHeading && row.lanesHeading > 0 ? row.lanesHeading : 0;
+          // Everything under the track's own part: the heading row's cell, then the lanes
+          const laneSum = headingHeight + laneHeights.reduce((a, h) => a + h, 0);
           const fullRow = hidingRow && row.height === 0
             ? { ...row, height: row.naturalHeight ?? row.height }
             : row;
@@ -463,6 +469,16 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
             {/* The track's automation lanes: a 1px seam, then the lane's own scale */}
             {laneSum > 0 && !(hidingRow && row.height === 0) && (
               <div style={{ marginBottom: row.endPad && !hidingRow ? `${row.endPad}px` : undefined }}>
+                {headingHeight > 0 && (
+                  <div
+                    data-ruler-lanes-heading=""
+                    className="vertical-ruler-panel__lane"
+                    style={{ height: `${headingHeight}px`, paddingTop: `${AUTOMATION_LANE_SEAM}px`, boxSizing: 'border-box' }}
+                  >
+                    {/* Blank, in the track's tone: nothing to measure here */}
+                    <div style={{ height: `${headingHeight - AUTOMATION_LANE_SEAM}px`, background: track.selected ? 'var(--panel-track-selected)' : 'var(--panel-track-idle)' }} />
+                  </div>
+                )}
                 {laneHeights.map((h, li) => (
                   <div
                     key={li}

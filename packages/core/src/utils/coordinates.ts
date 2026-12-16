@@ -32,16 +32,29 @@ export const AUTOMATION_LANE_DEFAULT_HEIGHT = 64;
 export const AUTOMATION_LANE_SEAM = 1;
 
 /**
- * AUTOMATION LANES (2026-12-15): the room a track's VISIBLE lanes take
- * under it. They are part of the track's row — every y-walk reads them
- * through `effectiveRowHeight` / `computeGroupLayout`, never on its own.
+ * THE LANES' HEADING ROW (2026-12-16, a trial — "for organisation I'm
+ * leaning towards C"): a track WITH lanes keeps one row for them under its
+ * header — "Automation · 2 lanes" — which folds them away and brings them
+ * back. It stays while they are folded (it is the way back), so it is part
+ * of the row's height in every column, the 1px seam inside it.
+ */
+export const AUTOMATION_LANES_HEADING_HEIGHT = 24;
+
+/**
+ * AUTOMATION LANES (2026-12-15): the room a track's lanes take under it —
+ * their heading row, then every VISIBLE lane. They are part of the track's
+ * row — every y-walk reads them through `effectiveRowHeight` /
+ * `computeGroupLayout`, never on its own.
  */
 export function laneStackHeight(track: Pick<RowHeightTrackLike, 'automationLanes' | 'automationLanesCollapsed'>): number {
+  const lanes = track.automationLanes ?? [];
+  // No lanes, no heading row
+  if (lanes.length === 0) return 0;
   // FOLDED AWAY (2026-12-15, "how can I collapse the lanes to save
-  // height?"): the track's chevron hides every lane at once — no room
-  if (track.automationLanesCollapsed) return 0;
-  let sum = 0;
-  for (const lane of track.automationLanes ?? []) {
+  // height?"): every lane hidden at once — the heading row alone
+  if (track.automationLanesCollapsed) return AUTOMATION_LANES_HEADING_HEIGHT;
+  let sum = AUTOMATION_LANES_HEADING_HEIGHT;
+  for (const lane of lanes) {
     if (!lane.hidden) sum += lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT;
   }
   return sum;

@@ -4,6 +4,7 @@ import { SidePanel } from '../SidePanel';
 import { ResizablePanel, type ResizeSource } from '../ResizablePanel';
 import { Button } from '../Button';
 import { Icon } from '../Icon';
+import { GhostButton } from '../GhostButton';
 import { ContextMenu } from '../ContextMenu';
 import { ContextMenuItem } from '../ContextMenuItem';
 import { AddTrackFlyout, TrackType } from '../AddTrackFlyout';
@@ -134,6 +135,17 @@ export interface TrackControlSidePanelProps {
    */
   trackLanes?: Array<{
     height: number;
+    /**
+     * THE LANES' HEADING ROW (2026-12-16, a trial — "for organisation I'm
+     * leaning towards C"): the first row of the lanes, drawn by this panel
+     * — a chevron, "Automation" and the count ("2 lanes", or "1 of 2
+     * lanes" while some are hidden one by one) — and the whole row folds
+     * the lanes away and brings them back (`onToggle`); a + at its right
+     * end adds a lane (`onAdd`; absent = none). It stays while the lanes
+     * are folded (`rows` empty then): it is the way back. `height`
+     * (above) includes it. Absent = no heading row.
+     */
+    heading?: { height: number; count: number; shown: number; collapsed: boolean; onToggle: () => void; onAdd?: () => void };
     rows: Array<{ id: string | number; height: number; content: React.ReactNode }>;
   } | undefined>;
 
@@ -581,6 +593,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
     '--tcsp-bg': theme.background.trackHeader.parent,
     '--tcsp-header-bg': theme.background.trackHeader.parent,
     '--tcsp-title-color': theme.foreground.text.primary,
+    '--tcsp-secondary-color': theme.foreground.text.secondary,
     '--tcsp-list-bg': theme.background.trackHeader.parent,
     // The side panel sits on the recessed rail, not the default app
     // surface, so we source its outline from `onElevated` (which
@@ -1139,6 +1152,52 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
               {groupUnderlay(index)}
               {panel}
               <div data-track-lane-headers="" className="track-control-side-panel__lanes" style={{ height: laneHeight }}>
+                {lanes!.heading && (() => {
+                  const heading = lanes!.heading;
+                  const lanesWord = heading.count === 1 ? 'lane' : 'lanes';
+                  return (
+                    <div
+                      data-track-lanes-heading=""
+                      data-collapsed={heading.collapsed ? '' : undefined}
+                      className="track-control-side-panel__lane-row track-control-side-panel__lanes-heading"
+                      style={{ height: heading.height, paddingTop: AUTOMATION_LANE_SEAM }}
+                      // The whole row folds and unfolds — its + is its own
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest('[data-track-lanes-add]')) return;
+                        heading.onToggle();
+                      }}
+                    >
+                      <div
+                        data-track-lanes-heading-main=""
+                        className={`track-control-side-panel__lane-main track-control-side-panel__lanes-heading-main${lanes!.rows.length === 0 ? ' track-control-side-panel__lane-main--last' : ''}`}
+                      >
+                        <button
+                          type="button"
+                          data-track-lanes-toggle=""
+                          className="track-control-side-panel__lanes-toggle"
+                          aria-expanded={!heading.collapsed}
+                          aria-label={heading.collapsed ? `Show ${heading.count} automation ${lanesWord}` : 'Hide automation lanes'}
+                          tabIndex={-1}
+                        >
+                          <svg className="track-control-side-panel__lanes-toggle-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+                            <path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                          </svg>
+                          <span className="track-control-side-panel__lanes-toggle-name">Automation</span>
+                          <span className="track-control-side-panel__lanes-toggle-count">
+                            {heading.shown < heading.count && !heading.collapsed ? `${heading.shown} of ${heading.count} ${lanesWord}` : `${heading.count} ${lanesWord}`}
+                          </span>
+                        </button>
+                        {heading.onAdd && (
+                          <span data-track-lanes-add="" className="track-control-side-panel__lanes-add">
+                            <GhostButton icon="plus" size="small" ariaLabel="Add automation lane" tabIndex={-1} onClick={() => heading.onAdd?.()} />
+                          </span>
+                        )}
+                      </div>
+                      {/* Under the meter strip: empty, as every lane row's */}
+                      <div data-track-lane-strip="" className="track-control-side-panel__lane-strip" />
+                    </div>
+                  );
+                })()}
                 {lanes!.rows.map((row, ri) => (
                   <div
                     key={row.id}

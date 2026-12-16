@@ -221,6 +221,58 @@
   box-sizing: border-box;
   position: relative;
 }
+/* THE LANES' HEADING ROW (2026-12-16, a trial): the first row of the
+   lanes — a chevron, "Automation" and the count; the whole row folds the
+   lanes away and brings them back, a + at its right end adds one. Its
+   content starts where the lane rows' does, 12px in. */
+.track-control-side-panel__lanes-heading {
+  cursor: pointer;
+}
+.track-control-side-panel__lanes-heading-main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px;
+  box-sizing: border-box;
+}
+.track-control-side-panel__lanes-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tcsp-title-color);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.track-control-side-panel__lanes-toggle-chevron {
+  flex-shrink: 0;
+  transition: transform 0.12s ease;
+}
+.track-control-side-panel__lanes-heading[data-collapsed] .track-control-side-panel__lanes-toggle-chevron {
+  transform: rotate(-90deg);
+}
+.track-control-side-panel__lanes-toggle-count {
+  color: var(--tcsp-secondary-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.track-control-side-panel__lanes-add {
+  display: flex;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .track-control-side-panel__lanes-toggle-chevron { transition: none; }
+}
+
 /* THE LANE IN HAND during a reorder drag: ghosted, as a dragged track is */
 .track-control-side-panel__lane-row[data-lane-dragging] {
   opacity: 0.55;

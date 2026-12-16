@@ -106,4 +106,33 @@ describe('VerticalRulerPanel — automation lanes under a track', () => {
     expect(focused.style.getPropertyValue('--vrp-lanes-height')).toBe('144px');
     expect((container.querySelector('[data-track-ruler-index="1"]') as HTMLElement).style.getPropertyValue('--vrp-lanes-height')).toBe('64px');
   });
+
+  // 2026-12-16, the lanes' HEADING ROW (a trial): a blank cell level with it
+  it('keeps a blank cell for the lanes\' heading row, above the lanes — and alone when they are folded away', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <VerticalRulerPanel
+            tracks={[
+              { id: 'a', height: 114 + 24 + 64, lanesHeading: 24, lanes: [{ height: 64 }] },
+              { id: 'b', height: 114 + 24, lanesHeading: 24 },
+              { id: 'c', height: 114 },
+            ]}
+          />
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const rows = [0, 1, 2].map((i) => container.querySelector(`[data-track-ruler-index="${i}"]`) as HTMLElement);
+    expect(rows.map((r) => r.style.height)).toEqual(['114px', '114px', '114px']);
+    const headings = Array.from(container.querySelectorAll('[data-ruler-lanes-heading]')) as HTMLElement[];
+    expect(headings.map((h) => h.style.height)).toEqual(['24px', '24px']);
+    for (const h of headings) {
+      expect(h.style.paddingTop).toBe('1px');
+      expect((h.firstElementChild as HTMLElement).childElementCount).toBe(0);
+    }
+    // Above the first track's lane
+    expect(headings[0].nextElementSibling?.hasAttribute('data-ruler-lane')).toBe(true);
+    expect(container.querySelectorAll('[data-ruler-lane]')).toHaveLength(1);
+  });
 });
+

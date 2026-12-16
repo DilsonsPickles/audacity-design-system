@@ -3087,34 +3087,55 @@ describe('folding a track\'s automation lanes away (2026-12-15)', () => {
     header: container.querySelectorAll('[data-track-row-with-lanes="0"] [data-track-lane-row]').length,
     ruler: container.querySelectorAll('[data-ruler-lane]').length,
   });
-  const chevron = (container: HTMLElement) => container.querySelector('[data-track-panel-index="0"] [data-lanes-chevron]') as HTMLElement | null;
+  // Since 2026-12-16 (a trial, "build C"): the lanes' own HEADING ROW folds
+  // them, in place of the chevron in the track's header
+  const heading = (container: HTMLElement) => container.querySelector('[data-track-row-with-lanes="0"] [data-track-lanes-heading]') as HTMLElement | null;
+  const toggle = (container: HTMLElement) => heading(container)?.querySelector('[data-track-lanes-toggle]') as HTMLElement | null;
+  const headingStrips = (container: HTMLElement) => ({
+    canvas: Array.from(container.querySelectorAll<HTMLElement>('[data-automation-lanes-heading][data-track-index="0"]')).map((h) => h.style.height),
+    header: heading(container)?.style.height,
+    ruler: Array.from(container.querySelectorAll<HTMLElement>('[data-ruler-lanes-heading]')).map((h) => h.style.height),
+  });
 
-  it('the header\'s chevron hides every lane in all three columns and brings them back; the track menu does the same', async () => {
+  it('the lanes\' heading row hides every lane in all three columns and brings them back, staying itself; the track menu does the same', async () => {
     const rendered = renderApp();
     const { container } = rendered;
     await gotoProject(rendered);
     await addTrackType(container, 'Mono');
-    // No lanes, no chevron
-    expect(chevron(container)).toBeNull();
+    // No lanes: no heading row anywhere, and no chevron in the header ever
+    expect(heading(container)).toBeNull();
+    expect(container.querySelector('[data-automation-lanes-heading]')).toBeNull();
     await addLane(container, 0, 'Volume');
     await addLane(container, 0, 'Pan');
+    expect(container.querySelector('[data-lanes-chevron]')).toBeNull();
     expect(laneCounts(container)).toEqual({ canvas: 2, header: 2, ruler: 2 });
-    expect(chevron(container)!.getAttribute('aria-expanded')).toBe('true');
+    expect(headingStrips(container)).toEqual({ canvas: ['24px'], header: '24px', ruler: ['24px'] });
+    expect(toggle(container)!.getAttribute('aria-expanded')).toBe('true');
+    expect(toggle(container)!.textContent).toBe('Automation2 lanes');
+    // The lanes start under the heading row
+    const track = container.querySelector('[data-track-row-with-lanes="0"] .resizable-panel') as HTMLElement;
+    const firstLane = container.querySelector('[data-automation-lane][data-track-index="0"]') as HTMLElement;
+    expect(parseFloat(firstLane.style.top)).toBe(parseFloat(track.style.height) + 24);
 
-    fireEvent.click(chevron(container)!);
+    fireEvent.click(toggle(container)!);
     await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 0, header: 0, ruler: 0 }));
-    expect(chevron(container)!.getAttribute('aria-label')).toBe('Show 2 automation lanes');
+    // The heading row stays in all three columns: it is the way back
+    expect(headingStrips(container)).toEqual({ canvas: ['24px'], header: '24px', ruler: ['24px'] });
+    expect(toggle(container)!.getAttribute('aria-label')).toBe('Show 2 automation lanes');
 
-    fireEvent.click(chevron(container)!);
+    fireEvent.click(toggle(container)!);
     await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 2, header: 2, ruler: 2 }));
 
-    // The track menu: Hide automation lanes, then Show automation lanes
+    // Its + adds an empty lane and folds nothing
+    fireEvent.click(heading(container)!.querySelector('button[aria-label="Add automation lane"]') as HTMLElement);
+    await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 3, header: 3, ruler: 3 }));
+    expect(toggle(container)!.textContent).toBe('Automation3 lanes');
     fireEvent.click(trackMenuButton(container, 0));
     await clickWhenReady(() => menuItem(container, 'Hide automation lanes'));
     await waitFor(() => expect(laneCounts(container).canvas).toBe(0));
     fireEvent.click(trackMenuButton(container, 0));
     await clickWhenReady(() => menuItem(container, 'Show automation lanes'));
-    await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 2, header: 2, ruler: 2 }));
+    await waitFor(() => expect(laneCounts(container)).toEqual({ canvas: 3, header: 3, ruler: 3 }));
   });
 
   // "Should I be able to resize each one?"
@@ -3153,7 +3174,7 @@ describe('folding a track\'s automation lanes away (2026-12-15)', () => {
     await gotoProject(rendered);
     await addTrackType(container, 'Mono');
     await addLane(container, 0, 'Volume');
-    fireEvent.click(chevron(container)!);
+    fireEvent.click(toggle(container)!);
     await waitFor(() => expect(laneCounts(container).canvas).toBe(0));
     fireEvent.click(trackMenuButton(container, 0));
     await clickWhenReady(() => menuItem(container, 'Add automation lane'));

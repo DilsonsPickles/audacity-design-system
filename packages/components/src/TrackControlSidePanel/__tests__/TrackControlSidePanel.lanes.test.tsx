@@ -432,3 +432,99 @@ describe('TrackControlSidePanel — Add automation in the track menu', () => {
     expect(item('Add automation lane')).toBeUndefined();
   });
 });
+
+// 2026-12-16, a TRIAL ("for organisation I'm leaning towards C" → "Yes, build
+// C as a trial"): the lanes get a HEADING ROW of their own in the card —
+// "Automation · 2 lanes" — which folds them away and brings them back, in
+// place of the chevron in the track's header.
+describe('TrackControlSidePanel — the lanes\' heading row', () => {
+  function renderHeading(over: { collapsed?: boolean; shown?: number; onAdd?: (() => void) | null } = {}) {
+    const onToggle = vi.fn();
+    const onAdd = over.onAdd === null ? undefined : (over.onAdd ?? vi.fn());
+    const trackClick = vi.fn();
+    const collapsed = over.collapsed ?? false;
+    const utils = render(
+      <ThemeProvider theme={lightTheme}>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <TrackControlSidePanel
+            trackHeights={[114 + 24 + (collapsed ? 0 : 128), 114]}
+            trackLanes={[{
+              height: 24 + (collapsed ? 0 : 128),
+              heading: { height: 24, count: 2, shown: over.shown ?? 2, collapsed, onToggle, onAdd },
+              rows: collapsed ? [] : [
+                { id: 1, height: 64, content: <div>Volume</div> },
+                { id: 2, height: 64, content: <div>Pan</div> },
+              ],
+            }, undefined]}
+          >
+            <TrackControlPanel trackName="A" trackIndex={0} trackColor="#50a5ff" onClick={trackClick} />
+            <TrackControlPanel trackName="B" trackIndex={1} />
+          </TrackControlSidePanel>
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const heading = () => utils.container.querySelector('[data-track-row-with-lanes="0"] [data-track-lanes-heading]') as HTMLElement;
+    const toggle = () => heading().querySelector('[data-track-lanes-toggle]') as HTMLButtonElement;
+    return { ...utils, onToggle, onAdd, trackClick, heading, toggle };
+  }
+
+  it('is the first row of the lanes, 24px with the 1px seam, above every lane row', () => {
+    const { container, heading } = renderHeading();
+    const stack = container.querySelector('[data-track-row-with-lanes="0"] [data-track-lane-headers]') as HTMLElement;
+    expect(stack.style.height).toBe('152px');
+    expect(stack.firstElementChild).toBe(heading());
+    expect(heading().style.height).toBe('24px');
+    expect(heading().style.paddingTop).toBe('1px');
+    expect(container.querySelectorAll('[data-track-row-with-lanes="0"] [data-track-lane-row]')).toHaveLength(2);
+    // The header keeps the track's own height
+    expect((container.querySelector('[data-track-row-with-lanes="0"] .resizable-panel') as HTMLElement).style.height).toBe('114px');
+  });
+
+  it('names the lanes and their count, and its button says whether they show', () => {
+    const open = renderHeading();
+    expect(open.toggle().textContent).toBe('Automation2 lanes');
+    expect(open.toggle().getAttribute('aria-expanded')).toBe('true');
+    expect(open.toggle().getAttribute('aria-label')).toBe('Hide automation lanes');
+    cleanup();
+    const folded = renderHeading({ collapsed: true });
+    expect(folded.toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(folded.toggle().getAttribute('aria-label')).toBe('Show 2 automation lanes');
+    expect(folded.container.querySelectorAll('[data-track-lane-row]')).toHaveLength(0);
+    cleanup();
+    // One lane hidden from its own menu: the count says so
+    const some = renderHeading({ shown: 1 });
+    expect(some.toggle().textContent).toBe('Automation1 of 2 lanes');
+  });
+
+  it('a click anywhere on the row folds or unfolds — never selecting the track', () => {
+    const { heading, toggle, onToggle, trackClick } = renderHeading();
+    fireEvent.click(toggle());
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    fireEvent.click(heading().querySelector('[data-track-lanes-heading-main]') as HTMLElement);
+    expect(onToggle).toHaveBeenCalledTimes(2);
+    expect(trackClick).not.toHaveBeenCalled();
+  });
+
+  it('its + adds a lane and does not fold; a host with no add draws none', () => {
+    const { heading, onToggle, onAdd } = renderHeading();
+    const add = heading().querySelector('button[aria-label="Add automation lane"]') as HTMLElement;
+    fireEvent.click(add);
+    expect(onAdd).toHaveBeenCalledTimes(1);
+    expect(onToggle).not.toHaveBeenCalled();
+    cleanup();
+    const none = renderHeading({ onAdd: null });
+    expect(none.heading().querySelector('button[aria-label="Add automation lane"]')).toBeNull();
+  });
+
+  it('the cell under the meter strip is empty, and the heading is no lane: it does not drag', () => {
+    const onLaneMove = vi.fn();
+    const { heading } = renderHeading();
+    expect((heading().querySelector('[data-track-lane-strip]') as HTMLElement).childElementCount).toBe(0);
+    expect(heading().hasAttribute('data-track-lane-row')).toBe(false);
+    fireEvent.mouseDown(heading(), { button: 0, clientY: 10 });
+    fireEvent.mouseMove(document, { clientY: 200 });
+    fireEvent.mouseUp(document);
+    expect(onLaneMove).not.toHaveBeenCalled();
+  });
+});
+

@@ -21,8 +21,12 @@ export const AutomationLanesCanvas: React.FC<{
   /** The track's curves, one per parameter */
   automation: TrackAutomation | undefined;
   trackIndex: number;
-  /** Where the lanes start: the track's own height */
+  /** Where the lanes' part of the row starts: the track's own height */
   top: number;
+  /** THE LANES' HEADING ROW (2026-12-16, a trial): the height of the blank
+   *  strip kept level with it — the lanes start under it, and it stays
+   *  while they are folded away (`lanes` undefined). Absent / 0 = none. */
+  headingHeight?: number;
   pixelsPerSecond: number;
   width: number;
   dispatch: React.Dispatch<TracksAction>;
@@ -35,12 +39,36 @@ export const AutomationLanesCanvas: React.FC<{
    *  Appearance preference is on. Absent = none. */
   clips?: readonly Clip[];
   trackColor?: Track['color'];
-}> = ({ lanes, automation, trackIndex, top, pixelsPerSecond, width, dispatch, selected = false, effects, clips, trackColor }) => {
+}> = ({ lanes, automation, trackIndex, top, headingHeight = 0, pixelsPerSecond, width, dispatch, selected = false, effects, clips, trackColor }) => {
+  const { theme } = useTheme();
   const { showLaneGhostClips, clipStyle } = useAppearancePrefs();
   const ghostClips = showLaneGhostClips && clips && clips.length > 0 ? clips : undefined;
-  let y = top;
+  let y = top + headingHeight;
   return (
     <>
+      {headingHeight > 0 && (
+        <div
+          data-automation-lanes-heading=""
+          data-track-index={trackIndex}
+          // Part of the track's row, and not the track's lane: a press
+          // here starts no time selection and parks no playhead
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', top, left: 0, width: '100%', height: headingHeight }}
+        >
+          {/* Blank under the 1px seam, in the track's tone */}
+          <div
+            style={{
+              position: 'absolute',
+              top: AUTOMATION_LANE_SEAM,
+              left: 0,
+              width: '100%',
+              height: headingHeight - AUTOMATION_LANE_SEAM,
+              background: selected ? theme.background.canvas.track.selected : theme.background.canvas.track.idle,
+            }}
+          />
+        </div>
+      )}
       {(lanes ?? []).filter((l) => !l.hidden).map((lane) => {
         const height = lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT;
         const at = y;

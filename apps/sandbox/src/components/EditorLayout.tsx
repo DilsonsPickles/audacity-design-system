@@ -1,4 +1,4 @@
-import { computeGroupLayout, GROUP_END_PAD, FOLDER_ROW_HEIGHT, laneStackHeight } from '@audacity-ui/core';
+import { computeGroupLayout, GROUP_END_PAD, FOLDER_ROW_HEIGHT, laneStackHeight, AUTOMATION_LANES_HEADING_HEIGHT } from '@audacity-ui/core';
 import { LabeledCheckbox } from '@audacity-ui/components';
 import { MasterHeaderSlot, MasterLaneSlot, type MasterVolumeProps } from './master/MasterRowSlots';
 import React from 'react';
@@ -990,7 +990,7 @@ export function EditorLayout(props: EditorLayoutProps) {
           // adds an EMPTY lane; its header picks the parameter
           automation={{
             onAdd: (i) => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: i } }),
-            // Hide / Show automation lanes: the header's chevron as menu items
+            // Hide / Show automation lanes: the lanes' heading row as menu items
             lanes: state.tracks.map((t) => {
               const lanes = t.automationLanes ?? [];
               if (lanes.length === 0) return undefined;
@@ -1015,13 +1015,28 @@ export function EditorLayout(props: EditorLayoutProps) {
           onLaneMoveStart={() => dispatch({ type: 'BEGIN_UNDO_GESTURE' })}
           onLaneMoveEnd={() => dispatch({ type: 'END_UNDO_GESTURE' })}
           trackLanes={state.tracks.map((t, i) => {
-            // Folded away by the header's chevron: no rows, the header alone
-            const shown = t.automationLanesCollapsed ? [] : (t.automationLanes ?? []).filter((l) => !l.hidden);
-            if (shown.length === 0) return undefined;
+            const all = t.automationLanes ?? [];
+            if (all.length === 0 || t.type === 'folder') return undefined;
+            // Folded away: no lane rows, the heading row alone
+            const shown = t.automationLanesCollapsed ? [] : all.filter((l) => !l.hidden);
+            // Folded = the flag, or every lane hidden one by one
+            const collapsed = shown.length === 0;
             // Volume, Pan, then each of this track's effects' parameters
             const options = automationParamOptions(t);
             return {
               height: laneStackHeight(t),
+              // THE LANES' HEADING ROW (2026-12-16, a trial, in place of the
+              // header's chevron): "Automation · 2 lanes" — the whole row
+              // folds the lanes away and brings every one back; its + adds
+              // an empty lane
+              heading: {
+                height: AUTOMATION_LANES_HEADING_HEIGHT,
+                count: all.length,
+                shown: shown.length,
+                collapsed,
+                onToggle: () => dispatch({ type: 'SET_AUTOMATION_LANES_COLLAPSED', payload: { trackIndex: i, collapsed: !collapsed } }),
+                onAdd: () => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: i } }),
+              },
               rows: shown.map((lane, at) => ({
                 id: lane.id,
                 height: lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT,
@@ -1278,17 +1293,10 @@ export function EditorLayout(props: EditorLayoutProps) {
             return (
               <MeteredTrackControlPanel
                 key={track.id}
-                // THE LANES CHEVRON (2026-12-15): a track with automation
-                // lanes folds them away, and brings every one back, from
-                // its header. Folded = the flag, or every lane hidden.
-                automationLanes={track.automationLanes && track.automationLanes.length > 0 ? {
-                  count: track.automationLanes.length,
-                  collapsed: !!track.automationLanesCollapsed || track.automationLanes.every((l) => l.hidden),
-                  onToggle: () => dispatch({
-                    type: 'SET_AUTOMATION_LANES_COLLAPSED',
-                    payload: { trackIndex: index, collapsed: !(track.automationLanesCollapsed || track.automationLanes!.every((l) => l.hidden)) },
-                  }),
-                } : undefined}
+                // No lanes chevron in the header since 2026-12-16 ("I don't
+                // like the folding chevron at the top of the track header"):
+                // the lanes' own heading row folds them, `trackLanes[i].heading`
+                // above. `TrackControlPanel.automationLanes` stays for a revert.
                 trackName={track.name}
                 trackType={trackType}
                 icon={track.icon as any} // justified: Track.icon is a loose string; TrackControlPanel narrows to IconName at render
@@ -1670,6 +1678,8 @@ export function EditorLayout(props: EditorLayoutProps) {
                   id: track.id.toString(),
                   height: effectiveTrackHeight(state.tracks, index, 114),
                   naturalHeight: track.type === 'folder' ? FOLDER_ROW_HEIGHT : (track.height || 114) + laneStackHeight(track),
+                  // The lanes' heading row: a blank cell level with it
+                  lanesHeading: track.type !== 'folder' && (track.automationLanes ?? []).length > 0 ? AUTOMATION_LANES_HEADING_HEIGHT : undefined,
                   lanes: track.type === 'folder' || track.automationLanesCollapsed ? undefined : (track.automationLanes ?? [])
                     .filter((l) => !l.hidden)
                     .map((l) => {

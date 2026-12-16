@@ -20,14 +20,15 @@ describe('automation lanes in the row-height rule', () => {
     { id: 4, clips: [], height: 90, folderId: 3, automationLanes: [{ height: 60 }] },
   ];
 
-  it('a track\'s row is its own height plus its VISIBLE lanes', () => {
-    expect(laneStackHeight(tracks[0])).toBe(100);
-    expect(effectiveRowHeight(tracks, 0, D)).toBe(200);
+  // Since 2026-12-16 the lanes' 24px HEADING ROW is part of it
+  it('a track\'s row is its own height plus its lanes\' heading row and its VISIBLE lanes', () => {
+    expect(laneStackHeight(tracks[0])).toBe(24 + 100);
+    expect(effectiveRowHeight(tracks, 0, D)).toBe(224);
     expect(effectiveRowHeight(tracks, 1, D)).toBe(80);
   });
 
   it('a lane with no height takes the default', () => {
-    expect(laneStackHeight({ automationLanes: [{}] })).toBe(AUTOMATION_LANE_DEFAULT_HEIGHT);
+    expect(laneStackHeight({ automationLanes: [{}] })).toBe(24 + AUTOMATION_LANE_DEFAULT_HEIGHT);
   });
 
   it('a track hidden in a collapsed group takes no room, lanes and all; a folder row has none', () => {
@@ -43,8 +44,9 @@ describe('automation lanes in the row-height rule', () => {
   it('the next track starts under the lanes, and a y in a lane resolves to its track', () => {
     const gap = 2;
     const top = (i: number) => trackIndexToY(i, tracks, 0, gap, D);
-    expect(top(1) - top(0)).toBe(200 + gap);
+    expect(top(1) - top(0)).toBe(224 + gap);
     expect(yToTrackIndex(top(0) + 150, tracks, 0, gap, D)).toBe(0);
+    expect(yToTrackIndex(top(0) + 110, tracks, 0, gap, D)).toBe(0);
     expect(yToTrackIndex(top(1) + 10, tracks, 0, gap, D)).toBe(1);
   });
 });

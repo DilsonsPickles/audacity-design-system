@@ -13,6 +13,41 @@ import { AutomationLanesCanvas } from '../AutomationLaneCanvas';
 
 afterEach(cleanup);
 
+// 2026-12-16, the lanes' HEADING ROW (a trial): the canvas keeps a blank
+// strip level with it, and the lanes start under it
+describe('the lanes\' heading strip in the canvas', () => {
+  const draw = (lanes: { id: number; param?: 'volume' }[] | undefined) => render(
+    <PreferencesProvider><ThemeProvider>
+      <AutomationLanesCanvas lanes={lanes} headingHeight={24} automation={undefined} trackIndex={2} top={114} pixelsPerSecond={100} width={1000} dispatch={vi.fn()} />
+    </ThemeProvider></PreferencesProvider>,
+  );
+
+  it('is a blank strip at the track\'s foot, with the lane\'s seam, and the lanes start under it', () => {
+    const { container } = draw([{ id: 1, param: 'volume' }, { id: 2 }]);
+    const strip = container.querySelector('[data-automation-lanes-heading]') as HTMLElement;
+    expect([strip.style.top, strip.style.height]).toEqual(['114px', '24px']);
+    expect(strip.getAttribute('data-track-index')).toBe('2');
+    const body = strip.firstElementChild as HTMLElement;
+    expect([body.style.top, body.style.height]).toEqual(['1px', '23px']);
+    expect(body.childElementCount).toBe(0);
+    const lanes = Array.from(container.querySelectorAll('[data-automation-lane]')) as HTMLElement[];
+    expect(lanes.map((l) => l.style.top)).toEqual(['138px', '202px']);
+  });
+
+  it('stays when the lanes are folded away, and is not there without a heading', () => {
+    const folded = draw(undefined);
+    expect(folded.container.querySelector('[data-automation-lanes-heading]')).not.toBeNull();
+    expect(folded.container.querySelector('[data-automation-lane]')).toBeNull();
+    cleanup();
+    const { container } = render(
+      <PreferencesProvider><ThemeProvider>
+        <AutomationLanesCanvas lanes={[{ id: 1 }]} automation={undefined} trackIndex={0} top={114} pixelsPerSecond={100} width={1000} dispatch={vi.fn()} />
+      </ThemeProvider></PreferencesProvider>,
+    );
+    expect(container.querySelector('[data-automation-lanes-heading]')).toBeNull();
+  });
+});
+
 describe('a track\'s lanes in the canvas', () => {
   it('each lane keeps its 1px seam at its top and draws its body under it, with no border', () => {
     const { container } = render(
