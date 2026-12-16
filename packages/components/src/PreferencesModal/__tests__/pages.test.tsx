@@ -1,9 +1,9 @@
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, fireEvent } from '@testing-library/react';
 import { afterEach, describe, it, expect } from 'vitest';
 import { ThemeProvider } from '../../ThemeProvider/ThemeProvider';
 import { AccessibilityProfileProvider } from '../../contexts/AccessibilityProfileContext';
-import { PreferencesProvider } from '../../contexts/PreferencesContext';
+import { PreferencesProvider, useAppearancePrefs } from '../../contexts/PreferencesContext';
 import { EditingPage } from '../pages/EditingPage';
 import { ShortcutsPage } from '../pages/ShortcutsPage';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
@@ -72,6 +72,22 @@ describe('preferences pages render', () => {
       </Providers>
     );
     expect(container.querySelector('.preferences-page')).toBeTruthy();
+  });
+
+  // 2026-12-16, "a ghost clip on each lane… Perhaps it can be a toggle in settings?"
+  it('AppearancePage has the automation lanes\' ghost clips switch: on by default, and it turns the preference off', () => {
+    const Reading = () => <span data-reading>{String(useAppearancePrefs().showLaneGhostClips)}</span>;
+    const { container, getByLabelText } = render(
+      <Providers>
+        <AppearancePage />
+        <Reading />
+      </Providers>
+    );
+    const box = getByLabelText('Show clips behind automation lanes');
+    expect(box.getAttribute('aria-checked')).toBe('true');
+    expect(container.querySelector('[data-reading]')?.textContent).toBe('true');
+    fireEvent.click(box);
+    expect(container.querySelector('[data-reading]')?.textContent).toBe('false');
   });
 
   it('PluginsPage renders', () => {

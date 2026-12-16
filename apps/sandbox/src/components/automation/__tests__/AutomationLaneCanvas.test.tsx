@@ -93,5 +93,70 @@ describe('a track\'s lanes in the canvas', () => {
     expect(strokes).toEqual([lightTheme.audio.clip.red.header, lightTheme.audio.envelope.line]);
     expect(container.querySelector('[data-automation-lane]')?.getAttribute('data-lane-colour')).toBe('red');
   });
+
+  // 2026-12-16, "can we try adding a ghost clip on each lane so that the User
+  // has a reference to the audio? Perhaps it can be a toggle in settings?"
+  describe('ghost clips', () => {
+    const clips = [
+      { id: 7, name: 'Take', start: 1, duration: 2, waveform: [0, 0.5, -0.5], envelopePoints: [] },
+      { id: 8, name: 'Take 2', start: 4, duration: 1, waveform: [0, 0.2], envelopePoints: [], ownColor: 'red' as const },
+    ];
+    const draw = () => render(
+      <PreferencesProvider><ThemeProvider>
+        <AutomationLanesCanvas
+          lanes={[{ id: 1, param: 'volume' }, { id: 2 }, { id: 3, param: 'pan', height: 100 }]}
+          automation={undefined}
+          trackIndex={0}
+          top={114}
+          pixelsPerSecond={100}
+          width={1000}
+          dispatch={vi.fn()}
+          clips={clips}
+          trackColor="violet"
+        />
+      </ThemeProvider></PreferencesProvider>,
+    );
+    afterEach(() => localStorage.clear());
+
+    it('every lane — an empty one too — draws the track\'s clips behind its line, where the line\'s time is, as tall as its body', () => {
+      const { container } = draw();
+      const lanes = Array.from(container.querySelectorAll('[data-automation-lane]')) as HTMLElement[];
+      for (const lane of lanes) {
+        const ghosts = Array.from(lane.querySelectorAll<HTMLElement>('[data-lane-clip-ghost]'));
+        expect(ghosts.map((g) => g.getAttribute('data-lane-clip-ghost'))).toEqual(['7', '8']);
+        expect(ghosts.map((g) => g.querySelector('.clip-body')?.getAttribute('data-color'))).toEqual(['violet', 'red']);
+        // The line's own origin: the content's left offset
+        expect((lane.querySelector('[data-lane-ghosts]') as HTMLElement).style.left).toBe('12px');
+      }
+      expect((lanes[0].querySelector('[data-lane-clip-ghost]') as HTMLElement).style.height).toBe('63px');
+      expect((lanes[2].querySelector('[data-lane-clip-ghost]') as HTMLElement).style.height).toBe('99px');
+      // Behind the line: before it in the body
+      const body = lanes[0].querySelector('[data-automation-lane-body]') as HTMLElement;
+      expect(body.firstElementChild?.hasAttribute('data-lane-ghosts')).toBe(true);
+      expect(body.querySelector('[data-automation-lane-editor]')).toBeTruthy();
+    });
+
+    it('with the preference off there are none', () => {
+      localStorage.setItem('audacity-preferences', JSON.stringify({ showLaneGhostClips: false }));
+      const { container } = draw();
+      expect(container.querySelector('[data-lane-clip-ghost]')).toBeNull();
+      expect(container.querySelectorAll('[data-automation-lane]')).toHaveLength(3);
+    });
+
+    it('in the classic clip style the ghosts are classic clips too', () => {
+      localStorage.setItem('audacity-preferences', JSON.stringify({ clipStyle: 'classic' }));
+      const { container } = draw();
+      expect(container.querySelector('[data-lane-clip-ghost] .clip-body')?.getAttribute('data-color')).toBe('classic');
+    });
+
+    it('a host that passes no clips draws none', () => {
+      const { container } = render(
+        <PreferencesProvider><ThemeProvider>
+          <AutomationLanesCanvas lanes={[{ id: 1, param: 'volume' }]} automation={undefined} trackIndex={0} top={114} pixelsPerSecond={100} width={1000} dispatch={vi.fn()} />
+        </ThemeProvider></PreferencesProvider>,
+      );
+      expect(container.querySelector('[data-lane-ghosts]')).toBeNull();
+    });
+  });
 });
 

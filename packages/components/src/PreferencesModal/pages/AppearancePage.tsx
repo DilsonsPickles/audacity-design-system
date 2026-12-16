@@ -1,4 +1,5 @@
 import { LabeledRadio } from '../../LabeledRadio';
+import { LabeledCheckbox } from '../../LabeledCheckbox';
 import { Dropdown, DropdownOption } from '../../Dropdown';
 import { usePreferences } from '../../contexts/PreferencesContext';
 
@@ -62,6 +63,17 @@ export function AppearancePage() {
             value="classic"
           />
         </div>
+      </div>
+
+      {/* GHOST CLIPS (2026-12-16): the track's clips drawn faint behind each
+          automation lane's line, a reference to the audio while drawing it */}
+      <div className="preferences-page__section">
+        <h3 className="preferences-page__section-title">Automation lanes</h3>
+        <LabeledCheckbox
+          label="Show clips behind automation lanes"
+          checked={preferences.showLaneGhostClips}
+          onChange={(checked) => updatePreference('showLaneGhostClips', checked)}
+        />
       </div>
 
       <div className="preferences-page__section">

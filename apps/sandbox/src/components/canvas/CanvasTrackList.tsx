@@ -1278,6 +1278,9 @@ const CanvasTrack = React.memo(function CanvasTrack({
         dispatch={dispatch}
         selected={isSelected}
         effects={track.effects}
+        // Ghost clips behind each lane's line (the Appearance preference)
+        clips={track.clips}
+        trackColor={track.color}
       />
     </div>
   );

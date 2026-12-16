@@ -33,6 +33,11 @@ export interface PreferencesState {
   // Appearance
   theme: 'light' | 'dark';
   clipStyle: 'classic' | 'colourful';
+  /** GHOST CLIPS IN AUTOMATION LANES (2026-12-16, "a ghost clip on each
+   *  lane so that the User has a reference to the audio… a toggle in
+   *  settings"): each of a track's clips drawn again, faint, behind every
+   *  automation lane's line. On by default. */
+  showLaneGhostClips: boolean;
   /** Label track text size in POINTS. Every label metric (strap, row
    *  stride) scales from it — see apps/sandbox/src/utils/labelLayout.ts
    *  getLabelMetrics. Renamed from labelTextSize (2026-09-15) so the
@@ -203,6 +208,7 @@ const defaultPreferences: PreferencesState = {
   // Appearance
   theme: 'light',
   clipStyle: 'colourful',
+  showLaneGhostClips: true,
   labelTextSizePt: 9,
   trackPanelWidth: 280,
   leftDockWidth: 240,
@@ -322,6 +328,7 @@ const GeneralPrefsContext = createContext<GeneralPrefsValue | undefined>(undefin
 export interface AppearancePrefsValue {
   theme: PreferencesState['theme'];
   clipStyle: PreferencesState['clipStyle'];
+  showLaneGhostClips: PreferencesState['showLaneGhostClips'];
   labelTextSizePt: PreferencesState['labelTextSizePt'];
   trackPanelWidth: PreferencesState['trackPanelWidth'];
   leftDockWidth: PreferencesState['leftDockWidth'];
@@ -399,13 +406,14 @@ export function PreferencesProvider({ children }: PreferencesProviderProps) {
     () => ({
       theme: preferences.theme,
       clipStyle: preferences.clipStyle,
+      showLaneGhostClips: preferences.showLaneGhostClips,
       labelTextSizePt: preferences.labelTextSizePt,
       trackPanelWidth: preferences.trackPanelWidth,
       leftDockWidth: preferences.leftDockWidth,
       rightDockWidth: preferences.rightDockWidth,
       updatePreference,
     }),
-    [preferences.theme, preferences.clipStyle, preferences.labelTextSizePt, preferences.trackPanelWidth, preferences.leftDockWidth, preferences.rightDockWidth, updatePreference]
+    [preferences.theme, preferences.clipStyle, preferences.showLaneGhostClips, preferences.labelTextSizePt, preferences.trackPanelWidth, preferences.leftDockWidth, preferences.rightDockWidth, updatePreference]
   );
 
   const editingBehaviorValue = useMemo<EditingBehaviorPrefsValue>(

@@ -1,8 +1,9 @@
 import React, { useCallback } from 'react';
-import { useTheme } from '@audacity-ui/components';
+import { useTheme, useAppearancePrefs, CLIP_CONTENT_OFFSET } from '@audacity-ui/components';
 import { AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
 import { AUTOMATION_LANE_DEFAULT_HEIGHT, laneParamInfo, type AutomationLane, type AutomationPoint, type LaneEffect, type LaneParamInfo, type TrackAutomation } from '../../utils/automationLanes';
-import type { TracksAction } from '../../contexts/TracksContext';
+import type { Clip, Track, TracksAction } from '../../contexts/TracksContext';
+import { LaneClipGhosts } from './LaneClipGhosts';
 import { AutomationLaneLine } from './AutomationLaneLine';
 
 /**
@@ -28,7 +29,14 @@ export const AutomationLanesCanvas: React.FC<{
   selected?: boolean;
   /** The track's effects: a lane can show one of their parameters */
   effects?: ReadonlyArray<LaneEffect>;
-}> = ({ lanes, automation, trackIndex, top, pixelsPerSecond, width, dispatch, selected = false, effects }) => {
+  /** GHOST CLIPS (2026-12-16): the track's clips, drawn again, faint,
+   *  behind every lane's line — a reference to the audio — while the
+   *  Appearance preference is on. Absent = none. */
+  clips?: readonly Clip[];
+  trackColor?: Track['color'];
+}> = ({ lanes, automation, trackIndex, top, pixelsPerSecond, width, dispatch, selected = false, effects, clips, trackColor }) => {
+  const { showLaneGhostClips, clipStyle } = useAppearancePrefs();
+  const ghostClips = showLaneGhostClips && clips && clips.length > 0 ? clips : undefined;
   let y = top;
   return (
     <>
@@ -51,6 +59,9 @@ export const AutomationLanesCanvas: React.FC<{
             width={width}
             dispatch={dispatch}
             selected={selected}
+            ghostClips={ghostClips}
+            trackColor={trackColor}
+            classic={clipStyle === 'classic'}
           />
         );
       })}
@@ -72,7 +83,10 @@ const AutomationLaneCanvas: React.FC<{
   width: number;
   dispatch: React.Dispatch<TracksAction>;
   selected: boolean;
-}> = ({ lane, info, points, trackIndex, top, height, pixelsPerSecond, width, dispatch, selected }) => {
+  ghostClips?: readonly Clip[];
+  trackColor?: Track['color'];
+  classic: boolean;
+}> = ({ lane, info, points, trackIndex, top, height, pixelsPerSecond, width, dispatch, selected, ghostClips, trackColor, classic }) => {
   const { theme } = useTheme();
   // Stable: the envelope layer binds its document listeners on it
   const param = info ? lane.param : undefined;
@@ -104,6 +118,16 @@ const AutomationLaneCanvas: React.FC<{
           background: selected ? theme.background.canvas.track.selected : theme.background.canvas.track.idle,
         }}
       >
+        {/* GHOST CLIPS: first, so the line and its points are drawn over
+            them; at the line's own origin, the content's left offset */}
+        {ghostClips && (
+          <div
+            data-lane-ghosts=""
+            style={{ position: 'absolute', top: 0, left: CLIP_CONTENT_OFFSET, width, height: height - AUTOMATION_LANE_SEAM, pointerEvents: 'none', overflow: 'hidden' }}
+          >
+            <LaneClipGhosts clips={ghostClips} trackColor={trackColor} classic={classic} pixelsPerSecond={pixelsPerSecond} height={height - AUTOMATION_LANE_SEAM} />
+          </div>
+        )}
         {/* An empty lane draws nothing until its header gives it a parameter */}
         {param && (
           <AutomationLaneLine
