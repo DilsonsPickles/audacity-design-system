@@ -321,3 +321,18 @@ body[data-rail-resize], body[data-rail-resize] * { cursor: ew-resize !important;
 [data-toolbar-buttons='figma'] .toolbar-dock--islands.toolbar-dock--vertical .toolbar-dock__grip,
 [data-toolbar-buttons='figma'] .toolbar-dock--islands.toolbar-dock--vertical .toolbar-dock__grip:not(.toolbar-dock__grip--leading) { border-radius: 9px 9px 0 0; }
 [data-toolbar-buttons='figma'] .toolbar-dock--islands :is(.tool-button, .transport-button, .toggle-tool-button) { border-radius: 6px; }
+
+/* AN AUTOMATION LANE'S GRIP (2026-12-16): left of its dropdown — the
+   toolbar groups' measure, the dots at 55% at rest and full under the
+   pointer or while the row is in hand */
+.automation-lane-grip {
+  opacity: 0.55;
+  transition: opacity 0.06s;
+}
+.automation-lane-grip:hover,
+[data-lane-dragging] .automation-lane-grip {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .automation-lane-grip { transition: none; }
+}

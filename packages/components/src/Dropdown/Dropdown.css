@@ -108,12 +108,13 @@
   transition: background-color 0.15s ease;
 }
 
-/* Hover state - also shows keyboard navigation focus */
+/* Hover state - also the row the arrow keys are on. THE TONE ALONE
+   (2026-12-16, "PLEASE remove that blue focus outline that appears on hover
+   on the dropdown component": a 2px focus-blue outline was drawn round the
+   row under the pointer, which read as keyboard focus). */
 .dropdown__option:hover,
 .dropdown__option--hover {
   background-color: var(--dropdown-option-hover-bg);
-  outline: 2px solid var(--dropdown-option-hover-outline);
-  outline-offset: -2px;
 }
 
 /* Selected state */

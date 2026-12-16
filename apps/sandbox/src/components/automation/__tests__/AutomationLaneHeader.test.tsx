@@ -147,6 +147,32 @@ describe('an automation lane\'s header (2026-12-15)', () => {
     expect(rows[1].getAttribute('aria-label')).toBe('Pan, automated');
   });
 
+  // 2026-12-16, "Drag should happen in empty space. OR in grip icon that I'd
+  // like you to place to the left of dropdown"
+  describe('the grip', () => {
+    it('leads the row, left of the dropdown; a picture, not a control', () => {
+      const { container } = header();
+      const row = container.querySelector('[data-automation-lane-header] > div') as HTMLElement;
+      const grip = row.firstElementChild as HTMLElement;
+      expect(grip.hasAttribute('data-track-lane-grip')).toBe(true);
+      expect(grip.getAttribute('aria-hidden')).toBe('true');
+      expect(grip.nextElementSibling?.hasAttribute('data-automation-lane-param')).toBe(true);
+      expect(grip.closest('button, [role="button"]')).toBeNull();
+    });
+
+    it('a press on the grip, or on the header\'s bare space, reaches the row — which is what drags', () => {
+      const onMouseDown = vi.fn();
+      const { container } = wrap(
+        <div onMouseDown={onMouseDown}>
+          <AutomationLaneHeader param="volume" onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()} />
+        </div>,
+      );
+      fireEvent.mouseDown(container.querySelector('[data-track-lane-grip]') as HTMLElement);
+      fireEvent.mouseDown(container.querySelector('[data-automation-lane-header]') as HTMLElement);
+      expect(onMouseDown).toHaveBeenCalledTimes(2);
+    });
+  });
+
   describe('Line color in the lane\'s menu', () => {
     const openColours = (props: Partial<React.ComponentProps<typeof AutomationLaneHeader>> = {}) => {
       const onColorChange = vi.fn();

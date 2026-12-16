@@ -401,7 +401,6 @@ export const Dropdown: React.FC<DropdownProps> = ({
     '--dropdown-menu-bg': controlBg,
     '--dropdown-menu-shadow': '0px 10px 30px 0px rgba(20, 21, 26, 0.3)',
     '--dropdown-option-hover-bg': theme.background.surface.hover,
-    '--dropdown-option-hover-outline': theme.border.focus,
     '--dropdown-pip': theme.accent.primary,
     ...(width ? { width } : {}),
   } as React.CSSProperties;
@@ -411,7 +410,6 @@ export const Dropdown: React.FC<DropdownProps> = ({
     '--dropdown-border': theme.border.input.idle,
     '--dropdown-text': theme.foreground.text.primary,
     '--dropdown-option-hover-bg': theme.background.surface.hover,
-    '--dropdown-option-hover-outline': theme.border.focus,
     '--dropdown-pip': theme.accent.primary,
   } as React.CSSProperties;
 

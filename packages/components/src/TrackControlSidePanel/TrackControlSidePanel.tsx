@@ -150,8 +150,9 @@ export interface TrackControlSidePanelProps {
 
   /**
    * LANES REORDER BY A DRAG (2026-12-15, "I should be able to reorder the
-   * automation lanes"): a press on a lane row's BARE SPACE (never one of
-   * its controls, nor its resize edge) that travels 4px takes the row in
+   * automation lanes"): a press on a lane row's BARE SPACE — its main
+   * cell, the host's grip in it included; never one of its controls, its
+   * resize edge, nor the cell under the meter strip — that travels 4px takes the row in
    * hand; the order then FOLLOWS THE POINTER LIVE — past a neighbour's
    * middle the lane lands on its far side — within its own track.
    * `onLaneMove(trackIndex, laneId, beforeLaneId)` asks for each step
@@ -725,7 +726,11 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
     const row = e.currentTarget;
     const target = e.target as HTMLElement;
     if (!row.contains(target)) return;
-    if (target.closest(`${LANE_CONTROLS}, [data-track-lane-resize]`)) return;
+    // Never from a control, the resize edge, or THE CELL UNDER THE METER
+    // STRIP (2026-12-16, "I don't want to drag the lane using the empty
+    // meter space… Drag should happen in empty space. OR in grip icon"):
+    // that cell is the absence of the meter, not a handle
+    if (target.closest(`${LANE_CONTROLS}, [data-track-lane-resize], [data-track-lane-strip]`)) return;
     const stack = row.parentElement;
     const rowsNow = () => (stack ? Array.from(stack.children).filter((c): c is HTMLElement => c instanceof HTMLElement && c.hasAttribute('data-track-lane-row')) : []);
     if (rowsNow().length < 2) return;
@@ -1151,10 +1156,11 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
                     >
                       {row.content}
                     </div>
-                    {/* The cell under the meter strip stays EMPTY (2026-12-16, "I
-                        don't like grippers… we're misappropriating that gap
+                    {/* The cell under the meter strip stays EMPTY and is no
+                        handle (2026-12-16, "we're misappropriating that gap
                         left by the absence of the track meter. I don't want
-                        to fill it" — a grip stood here for a day) */}
+                        to fill it" — a grip stood here for a day; the grip
+                        is the host's, left of its dropdown) */}
                     <div data-track-lane-strip="" className="track-control-side-panel__lane-strip" />
                     {onLaneResize && (
                       <div

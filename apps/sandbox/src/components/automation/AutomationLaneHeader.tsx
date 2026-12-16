@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ContextMenu, ContextMenuItem, Dropdown, GhostButton, useTheme } from '@audacity-ui/components';
+import { ContextMenu, ContextMenuItem, Dropdown, GhostButton, Icon, useTheme } from '@audacity-ui/components';
 import { AUTOMATION_PARAMS, LANE_COLOURS, optionLabelOf, type AutomationParam, type AutomationParamOption, type LaneColour } from '../../utils/automationLanes';
 
 /** A track with no list of its own: Volume and Pan */
@@ -67,10 +67,12 @@ export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
       role="group"
       aria-label={label ? `${label} automation` : 'Empty automation lane'}
       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); }}
-      // A press never starts anything above the row; a CLICK is let through —
-      // on the row's bare space it selects the track (the row is part of
-      // the track's header, TrackControlSidePanel)
-      onMouseDown={(e) => e.stopPropagation()}
+      // Presses and clicks are let through to the row (TrackControlSidePanel):
+      // a press on bare space or the grip is the row's reorder drag, a click
+      // there selects the track. (Until 2026-12-16 the press was stopped
+      // here, so the only place a lane dragged from was the cell under the
+      // meter strip — "I don't want to drag the lane using the empty meter
+      // space… Drag should happen in empty space. OR in grip icon".)
       style={{
         boxSizing: 'border-box',
         height: '100%',
@@ -82,6 +84,17 @@ export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, width: '100%', height: 24 }}>
+        {/* THE GRIP (2026-12-16, "grip icon that I'd like you to place to the
+            left of dropdown"): the app's gripper, leading the row. A picture
+            of the row's own drag, not a control — the press is the row's. */}
+        <span
+          data-track-lane-grip=""
+          aria-hidden="true"
+          className="automation-lane-grip"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 16, height: 24, flex: 'none', cursor: 'grab', color: theme.foreground.icon.primary }}
+        >
+          <Icon name="gripper" size={16} />
+        </span>
         <div data-automation-lane-param="" style={{ flex: '1 1 0', minWidth: 0 }}>
           <Dropdown
             size="small"

@@ -158,7 +158,7 @@ describe('TrackControlSidePanel — a lane row drags to reorder', () => {
           }}
           onLaneMoveStart={handlers.onLaneMoveStart}
           onLaneMoveEnd={handlers.onLaneMoveEnd}
-          trackLanes={[{ height: rows.reduce((n, r) => n + r.height, 0), rows: rows.map((r) => ({ id: r.id, height: r.height, content: <div>lane {r.id}<button data-test-lane-button>menu</button></div> })) }]}
+          trackLanes={[{ height: rows.reduce((n, r) => n + r.height, 0), rows: rows.map((r) => ({ id: r.id, height: r.height, content: <div><span data-test-lane-grip aria-hidden="true">::</span>lane {r.id}<button data-test-lane-button>menu</button></div> })) }]}
         >
           <TrackControlPanel trackName="A" trackIndex={0} trackType="mono" onClick={handlers.onClick} />
         </TrackControlSidePanel>
@@ -245,17 +245,31 @@ describe('TrackControlSidePanel — a lane row drags to reorder', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  // 2026-12-16: a grip stood in the cell under the meter strip for a day —
-  // "I don't like grippers… I don't want to fill it"
-  it('the cell under the meter strip is empty: no grip; the row\'s bare space is the drag', () => {
-    const { container, onLaneMove, order } = setup(three);
-    expect(container.querySelector('[data-track-lane-grip]')).toBeNull();
+  // 2026-12-16: "I don't want to drag the lane using the empty meter space…
+  // Drag should happen in empty space. OR in grip icon" — the cell under
+  // the meter strip is empty AND is not a handle
+  it('the cell under the meter strip is empty and starts no drag; the main cell\'s bare space does', () => {
+    const { container, onLaneMove, order, main } = setup(three);
     const strips = Array.from(container.querySelectorAll('[data-track-lane-row] [data-track-lane-strip]')) as HTMLElement[];
     expect(strips.map((s) => s.childElementCount)).toEqual([0, 0, 0]);
     fireEvent.mouseDown(strips[0], { button: 0, clientY: 230 });
     fireEvent.mouseMove(document, { clientY: 300 });
+    fireEvent.mouseUp(document);
+    expect(onLaneMove).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-lane-dragging]')).toBeNull();
+    fireEvent.mouseDown(main(1), { button: 0, clientY: 230 });
+    fireEvent.mouseMove(document, { clientY: 300 });
     expect(onLaneMove).toHaveBeenLastCalledWith(0, 1, 3);
     expect(order()).toEqual([2, 1, 3]);
+    fireEvent.mouseUp(document);
+  });
+
+  it('a press on something the host drew in the row that is not a control — its grip — drags too', () => {
+    const { container, onLaneMove } = setup(three);
+    const grip = container.querySelector('[data-track-lane-row] [data-test-lane-grip]') as HTMLElement;
+    fireEvent.mouseDown(grip, { button: 0, clientY: 230 });
+    fireEvent.mouseMove(document, { clientY: 300 });
+    expect(onLaneMove).toHaveBeenLastCalledWith(0, 1, 3);
     fireEvent.mouseUp(document);
   });
 

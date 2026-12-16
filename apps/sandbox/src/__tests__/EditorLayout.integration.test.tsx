@@ -3197,6 +3197,26 @@ describe('reordering a track\'s automation lanes (2026-12-15)', () => {
     await waitFor(() => expect(orders(container)).toEqual(all(['pan', 'volume', 'empty'], ['pan', 'db', 'none'])));
   });
 
+  // 2026-12-16, "I don't want to drag the lane using the empty meter space…
+  // Drag should happen in empty space. OR in grip icon that I'd like you to
+  // place to the left of dropdown"
+  it('a lane drags by the grip left of its dropdown, and never by the cell under the meter strip', async () => {
+    const container = await setup();
+    const row = () => container.querySelector('[data-track-row-with-lanes="0"] [data-track-lane-row]') as HTMLElement;
+    const grip = row().querySelector('[data-track-lane-grip]') as HTMLElement;
+    expect(grip.nextElementSibling?.hasAttribute('data-automation-lane-param')).toBe(true);
+    // The meter cell: no drag
+    fireEvent.mouseDown(row().querySelector('[data-track-lane-strip]') as HTMLElement, { button: 0, clientY: 10 });
+    fireEvent.mouseMove(document, { clientY: 300 });
+    fireEvent.mouseUp(document);
+    expect(orders(container).header).toEqual(['volume', 'pan', 'empty']);
+    // The grip: the lane goes where the pointer is (jsdom: past every row)
+    fireEvent.mouseDown(grip, { button: 0, clientY: 10 });
+    fireEvent.mouseMove(document, { clientY: 300 });
+    fireEvent.mouseUp(document);
+    await waitFor(() => expect(orders(container)).toEqual(all(['pan', 'empty', 'volume'], ['pan', 'none', 'db'])));
+  });
+
   it('dragging a lane\'s row reorders it in all three columns, and undo puts it back', async () => {
     const container = await setup();
     const row = container.querySelector('[data-track-row-with-lanes="0"] [data-track-lane-row] [data-track-lane-main]') as HTMLElement;
