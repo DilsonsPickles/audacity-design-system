@@ -16,11 +16,10 @@ const item = (label: string) =>
 
 describe('an automation lane\'s header (2026-12-15)', () => {
   const header = () => {
-    const onHide = vi.fn();
     const onRemove = vi.fn();
     const onParamChange = vi.fn();
-    const utils = wrap(<AutomationLaneHeader param="volume" onHide={onHide} onRemove={onRemove} onParamChange={onParamChange} />);
-    return { ...utils, onHide, onRemove, onParamChange };
+    const utils = wrap(<AutomationLaneHeader param="volume" onRemove={onRemove} onParamChange={onParamChange} />);
+    return { ...utils, onRemove, onParamChange };
   };
 
   it('names its parameter and carries no track index', () => {
@@ -30,12 +29,12 @@ describe('an automation lane\'s header (2026-12-15)', () => {
     expect(container.querySelector('[data-track-panel-index]')).toBeNull();
   });
 
-  it('its menu hides the lane or removes it', () => {
-    const { container, onHide, onRemove } = header();
+  // 2026-12-16, "Can we remove the 'hide' option?": a lane is removed, or
+  // the track's lanes are folded away together — no lane hides on its own
+  it('its menu removes the lane, and has no Hide lane', () => {
+    const { container, onRemove } = header();
     fireEvent.click(container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
-    fireEvent.click(item('Hide lane'));
-    expect(onHide).toHaveBeenCalled();
-    fireEvent.click(container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
+    expect(Array.from(document.querySelectorAll('.context-menu-item-label')).map((el) => el.textContent)).not.toContain('Hide lane');
     fireEvent.click(item('Remove lane'));
     expect(onRemove).toHaveBeenCalled();
   });
@@ -52,7 +51,7 @@ describe('an automation lane\'s header (2026-12-15)', () => {
 
   it('an empty lane\'s Dropdown asks for its parameter', () => {
     const onParamChange = vi.fn();
-    const { container } = wrap(<AutomationLaneHeader onHide={vi.fn()} onRemove={vi.fn()} onParamChange={onParamChange} />);
+    const { container } = wrap(<AutomationLaneHeader onRemove={vi.fn()} onParamChange={onParamChange} />);
     expect(container.querySelector('[data-automation-lane-header="empty"]')).not.toBeNull();
     expect(trigger(container).textContent).toContain('Choose parameter');
     fireEvent.click(trigger(container));
@@ -71,7 +70,7 @@ describe('an automation lane\'s header (2026-12-15)', () => {
           { value: 'volume', label: 'Volume' }, { value: 'pan', label: 'Pan' },
           { value: 'fx:1', label: 'Reverb', children: [{ value: 'fx:1:decay', label: 'Decay' }, { value: 'fx:1:wet', label: 'Wet/Dry' }] },
         ]}
-        onHide={vi.fn()} onRemove={vi.fn()} onParamChange={onParamChange}
+        onRemove={vi.fn()} onParamChange={onParamChange}
       />,
     );
     const trigger = container.querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement;
@@ -89,7 +88,7 @@ describe('an automation lane\'s header (2026-12-15)', () => {
 
   it('a parameter its track no longer offers (the effect is gone) reads as an empty lane', () => {
     const { container } = wrap(
-      <AutomationLaneHeader param="fx:9:wet" options={[{ value: 'volume', label: 'Volume' }]} onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()} />,
+      <AutomationLaneHeader param="fx:9:wet" options={[{ value: 'volume', label: 'Volume' }]} onRemove={vi.fn()} onParamChange={vi.fn()} />,
     );
     expect(container.querySelector('[data-automation-lane-header]')?.getAttribute('data-automation-lane-header')).toBe('empty');
     expect((container.querySelector('[data-automation-lane-param] .dropdown button') as HTMLElement).textContent).toContain('Choose parameter');
@@ -100,16 +99,16 @@ describe('an automation lane\'s header (2026-12-15)', () => {
   // action in the 3 dot menu as well as right clicking in the automation lane"
   describe('Clear envelope points in the lane\'s menu', () => {
     const open = (props: { hasPoints?: boolean; onClearPoints?: () => void }) => {
-      const utils = wrap(<AutomationLaneHeader param="volume" onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()} {...props} />);
+      const utils = wrap(<AutomationLaneHeader param="volume" onRemove={vi.fn()} onParamChange={vi.fn()} {...props} />);
       fireEvent.click(utils.container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
       return utils;
     };
     const labels = () => Array.from(document.querySelectorAll('.context-menu-item-label')).map((l) => l.textContent);
 
-    it('a lane with points offers it, after Hide and Remove, and it clears', () => {
+    it('a lane with points offers it, after Remove, and it clears', () => {
       const onClearPoints = vi.fn();
       open({ hasPoints: true, onClearPoints });
-      expect(labels().slice(0, 3)).toEqual(['Hide lane', 'Remove lane', 'Clear envelope points']);
+      expect(labels().slice(0, 2)).toEqual(['Remove lane', 'Clear envelope points']);
       fireEvent.click(item('Clear envelope points'));
       expect(onClearPoints).toHaveBeenCalledTimes(1);
       expect(document.querySelector('.context-menu-item')).toBeNull();
@@ -132,17 +131,17 @@ describe('an automation lane\'s header (2026-12-15)', () => {
   // 2026-12-15, "I should be able to reorder the automation lanes"
   describe('Move lane up / down in the lane\'s menu', () => {
     const open = (move?: { up?: () => void; down?: () => void }) => {
-      const utils = wrap(<AutomationLaneHeader param="volume" onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()} move={move} />);
+      const utils = wrap(<AutomationLaneHeader param="volume" onRemove={vi.fn()} onParamChange={vi.fn()} move={move} />);
       fireEvent.click(utils.container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
       return utils;
     };
     const labels = () => Array.from(document.querySelectorAll('.context-menu-item-label')).map((l) => l.textContent);
 
-    it('a lane that can move both ways offers both, after Hide and Remove, and each moves it', () => {
+    it('a lane that can move both ways offers both, after Remove, and each moves it', () => {
       const up = vi.fn();
       const down = vi.fn();
       open({ up, down });
-      expect(labels().slice(0, 4)).toEqual(['Hide lane', 'Remove lane', 'Move lane up', 'Move lane down']);
+      expect(labels().slice(0, 3)).toEqual(['Remove lane', 'Move lane up', 'Move lane down']);
       fireEvent.click(item('Move lane up'));
       expect(up).toHaveBeenCalledTimes(1);
       expect(document.querySelector('.context-menu-item')).toBeNull();
@@ -171,7 +170,7 @@ describe('an automation lane\'s header (2026-12-15)', () => {
           { value: 'pan', label: 'Pan', marked: true },
           { value: 'fx:1', label: 'Reverb', children: [{ value: 'fx:1:decay', label: 'Decay' }, { value: 'fx:1:wet', label: 'Wet/Dry', marked: true }] },
         ]}
-        onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()}
+        onRemove={vi.fn()} onParamChange={vi.fn()}
       />,
     );
     fireEvent.click(trigger(container));
@@ -197,7 +196,7 @@ describe('an automation lane\'s header (2026-12-15)', () => {
       const onMouseDown = vi.fn();
       const { container } = wrap(
         <div onMouseDown={onMouseDown}>
-          <AutomationLaneHeader param="volume" onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()} />
+          <AutomationLaneHeader param="volume" onRemove={vi.fn()} onParamChange={vi.fn()} />
         </div>,
       );
       fireEvent.mouseDown(container.querySelector('[data-track-lane-grip]') as HTMLElement);
@@ -209,7 +208,7 @@ describe('an automation lane\'s header (2026-12-15)', () => {
   describe('Line color in the lane\'s menu', () => {
     const openColours = (props: Partial<React.ComponentProps<typeof AutomationLaneHeader>> = {}) => {
       const onColorChange = vi.fn();
-      const utils = wrap(<AutomationLaneHeader param="volume" onHide={vi.fn()} onRemove={vi.fn()} onParamChange={vi.fn()} onColorChange={onColorChange} {...props} />);
+      const utils = wrap(<AutomationLaneHeader param="volume" onRemove={vi.fn()} onParamChange={vi.fn()} onColorChange={onColorChange} {...props} />);
       fireEvent.click(utils.container.querySelector('button[aria-label="Volume lane menu"]') as HTMLElement);
       const parent = Array.from(document.querySelectorAll('.context-menu-item')).find((i) => i.querySelector('.context-menu-item-label')?.textContent === 'Line color') as HTMLElement;
       fireEvent.mouseEnter(parent);

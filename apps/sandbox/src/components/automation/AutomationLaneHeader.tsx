@@ -13,7 +13,6 @@ export interface AutomationLaneHeaderProps {
    *  track's effects as a parent row with its parameters under it
    *  (`automationParamOptions(track)`). Absent = Volume and Pan */
   options?: ReadonlyArray<AutomationParamOption>;
-  onHide: () => void;
   onRemove: () => void;
   /** CLEAR ENVELOPE POINTS (2026-12-16): empties the lane's line — the
    *  parameter's whole curve, so another lane showing it empties too.
@@ -53,13 +52,13 @@ const INSET = 12;
  * its seam, colour edge, tone and focus frame are the track header's
  * (TrackControlSidePanel `trackLanes`); this is only the row's controls —
  * the PARAMETER the lane shows, in the design system's Dropdown ("Choose
- * parameter" on an empty lane), and a ⋯ menu (Hide lane, Remove lane; a
+ * parameter" on an empty lane), and a ⋯ menu (Remove lane; a
  * right-click anywhere in the row opens it too). One 24px row, as the
  * header's Effects button is, centred in the lane's height. It is never a
  * track: no track index, so the track commands and arrow-stepping pass it by.
  */
 export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
-  param: laneParam, options = TRACK_PARAMS, onHide, onRemove, onClearPoints, hasPoints = false, move, onParamChange, color, onColorChange,
+  param: laneParam, options = TRACK_PARAMS, onRemove, onClearPoints, hasPoints = false, move, onParamChange, color, onColorChange,
 }) => {
   const { theme } = useTheme();
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -123,7 +122,8 @@ export const AutomationLaneHeader: React.FC<AutomationLaneHeaderProps> = ({
       </div>
       {menu && (
         <ContextMenu isOpen x={menu.x} y={menu.y} onClose={close}>
-          <ContextMenuItem label="Hide lane" onClick={() => { close(); onHide(); }} onClose={close} />
+          {/* NO "Hide lane" (2026-12-16, "Can we remove the 'hide' option?"):
+              a lane is removed, or the track's lanes are folded away together */}
           <ContextMenuItem label="Remove lane" onClick={() => { close(); onRemove(); }} onClose={close} />
           {onClearPoints && (
             <ContextMenuItem label={CLEAR_POINTS_LABEL} disabled={!hasPoints} onClick={() => { close(); onClearPoints(); }} onClose={close} />

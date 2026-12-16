@@ -1061,7 +1061,6 @@ export function EditorLayout(props: EditorLayoutProps) {
                     }}
                     color={lane.color}
                     onColorChange={(color) => dispatch({ type: 'SET_AUTOMATION_LANE_COLOR', payload: { trackIndex: i, laneId: lane.id, color } })}
-                    onHide={() => dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: i, laneId: lane.id, hidden: true } })}
                     onRemove={() => dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: i, laneId: lane.id } })}
                     // Clear envelope points: the lane's parameter's whole curve
                     hasPoints={!!lane.param && (t.automation?.[lane.param]?.length ?? 0) > 0}
