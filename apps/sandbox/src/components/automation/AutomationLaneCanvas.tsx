@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { useTheme, useAppearancePrefs, CLIP_CONTENT_OFFSET } from '@audacity-ui/components';
 import { AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
 import { AUTOMATION_LANE_DEFAULT_HEIGHT, laneParamInfo, type AutomationLane, type AutomationPoint, type LaneEffect, type LaneParamInfo, type TrackAutomation } from '../../utils/automationLanes';
@@ -27,6 +27,9 @@ export const AutomationLanesCanvas: React.FC<{
    *  strip kept level with it — the lanes start under it, and it stays
    *  while they are folded away (`lanes` undefined). Absent / 0 = none. */
   headingHeight?: number;
+  /** THE SELECTED LANE (2026-12-16): its id, if it is one of this track's.
+   *  A click in a lane OFF its line selects it; its body is tinted. */
+  selectedLaneId?: number;
   pixelsPerSecond: number;
   width: number;
   dispatch: React.Dispatch<TracksAction>;
@@ -39,7 +42,7 @@ export const AutomationLanesCanvas: React.FC<{
    *  Appearance preference is on. Absent = none. */
   clips?: readonly Clip[];
   trackColor?: Track['color'];
-}> = ({ lanes, automation, trackIndex, top, headingHeight = 0, pixelsPerSecond, width, dispatch, selected = false, effects, clips, trackColor }) => {
+}> = ({ lanes, automation, trackIndex, top, headingHeight = 0, selectedLaneId, pixelsPerSecond, width, dispatch, selected = false, effects, clips, trackColor }) => {
   const { theme } = useTheme();
   const { showLaneGhostClips, clipStyle } = useAppearancePrefs();
   const ghostClips = showLaneGhostClips && clips && clips.length > 0 ? clips : undefined;
@@ -88,6 +91,7 @@ export const AutomationLanesCanvas: React.FC<{
             width={width}
             dispatch={dispatch}
             selected={selected}
+            laneSelected={selectedLaneId === lane.id}
             ghostClips={ghostClips}
             trackColor={trackColor}
             classic={clipStyle === 'classic'}
@@ -112,11 +116,16 @@ const AutomationLaneCanvas: React.FC<{
   width: number;
   dispatch: React.Dispatch<TracksAction>;
   selected: boolean;
+  laneSelected: boolean;
   ghostClips?: readonly Clip[];
   trackColor?: Track['color'];
   classic: boolean;
-}> = ({ lane, info, points, trackIndex, top, height, pixelsPerSecond, width, dispatch, selected, ghostClips, trackColor, classic }) => {
+}> = ({ lane, info, points, trackIndex, top, height, pixelsPerSecond, width, dispatch, selected, laneSelected, ghostClips, trackColor, classic }) => {
   const { theme } = useTheme();
+  // A CLICK OFF THE LINE SELECTS THE LANE (2026-12-16). The envelope layer
+  // stops a press near the line (that press edits), so a left press that
+  // REACHES the lane was off it; the click that follows selects.
+  const offLinePress = useRef(false);
   // Stable: the envelope layer binds its document listeners on it
   const param = info ? lane.param : undefined;
   const setPoints = useCallback(
@@ -137,8 +146,15 @@ const AutomationLaneCanvas: React.FC<{
       data-automation-lane-id={lane.id}
       data-lane-colour={lane.color}
       data-track-index={trackIndex}
-      onMouseDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
+      data-lane-selected={laneSelected ? '' : undefined}
+      onMouseDownCapture={() => { offLinePress.current = false; }}
+      onMouseDown={(e) => { e.stopPropagation(); offLinePress.current = e.button === 0; }}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!offLinePress.current || e.button !== 0) return;
+        offLinePress.current = false;
+        dispatch({ type: 'SELECT_AUTOMATION_LANE', payload: { trackIndex, laneId: lane.id } });
+      }}
       style={{ position: 'absolute', top, left: 0, width: '100%', height }}
     >
       {/* Under the lane's 1px seam: an empty track lane, in its track's tone */}
@@ -150,7 +166,10 @@ const AutomationLaneCanvas: React.FC<{
           left: 0,
           width: '100%',
           height: height - AUTOMATION_LANE_SEAM,
-          background: selected ? theme.background.canvas.track.selected : theme.background.canvas.track.idle,
+          // The selected lane: the accent's tint over the track's tone
+          background: laneSelected
+            ? `linear-gradient(color-mix(in srgb, ${theme.accent.primary} 18%, transparent), color-mix(in srgb, ${theme.accent.primary} 18%, transparent)), ${theme.background.canvas.track.selected}`
+            : selected ? theme.background.canvas.track.selected : theme.background.canvas.track.idle,
         }}
       >
         {/* GHOST CLIPS: first, so the line and its points are drawn over

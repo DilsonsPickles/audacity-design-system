@@ -150,6 +150,19 @@ export interface TrackControlSidePanelProps {
   } | undefined>;
 
   /**
+   * A LANE IS SELECTED BY A CLICK ON ITS ROW (2026-12-16, "fighting the urge
+   * to click a lane to select it"): a PLAIN click on the row's bare space
+   * (its grip, the cell under the meter strip — never one of its controls)
+   * runs the track header's own click first (the track is selected, a time
+   * selection dropped) and then reports the lane. Shift and Cmd / Ctrl
+   * clicks stay the track's. `selectedLane` marks its row
+   * (`data-lane-selected`, a tint over the card's tone). Absent = the
+   * click selects the track alone, as before.
+   */
+  onLaneSelect?: (trackIndex: number, laneId: string | number) => void;
+  selectedLane?: { trackIndex: number; laneId: string | number } | null;
+
+  /**
    * EACH LANE RESIZES (2026-12-15, "Should I be able to resize each one?"):
    * a lane row's BOTTOM EDGE drags that lane's height — the height it had
    * at the press plus the pointer's travel, so past a limit and back is
@@ -414,6 +427,8 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   maxWidth = 280,
   trackHeights = [],
   trackLanes,
+  onLaneSelect,
+  selectedLane,
   onLaneResize,
   onLaneResizeReset,
   onLaneMove,
@@ -594,6 +609,8 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
     '--tcsp-header-bg': theme.background.trackHeader.parent,
     '--tcsp-title-color': theme.foreground.text.primary,
     '--tcsp-secondary-color': theme.foreground.text.secondary,
+    // The selected lane's tint, over the card's own tone
+    '--tcsp-accent': theme.accent.primary,
     '--tcsp-list-bg': theme.background.trackHeader.parent,
     // The side panel sits on the recessed rail, not the default app
     // surface, so we source its outline from `onElevated` (which
@@ -1125,7 +1142,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
           // lane's controls, nor from a menu or list they opened (those are
           // portalled out of the row, and React still bubbles them here).
           const headerClicks = child.props as { onClick?: () => void; onRangeSelection?: () => void; onToggleSelection?: () => void };
-          const onLaneRowClick = (e: React.MouseEvent<HTMLElement>) => {
+          const onLaneRowClick = (e: React.MouseEvent<HTMLElement>, laneId: string | number) => {
             const target = e.target as HTMLElement;
             if (!e.currentTarget.contains(target)) return;
             // The click that ends a resize drag let go off its edge
@@ -1133,7 +1150,12 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
             if (target.closest(LANE_CONTROLS)) return;
             if (e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) headerClicks.onRangeSelection?.();
             else if (e.metaKey || e.ctrlKey) headerClicks.onToggleSelection?.();
-            else headerClicks.onClick?.();
+            else {
+              // The track's click, then THE LANE (2026-12-16): the lane is
+              // what was clicked, and its track is selected with it
+              headerClicks.onClick?.();
+              onLaneSelect?.(index, laneId);
+            }
           };
           return (
             <div
@@ -1204,9 +1226,10 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
                     data-track-lane-row=""
                     data-track-lane-id={row.id}
                     data-lane-dragging={laneInHand && laneInHand.trackIndex === index && laneInHand.laneId === row.id ? '' : undefined}
+                    data-lane-selected={selectedLane && selectedLane.trackIndex === index && selectedLane.laneId === row.id ? '' : undefined}
                     className="track-control-side-panel__lane-row"
                     style={{ height: row.height, paddingTop: AUTOMATION_LANE_SEAM }}
-                    onClick={onLaneRowClick}
+                    onClick={(e) => onLaneRowClick(e, row.id)}
                     onMouseDown={onLaneMove ? (e) => beginLaneMove(e, index, row.id) : undefined}
                   >
                     <div

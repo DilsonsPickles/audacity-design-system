@@ -528,3 +528,66 @@ describe('TrackControlSidePanel — the lanes\' heading row', () => {
   });
 });
 
+// 2026-12-16, "an issue I'm having is fighting the urge to click a lane to
+// select it" → "Try it": a plain click on a lane's row selects THAT LANE
+// (its track with it); the row says so.
+describe('TrackControlSidePanel — a lane is selected by a click on its row', () => {
+  function renderSelectable(selectedLane?: { trackIndex: number; laneId: number }) {
+    const onLaneSelect = vi.fn();
+    const header = { onClick: vi.fn(), onRangeSelection: vi.fn(), onToggleSelection: vi.fn() };
+    const utils = render(
+      <ThemeProvider theme={lightTheme}>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <TrackControlSidePanel
+            trackHeights={[114 + 128, 114]}
+            onLaneSelect={onLaneSelect}
+            selectedLane={selectedLane}
+            trackLanes={[{
+              height: 128,
+              rows: [
+                { id: 1, height: 64, content: <div>Volume<button data-test-lane-button>menu</button></div> },
+                { id: 2, height: 64, content: <div>Pan</div> },
+              ],
+            }, undefined]}
+          >
+            <TrackControlPanel trackName="A" trackIndex={0} {...header} />
+            <TrackControlPanel trackName="B" trackIndex={1} />
+          </TrackControlSidePanel>
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const rows = () => Array.from(utils.container.querySelectorAll('[data-track-row-with-lanes="0"] [data-track-lane-row]')) as HTMLElement[];
+    return { ...utils, onLaneSelect, header, rows };
+  }
+
+  it('a plain click on the row\'s bare space, or the cell under the meter strip, selects the lane — after the track\'s own click', () => {
+    const { rows, onLaneSelect, header } = renderSelectable();
+    fireEvent.click(rows()[1].querySelector('[data-track-lane-main]') as HTMLElement);
+    expect(header.onClick).toHaveBeenCalledTimes(1);
+    expect(onLaneSelect).toHaveBeenCalledWith(0, 2);
+    // The track's click runs first: it lets go of whatever was selected
+    expect(header.onClick.mock.invocationCallOrder[0]).toBeLessThan(onLaneSelect.mock.invocationCallOrder[0]);
+    fireEvent.click(rows()[0].querySelector('[data-track-lane-strip]') as HTMLElement);
+    expect(onLaneSelect).toHaveBeenLastCalledWith(0, 1);
+  });
+
+  it('Shift and Cmd clicks stay the track\'s, and a click on one of the lane\'s controls selects nothing', () => {
+    const { rows, onLaneSelect, header } = renderSelectable();
+    const main = rows()[0].querySelector('[data-track-lane-main]') as HTMLElement;
+    fireEvent.click(main, { shiftKey: true });
+    fireEvent.click(main, { metaKey: true });
+    fireEvent.click(rows()[0].querySelector('[data-test-lane-button]') as HTMLElement);
+    expect(header.onRangeSelection).toHaveBeenCalledTimes(1);
+    expect(header.onToggleSelection).toHaveBeenCalledTimes(1);
+    expect(onLaneSelect).not.toHaveBeenCalled();
+  });
+
+  it('the selected lane\'s row is marked, and only it', () => {
+    const { rows } = renderSelectable({ trackIndex: 0, laneId: 2 });
+    expect(rows().map((r) => r.hasAttribute('data-lane-selected'))).toEqual([false, true]);
+    cleanup();
+    const other = renderSelectable({ trackIndex: 1, laneId: 2 });
+    expect(other.rows().some((r) => r.hasAttribute('data-lane-selected'))).toBe(false);
+  });
+});
+

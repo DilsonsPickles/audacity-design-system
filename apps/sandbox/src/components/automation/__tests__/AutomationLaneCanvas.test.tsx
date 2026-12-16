@@ -234,3 +234,49 @@ describe('a track\'s lanes in the canvas', () => {
   });
 });
 
+// 2026-12-16, "fighting the urge to click a lane to select it": a click in
+// a lane, OFF its line, selects the lane; on the line it edits, as before.
+describe('selecting a lane in the canvas', () => {
+  const draw = (selectedLaneId?: number) => {
+    const dispatch = vi.fn();
+    const utils = render(
+      <PreferencesProvider><ThemeProvider>
+        <AutomationLanesCanvas lanes={[{ id: 1, param: 'volume' }, { id: 2 }]} selectedLaneId={selectedLaneId} automation={undefined} trackIndex={3} top={114} pixelsPerSecond={100} width={1000} dispatch={dispatch} />
+      </ThemeProvider></PreferencesProvider>,
+    );
+    const lanes = Array.from(utils.container.querySelectorAll('[data-automation-lane]')) as HTMLElement[];
+    return { ...utils, dispatch, lanes };
+  };
+  const selects = (dispatch: ReturnType<typeof vi.fn>) => dispatch.mock.calls.map(([a]) => a).filter((a) => a.type === 'SELECT_AUTOMATION_LANE');
+
+  it('a click off the line selects that lane — an empty lane too', () => {
+    const { lanes, dispatch } = draw();
+    for (const lane of lanes) {
+      fireEvent.mouseDown(lane, { button: 0, clientX: 300, clientY: 5 });
+      fireEvent.mouseUp(document, { clientX: 300, clientY: 5 });
+      fireEvent.click(lane, { clientX: 300, clientY: 5 });
+    }
+    expect(selects(dispatch).map((a) => a.payload)).toEqual([{ trackIndex: 3, laneId: 1 }, { trackIndex: 3, laneId: 2 }]);
+  });
+
+  it('a click ON the line adds a point and selects nothing', () => {
+    const { lanes, dispatch } = draw();
+    const editor = lanes[0].querySelector('[data-automation-lane-editor] > div') as HTMLElement;
+    // 0 dB on a 63px body (60 usable px): (60/72)³ of the way up
+    const y = 60 - ((60 / 72) ** 3) * 60;
+    fireEvent.mouseDown(editor, { button: 0, clientX: 300, clientY: y });
+    fireEvent.mouseUp(document, { clientX: 300, clientY: y });
+    fireEvent.click(editor, { clientX: 300, clientY: y });
+    expect(dispatch.mock.calls.some(([a]) => a.type === 'SET_AUTOMATION_POINTS')).toBe(true);
+    expect(selects(dispatch)).toEqual([]);
+  });
+
+  it('a right or middle click selects nothing, and the selected lane is marked', () => {
+    const { lanes, dispatch } = draw(2);
+    fireEvent.mouseDown(lanes[0], { button: 2, clientX: 300, clientY: 5 });
+    fireEvent.click(lanes[0], { button: 2, clientX: 300, clientY: 5 });
+    expect(selects(dispatch)).toEqual([]);
+    expect(lanes.map((l) => l.hasAttribute('data-lane-selected'))).toEqual([false, true]);
+  });
+});
+

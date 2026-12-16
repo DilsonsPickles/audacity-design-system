@@ -14,6 +14,7 @@ import { useLabelDragging } from '../hooks/useLabelDragging';
 import { useClipMouseDown } from '../hooks/useClipMouseDown';
 import { useContainerClick } from '../hooks/useContainerClick';
 import { isKeyboardReadyFocusAnchor } from '../utils/focusRouting';
+import { selectedLaneOf } from '../utils/automationLanes';
 import { useMarqueeSelection } from '../hooks/useMarqueeSelection';
 import { useSplitTool } from '../hooks/useSplitTool';
 import { useCmdArrowMove } from '../hooks/useCmdArrowMove';
@@ -265,7 +266,10 @@ export function Canvas({
   const { theme } = useTheme();
   const { trackSelectionMode, laneClickBehavior } = useEditingBehaviorPrefs();
   const { clipStyle } = useAppearancePrefs();
-  const { tracks, selectedTrackIndices, selectedLabelIds, timeSelection, spectrogramMode, envelopeMode, focusedTrackIndex, splitMode, playheadPosition, enteredGroupId } = useTracksState();
+  const { tracks, selectedTrackIndices, selectedLabelIds, timeSelection, spectrogramMode, envelopeMode, focusedTrackIndex, splitMode, playheadPosition, enteredGroupId, selectedLane: selectedLaneRaw } = useTracksState();
+  // The selected automation lane, where and if it counts (2026-12-16) — as
+  // two numbers, so the memoised track list sees a value, not an object
+  const selectedLane = selectedLaneOf({ tracks, selectedTrackIndices, selectedLane: selectedLaneRaw });
   // The playhead for the track list's keyboard trim-to-playhead, as a
   // ref: the list is memoised against playback ticks
   const playheadRef = React.useRef(playheadPosition);
@@ -943,6 +947,8 @@ export function Canvas({
           dragPreview={trackDragPreview}
           tracks={tracks}
           enteredGroupId={enteredGroupId}
+          selectedLaneTrackIndex={selectedLane?.trackIndex ?? null}
+          selectedLaneId={selectedLane?.laneId ?? null}
           selectedTrackIndices={selectedTrackIndices}
           focusedTrackIndex={focusedTrackIndex}
           containerFocusedTrack={containerFocusedTrack}

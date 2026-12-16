@@ -273,6 +273,13 @@
   .track-control-side-panel__lanes-toggle-chevron { transition: none; }
 }
 
+/* THE SELECTED LANE (2026-12-16): its row is tinted with the accent over
+   the card's own tone — its main cell and the cell under the meter strip,
+   which both read --tcsp-lane-bg */
+.track-control-side-panel__lane-row[data-lane-selected] {
+  --tcsp-lane-bg: color-mix(in srgb, var(--tcsp-accent) 18%, var(--tcsp-card-active));
+}
+
 /* THE LANE IN HAND during a reorder drag: ghosted, as a dragged track is */
 .track-control-side-panel__lane-row[data-lane-dragging] {
   opacity: 0.55;

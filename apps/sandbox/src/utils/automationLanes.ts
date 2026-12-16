@@ -290,3 +290,26 @@ export function readTrackAutomation(rawLanes: unknown, rawAutomation: unknown): 
     ...(Object.keys(automation).length > 0 ? { automation } : {}),
   };
 }
+
+/**
+ * THE SELECTED LANE, IF IT COUNTS (2026-12-16): `TracksState.selectedLane`
+ * names a track's id and a lane's; this is where and whether — the track's
+ * row now, and only while the lane is there, shown (not hidden, its
+ * track's lanes not folded away) and its track is selected. Every reader
+ * goes through this, so a stale pair means nothing.
+ */
+export function selectedLaneOf(state: {
+  tracks: ReadonlyArray<{ id: number; automationLanes?: readonly AutomationLane[]; automationLanesCollapsed?: boolean }>;
+  selectedTrackIndices: readonly number[];
+  selectedLane: { trackId: number; laneId: number } | null;
+}): { trackIndex: number; laneId: number } | null {
+  const picked = state.selectedLane;
+  if (!picked) return null;
+  const trackIndex = state.tracks.findIndex((t) => t.id === picked.trackId);
+  if (trackIndex < 0 || !state.selectedTrackIndices.includes(trackIndex)) return null;
+  const track = state.tracks[trackIndex];
+  if (track.automationLanesCollapsed) return null;
+  const lane = track.automationLanes?.find((l) => l.id === picked.laneId);
+  return lane && !lane.hidden ? { trackIndex, laneId: lane.id } : null;
+}
+

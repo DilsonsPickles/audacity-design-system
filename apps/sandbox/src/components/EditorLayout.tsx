@@ -55,7 +55,7 @@ import { usePlayheadClipHotkeys } from '../hooks/usePlayheadClipHotkeys';
 import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS } from './editor/dockPanels';
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
 import { AutomationLaneHeader } from './automation/AutomationLaneHeader';
-import { AUTOMATION_LANE_DEFAULT_HEIGHT, automatedValue, automationParamOptions, laneParamInfo } from '../utils/automationLanes';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT, automatedValue, automationParamOptions, laneParamInfo, selectedLaneOf } from '../utils/automationLanes';
 import { clearAutomationPoints } from './automation/useClearPointsMenu';
 import { isSpectrumAnalyzerEffect } from './SpectrumAnalyzerWindow';
 import {
@@ -236,6 +236,8 @@ function dockZoneAt(
 
 export function EditorLayout(props: EditorLayoutProps) {
   const { state, dispatch } = useTracks();
+  // The selected automation lane, where and if it counts (2026-12-16)
+  const selectedLane = selectedLaneOf(state);
   const {
     innerLeftToolbarDock,
     innerRightToolbarDock,
@@ -1014,6 +1016,10 @@ export function EditorLayout(props: EditorLayoutProps) {
           })}
           onLaneMoveStart={() => dispatch({ type: 'BEGIN_UNDO_GESTURE' })}
           onLaneMoveEnd={() => dispatch({ type: 'END_UNDO_GESTURE' })}
+          // A LANE IS SELECTED BY A CLICK ON ITS ROW (2026-12-16): its track
+          // is selected with it (the header's own click ran first)
+          onLaneSelect={(i, laneId) => dispatch({ type: 'SELECT_AUTOMATION_LANE', payload: { trackIndex: i, laneId: Number(laneId) } })}
+          selectedLane={selectedLane}
           trackLanes={state.tracks.map((t, i) => {
             const all = t.automationLanes ?? [];
             if (all.length === 0 || t.type === 'folder') return undefined;
@@ -1687,6 +1693,7 @@ export function EditorLayout(props: EditorLayoutProps) {
                       const info = l.param ? laneParamInfo(track, l.param) : null;
                       return {
                         height: l.height || AUTOMATION_LANE_DEFAULT_HEIGHT,
+                        selected: selectedLane?.trackIndex === index && selectedLane.laneId === l.id,
                         kind: info ? info.kind : 'none' as const,
                         ...(info?.kind === 'linear' ? { min: info.min, max: info.max } : {}),
                       };

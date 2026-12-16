@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { selectedLaneOf } from '../utils/automationLanes';
 import type { TracksState, TracksAction, Clip, Label } from '../contexts/TracksContext';
 import type { MidiClip } from '@audacity-ui/core';
 import { useEditingBehaviorPrefs, announce } from '@audacity-ui/components';
@@ -289,10 +290,13 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
             t.clips.some((c) => c.selected)
             || t.midiClips?.some((c) => c.selected),
         );
-        if (hasTimeSelection || hasSelectedClips) {
+        // …and the selected automation lane (2026-12-16), its track kept
+        const hasSelectedLane = selectedLaneOf(state) !== null;
+        if (hasTimeSelection || hasSelectedClips || hasSelectedLane) {
           e.preventDefault();
           if (hasTimeSelection) handleEscape(playheadDeps);
           if (hasSelectedClips) dispatch({ type: 'DESELECT_ALL_CLIPS' });
+          if (hasSelectedLane) dispatch({ type: 'DESELECT_AUTOMATION_LANE' });
           setSelectionAnchor(null);
           return;
         }

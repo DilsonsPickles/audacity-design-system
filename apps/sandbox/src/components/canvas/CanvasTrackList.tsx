@@ -60,6 +60,10 @@ export interface CanvasTrackListProps {
   /** The group the user has entered (2026-12-09): inside it a ⌘-arrow
    *  moves the selected clips alone */
   enteredGroupId?: string | null;
+  /** THE SELECTED AUTOMATION LANE (2026-12-16): its track's row and its id,
+   *  as two values (null = none) */
+  selectedLaneTrackIndex?: number | null;
+  selectedLaneId?: number | null;
   selectedTrackIndices: number[];
   focusedTrackIndex: number | null;
   /** The track whose row or header holds keyboard focus (2026-10-12) */
@@ -470,6 +474,8 @@ interface CanvasTrackProps extends Omit<CanvasTrackListProps, 'tracks' | 'marque
 const CanvasTrack = React.memo(function CanvasTrack({
   ghosted,
   enteredGroupId,
+  selectedLaneTrackIndex,
+  selectedLaneId,
   groupMateKey,
   singleSelection,
   collapseStyle,
@@ -1272,6 +1278,7 @@ const CanvasTrack = React.memo(function CanvasTrack({
         // with the lanes' heading row stays
         lanes={track.automationLanesCollapsed ? undefined : track.automationLanes}
         headingHeight={(track.automationLanes ?? []).length > 0 ? AUTOMATION_LANES_HEADING_HEIGHT : 0}
+        selectedLaneId={selectedLaneTrackIndex === trackIndex && selectedLaneId != null ? selectedLaneId : undefined}
         automation={track.automation}
         trackIndex={trackIndex}
         top={trackHeight}

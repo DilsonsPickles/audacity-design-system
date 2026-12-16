@@ -134,5 +134,18 @@ describe('VerticalRulerPanel — automation lanes under a track', () => {
     expect(headings[0].nextElementSibling?.hasAttribute('data-ruler-lane')).toBe(true);
     expect(container.querySelectorAll('[data-ruler-lane]')).toHaveLength(1);
   });
+
+  // 2026-12-16, a selected lane: its ruler cell says so too
+  it('marks the selected lane\'s cell', () => {
+    const { container } = render(
+      <ThemeProvider>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <VerticalRulerPanel tracks={[{ id: 'a', height: 114 + 128, lanes: [{ height: 64 }, { height: 64, selected: true }] }]} />
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const lanes = Array.from(container.querySelectorAll('[data-ruler-lane]'));
+    expect(lanes.map((l) => l.hasAttribute('data-lane-selected'))).toEqual([false, true]);
+  });
 });
 

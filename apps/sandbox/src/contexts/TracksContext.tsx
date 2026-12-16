@@ -342,6 +342,14 @@ export interface TracksState {
    *  alone, not their group. Left behind by other actions it counts for
    *  nothing: the selection decides. */
   enteredGroupId: string | null;
+  /** THE SELECTED AUTOMATION LANE (2026-12-16, "fighting the urge to click a
+   *  lane to select it"): one lane at a time, by its track's ID (so it
+   *  follows a reorder) and its own. Set by SELECT_AUTOMATION_LANE, which
+   *  selects its track too; let go by any other selection. READ IT THROUGH
+   *  `selectedLaneOf` (utils/automationLanes.ts): it counts only while the
+   *  lane is there, shown, and its track is selected. Selection, not an
+   *  edit: never on the undo chain. */
+  selectedLane: { trackId: number; laneId: number } | null;
   // Master effects chain (applied to all tracks)
   masterEffects: Effect[];
   // Master toggle for all master effects (independent of individual effect states)
@@ -474,6 +482,8 @@ export type TracksAction =
   | { type: 'SET_AUTOMATION_LANE_HIDDEN'; payload: { trackIndex: number; laneId: number; hidden: boolean } }
   | { type: 'SET_AUTOMATION_LANE_HEIGHT'; payload: { trackIndex: number; laneId: number; height: number } }
   | { type: 'SET_AUTOMATION_LANES_COLLAPSED'; payload: { trackIndex: number; collapsed: boolean } }
+  | { type: 'SELECT_AUTOMATION_LANE'; payload: { trackIndex: number; laneId: number } }
+  | { type: 'DESELECT_AUTOMATION_LANE' }
   | { type: 'MOVE_AUTOMATION_LANE'; payload: { trackIndex: number; laneId: number; /** the lane it lands just before; null = the end of the track's stack */ beforeLaneId: number | null } }
   | { type: 'SET_AUTOMATION_LANE_COLOR'; payload: { trackIndex: number; laneId: number; /** absent = the envelope's own colour */ color?: LaneColour } }
   | { type: 'SET_SHOW_MASTER_TRACK'; payload: boolean }
@@ -551,6 +561,7 @@ export const initialState: TracksState = {
   recordingStartTime: 0,
   lastSelectedClip: null,
   enteredGroupId: null,
+  selectedLane: null,
   masterEffects: [],
   masterEffectsEnabled: true,
   masterEnvelope: [],
@@ -736,7 +747,34 @@ function newRevision(state: TracksState, pushed: boolean): Pick<TracksState, 're
 }
 
 // Reducer
+/** Every selection that is not a lane's lets the selected lane go
+ *  (2026-12-16). A time selection being CLEARED is not a selection. */
+const LETS_LANE_GO = new Set<TracksAction['type']>([
+  'SELECT_TRACK', 'SET_SELECTED_TRACKS',
+  'SELECT_CLIP', 'SELECT_CLIPS', 'SELECT_CLIP_RANGE', 'TOGGLE_CLIP_SELECTION',
+  'SET_SELECTED_LABELS', 'TOGGLE_LABEL_SELECTION',
+  'DESELECT_AUTOMATION_LANE',
+]);
+
+/**
+ * THE SELECTED AUTOMATION LANE around everything else (2026-12-16): select
+ * one (its track is selected and focused with it), and let it go on any
+ * other selection. Not an edit — it never reaches the undo wrapper below.
+ */
 export function tracksReducer(state: TracksState, action: TracksAction): TracksState {
+  if (action.type === 'SELECT_AUTOMATION_LANE') {
+    const { trackIndex, laneId } = action.payload;
+    const track = state.tracks[trackIndex];
+    if (!track?.automationLanes?.some((l) => l.id === laneId)) return state;
+    return { ...state, selectedTrackIndices: [trackIndex], focusedTrackIndex: trackIndex, selectedLane: { trackId: track.id, laneId } };
+  }
+  const next = tracksReducerInner(state, action);
+  if (!next.selectedLane) return next;
+  const letsGo = LETS_LANE_GO.has(action.type) || (action.type === 'SET_TIME_SELECTION' && action.payload !== null);
+  return letsGo ? { ...next, selectedLane: null } : next;
+}
+
+function tracksReducerInner(state: TracksState, action: TracksAction): TracksState {
   if (action.type === 'REPLACE_STATE') return action.payload;
   // A save also ends the undo step in progress: the next edit is a step of
   // its own, so undoing it returns to the saved document

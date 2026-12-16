@@ -3182,6 +3182,67 @@ describe('folding a track\'s automation lanes away (2026-12-15)', () => {
   });
 });
 
+// 2026-12-16, "an issue I'm having is fighting the urge to click a lane to
+// select it" → "Try it"
+describe('selecting an automation lane (2026-12-16)', () => {
+  const setup = async () => {
+    const rendered = renderApp();
+    await gotoProject(rendered);
+    await addTrackType(rendered.container, 'Mono');
+    await addTrackType(rendered.container, 'Mono');
+    await addLane(rendered.container, 0, 'Volume');
+    await addLane(rendered.container, 0, 'Pan');
+    return rendered.container;
+  };
+  // Which lane is marked selected, per column, by its place in the stack
+  const marked = (container: HTMLElement) => {
+    const at = (sel: string) => Array.from(container.querySelectorAll(sel)).findIndex((el) => el.hasAttribute('data-lane-selected'));
+    return {
+      header: at('[data-track-row-with-lanes="0"] [data-track-lane-row]'),
+      canvas: at('[data-automation-lane][data-track-index="0"]'),
+      ruler: at('[data-ruler-lane]'),
+    };
+  };
+  const all = (i: number) => ({ header: i, canvas: i, ruler: i });
+  const rowMain = (container: HTMLElement, i: number) => container.querySelectorAll<HTMLElement>('[data-track-row-with-lanes="0"] [data-track-lane-row] [data-track-lane-main]')[i];
+  const trackSelected = (container: HTMLElement, i: number) => container.querySelector(`[data-track-panel-index="${i}"]`)?.classList.contains('track-control-panel--active');
+
+  it('a click on a lane\'s row selects that lane in all three columns, and its track; a click on the track\'s header lets the lane go', async () => {
+    const container = await setup();
+    expect(marked(container)).toEqual(all(-1));
+    fireEvent.click(rowMain(container, 1));
+    await waitFor(() => expect(marked(container)).toEqual(all(1)));
+    expect(trackSelected(container, 0)).toBe(true);
+    // Another lane: the selection moves
+    fireEvent.click(rowMain(container, 0));
+    await waitFor(() => expect(marked(container)).toEqual(all(0)));
+    // The track's own header: the track stays selected, the lane is let go
+    fireEvent.click(container.querySelector('[data-track-panel-index="0"]') as HTMLElement);
+    await waitFor(() => expect(marked(container)).toEqual(all(-1)));
+    expect(trackSelected(container, 0)).toBe(true);
+  });
+
+  it('a click in the lane on the canvas, off its line, selects it; another track, or Escape, lets it go', async () => {
+    const container = await setup();
+    const lane = container.querySelectorAll<HTMLElement>('[data-automation-lane][data-track-index="0"]')[1];
+    fireEvent.mouseDown(lane, { button: 0, clientX: 300, clientY: 3 });
+    fireEvent.mouseUp(document, { clientX: 300, clientY: 3 });
+    fireEvent.click(lane, { clientX: 300, clientY: 3 });
+    await waitFor(() => expect(marked(container)).toEqual(all(1)));
+    expect(trackSelected(container, 0)).toBe(true);
+    // No point was added by it
+    expect(lane.querySelectorAll('svg circle')).toHaveLength(0);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    await waitFor(() => expect(marked(container)).toEqual(all(-1)));
+    // The track stays selected through Escape
+    expect(trackSelected(container, 0)).toBe(true);
+    fireEvent.click(rowMain(container, 0));
+    await waitFor(() => expect(marked(container)).toEqual(all(0)));
+    fireEvent.click(container.querySelector('[data-track-panel-index="1"]') as HTMLElement);
+    await waitFor(() => expect(marked(container)).toEqual(all(-1)));
+  });
+});
+
 // 2026-12-16, "let's look into clearing envelope points. That should be an
 // action in the 3 dot menu as well as right clicking in the automation lane"
 describe('clearing a lane\'s envelope points (2026-12-16)', () => {

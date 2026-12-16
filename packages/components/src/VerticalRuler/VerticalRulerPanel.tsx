@@ -73,7 +73,7 @@ export interface TrackRulerConfig {
    *  blank cell kept level with it, above the lanes — there while the
    *  lanes are folded away too. `height` includes it. Absent / 0 = none. */
   lanesHeading?: number;
-  lanes?: ReadonlyArray<{ height: number; /** 'none' = an empty lane: a blank cell; 'linear' = an effect parameter's `min`…`max`, the maximum at the top */ kind?: 'db' | 'pan' | 'none' | 'linear'; min?: number; max?: number }>;
+  lanes?: ReadonlyArray<{ /** The selected lane (2026-12-16): its cell is tinted */ selected?: boolean; height: number; /** 'none' = an empty lane: a blank cell; 'linear' = an effect parameter's `min`…`max`, the maximum at the top */ kind?: 'db' | 'pan' | 'none' | 'linear'; min?: number; max?: number }>;
   /** Spectrogram scale for this track */
   spectrogramScale?: SpectrogramScale;
   /** Minimum frequency in Hz for spectrogram ruler */
@@ -483,13 +483,22 @@ export const VerticalRulerPanel: React.FC<VerticalRulerPanelProps> = ({
                   <div
                     key={li}
                     data-ruler-lane=""
+                    data-lane-selected={visibleLanes[li]?.selected ? '' : undefined}
                     className="vertical-ruler-panel__lane"
                     // The lane's 1px seam is its top padding: the floor shows through
                     style={{ height: `${h}px`, paddingTop: `${AUTOMATION_LANE_SEAM}px`, boxSizing: 'border-box' }}
                   >
                     <div
                       data-ruler-lane-body=""
-                      style={{ height: `${h - AUTOMATION_LANE_SEAM}px`, position: 'relative', overflow: 'hidden', background: track.selected ? 'var(--panel-track-selected)' : 'var(--panel-track-idle)' }}
+                      style={{
+                        height: `${h - AUTOMATION_LANE_SEAM}px`,
+                        position: 'relative',
+                        overflow: 'hidden',
+                        // The selected lane: the accent's tint over the track's tone
+                        background: visibleLanes[li]?.selected
+                          ? `linear-gradient(color-mix(in srgb, ${theme.accent.primary} 18%, transparent), color-mix(in srgb, ${theme.accent.primary} 18%, transparent)), var(--panel-track-selected)`
+                          : track.selected ? 'var(--panel-track-selected)' : 'var(--panel-track-idle)',
+                      }}
                     >
                       {visibleLanes[li]?.kind !== 'none' && (
                         <EnvelopeDbRuler
