@@ -32,7 +32,14 @@ export function handleDelete(deps: DeleteHandlerDeps): void {
   // one undo step.
   const lane = selectedLaneOf(state);
   if (lane) {
+    // THE NEXT LANE TAKES THE SELECTION ("1. Moves to next lane", the same
+    // day — a list's rule, Plot spectrum's): the shown lane below, else the
+    // one above; the track's last lane leaves none, its track still selected
+    const shown = (state.tracks[lane.trackIndex].automationLanes ?? []).filter((l) => !l.hidden);
+    const at = shown.findIndex((l) => l.id === lane.laneId);
+    const heir = shown[at + 1] ?? shown[at - 1];
     deps.dispatch({ type: 'REMOVE_AUTOMATION_LANE', payload: lane });
+    if (heir) deps.dispatch({ type: 'SELECT_AUTOMATION_LANE', payload: { trackIndex: lane.trackIndex, laneId: heir.id } });
     announce('Automation lane removed');
     return;
   }

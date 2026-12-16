@@ -44,7 +44,25 @@ describe('Delete on a selected automation lane', () => {
     expect(after.tracks[0].automation?.volume).toEqual([{ time: 1, db: -6 }]);
     // The selected clip is not what Delete took
     expect(after.tracks[0].clips).toHaveLength(1);
-    expect(selectedLaneOf(after)).toBeNull();
+  });
+
+  // 2026-12-16, "1. Moves to next lane": the list's rule — the lane below
+  // takes the selection, else the one above; the last lane leaves none
+  it('hands the selection to the next lane, else the one before, skipping hidden lanes', () => {
+    expect(selectedLaneOf(press(reduce(seed(), select(2))))).toEqual({ trackIndex: 0, laneId: 3 });
+    expect(selectedLaneOf(press(reduce(seed(), select(3))))).toEqual({ trackIndex: 0, laneId: 2 });
+    const hidden = reduce(seed(), { type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: 0, laneId: 2, hidden: true } }, select(1));
+    expect(selectedLaneOf(press(hidden))).toEqual({ trackIndex: 0, laneId: 3 });
+  });
+
+  it('the last lane leaves no lane selected, and its track still selected', () => {
+    const one = press(press(reduce(seed(), select(1))));
+    expect(laneIds(one)).toEqual([3]);
+    const none = press(one);
+    expect(laneIds(none)).toEqual([]);
+    expect(selectedLaneOf(none)).toBeNull();
+    expect(none.selectedTrackIndices).toEqual([0]);
+    expect(none.tracks).toHaveLength(1);
   });
 
   it('keeps the points while another lane still shows them', () => {

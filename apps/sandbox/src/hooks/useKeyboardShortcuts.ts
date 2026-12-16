@@ -146,6 +146,8 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
 
   // Track whether the user is navigating via keyboard or mouse.
   const isKeyboardNavigatingRef = useRef(false);
+  // A Delete that removed an automation lane, still held (its repeats do nothing)
+  const laneDeleteHeldRef = useRef(false);
 
   // Remembered focus origin from the last E-key open of the effects
   // panel — restored when the next E-key press closes it. Persisted
@@ -1194,6 +1196,12 @@ export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void
       // --- Delete/Backspace ---
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
+        // A HELD DELETE REMOVES ONE LANE (2026-12-16): the next lane takes
+        // the selection, so the key's repeats would walk on through the
+        // lanes and then into the selected track
+        if (!e.repeat) laneDeleteHeldRef.current = false;
+        if (e.repeat && laneDeleteHeldRef.current) return;
+        if (selectedLaneOf(state) !== null) laneDeleteHeldRef.current = true;
         handleDelete({
           state,
           dispatch,

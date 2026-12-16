@@ -3259,8 +3259,16 @@ describe('selecting an automation lane (2026-12-16)', () => {
     await waitFor(() => expect(counts()).toEqual({ header: 1, canvas: 1, ruler: 1 }));
     expect(params().join()).toContain('Pan');
     expect(params().join()).not.toContain('Volume');
-    // Nothing is left selected as a lane, and both tracks are still there
-    expect(marked(container)).toEqual(all(-1));
+    // The next lane takes the selection ("1. Moves to next lane"), and both
+    // tracks are still there
+    await waitFor(() => expect(marked(container)).toEqual(all(0)));
+    expect(container.querySelectorAll('[data-track-panel-index]')).toHaveLength(2);
+    // A HELD Delete removes one lane and nothing more: the key's repeats
+    // do not walk on through the lanes and into the track
+    fireEvent.keyDown(document.body, { key: 'Delete', repeat: true });
+    fireEvent.keyDown(document.body, { key: 'Delete', repeat: true });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(counts()).toEqual({ header: 1, canvas: 1, ruler: 1 });
     expect(container.querySelectorAll('[data-track-panel-index]')).toHaveLength(2);
     fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
     await waitFor(() => expect(counts()).toEqual({ header: 2, canvas: 2, ruler: 2 }));
