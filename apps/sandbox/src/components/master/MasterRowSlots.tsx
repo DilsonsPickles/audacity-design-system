@@ -1,16 +1,17 @@
-import { useCallback } from 'react';
-import { EnvelopeDbRuler, PlayheadCursor, CLIP_CONTENT_OFFSET, useTheme } from '@audacity-ui/components';
-import { AUTOMATION_LANES_HEADING_HEIGHT, AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
+import React, { useCallback, useState } from 'react';
+import {
+  EnvelopeDbRuler, PlayheadCursor, CLIP_CONTENT_OFFSET, ContextMenu, ContextMenuItem, GhostButton, Slider, ToggleButton, useTheme,
+} from '@audacity-ui/components';
+import { AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
 import type { MasterEnvelopePoint } from '../../utils/masterTrack';
 import { useTracks } from '../../contexts/useTracks';
-import { MASTER_TRACK_DEFAULT_HEIGHT, MASTER_TRACK_MIN_HEIGHT, masterHasAutomation, masterLaneStackHeight, masterParamOptions } from '../../utils/masterTrack';
+import { masterHasAutomation, masterParamOptions } from '../../utils/masterTrack';
 import { AUTOMATION_LANE_DEFAULT_HEIGHT, MASTER_LANES, laneParamInfo, selectedLaneOf } from '../../utils/automationLanes';
 import { AutomationLanesCanvas } from '../automation/AutomationLaneCanvas';
-import { MasterTrackHeader } from './MasterTrackHeader';
 import { MasterLane } from './MasterLane';
 import { MasterAutomationStrip } from './MasterAutomationStrip';
-import { MasterRowResizeEdge } from './MasterRowResizeEdge';
-import { clearMasterEnvelope } from '../automation/useClearPointsMenu';
+import { CLEAR_POINTS_LABEL, clearMasterEnvelope } from '../automation/useClearPointsMenu';
+import './MasterRow.css';
 
 export interface MasterVolumeProps {
   /** 0..1, 1 = 0 dB */
@@ -22,54 +23,157 @@ export interface MasterVolumeProps {
   onMuteToggle: () => void;
 }
 
+/** THE MASTER PANEL'S TITLE BAR: one height in both columns */
+export const MASTER_BAR_HEIGHT = 32;
+
 /**
- * THE MASTER ROW'S TWO HALVES (2026-12-15), placed by EditorLayout: the
- * header at the foot of the track header column, the lane at the foot of
- * the canvas column. Both read the one state, so their heights agree:
- * the row's height while shown, the 20px strip while hidden with points,
- * nothing otherwise.
+ * THE MASTER PANEL (2026-12-16, "can you please sort out the master track
+ * rendering? It just looks bad. Is it a wild thought that it could be in a
+ * panel?"): the master is a PANEL pinned under the tracks, still lined up
+ * with the timeline — a TITLE BAR across both columns, then its lanes:
+ * Volume first, then its effects' parameters. The bar folds the panel down
+ * to itself; its right half drags the panel taller or shorter, and the
+ * lanes scroll inside. It has two halves, placed by EditorLayout: this one
+ * is the bar's LEFT half, in the header column (the side panel's footer).
  */
-export function MasterHeaderSlot({ master, onOpenEffects }: { master: MasterVolumeProps; onOpenEffects: () => void }) {
+export function MasterBarLeft({ master, onOpenEffects }: { master: MasterVolumeProps; onOpenEffects: () => void }) {
   const { state, dispatch } = useTracks();
-  const setHeight = (height: number) => dispatch({ type: 'SET_MASTER_TRACK_HEIGHT', payload: height });
+  const { theme } = useTheme();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const close = () => setMenu(null);
   const show = () => dispatch({ type: 'SET_SHOW_MASTER_TRACK', payload: true });
   if (!state.showMasterTrack) {
-    return masterHasAutomation(state) ? <MasterAutomationStrip onShow={show} volumeOnly={state.masterEnvelope.length > 0 && !masterHasAutomation({ masterEnvelope: [], masterAutomation: state.masterAutomation })} /> : null;
+    return masterHasAutomation(state)
+      ? <MasterAutomationStrip onShow={show} volumeOnly={!masterHasAutomation({ masterEnvelope: [], masterAutomation: state.masterAutomation })} />
+      : null;
   }
+  const folded = state.masterLanesCollapsed;
+  const count = 1 + state.masterLanes.filter((l) => !l.hidden).length;
+  const canAddLane = masterParamOptions(state).length > 0;
+  const addLane = () => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: MASTER_LANES } });
+  const toggle = () => dispatch({ type: 'SET_MASTER_PANEL_FOLDED', payload: !folded });
   return (
-    <div style={{ position: 'relative' }}>
-      <MasterRowResizeEdge height={state.masterTrackHeight} onHeightChange={setHeight} />
-      <MasterTrackHeader
-        volume={master.volume}
-        onVolumeChange={master.onVolumeChange}
-        level={master.level}
-        muted={master.muted}
-        onMuteToggle={master.onMuteToggle}
-        height={state.masterTrackHeight}
-        onOpenEffects={onOpenEffects}
-        onCollapse={() => setHeight(MASTER_TRACK_MIN_HEIGHT)}
-        onExpand={() => setHeight(MASTER_TRACK_DEFAULT_HEIGHT)}
-        onResetHeight={() => setHeight(MASTER_TRACK_DEFAULT_HEIGHT)}
-        onHide={() => dispatch({ type: 'SET_SHOW_MASTER_TRACK', payload: false })}
-        // Clear envelope points: the master volume automation, emptied
-        hasPoints={state.masterEnvelope.length > 0}
-        onClearPoints={() => clearMasterEnvelope(dispatch)}
-        // THE MASTER'S LANES (2026-12-16): its effects' parameters, under
-        // the row — drawn by the side panel as one card with this header
-        hasLanes={state.masterLanes.length > 0}
-        onAddLane={() => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: MASTER_LANES } })}
-        canAddLane={masterParamOptions(state).length > 0}
-      />
+    <div
+      className="master-bar master-bar--left"
+      data-master-header=""
+      data-folded={folded ? '' : undefined}
+      role="group"
+      aria-label="Master"
+      style={{
+        height: MASTER_BAR_HEIGHT,
+        ['--master-divider' as string]: theme.border.onElevated,
+        ['--master-bar-line' as string]: theme.border.default,
+        ['--master-bar-bg' as string]: theme.background.surface.elevated,
+        ['--master-bar-text' as string]: theme.foreground.text.primary,
+        ['--master-bar-secondary' as string]: theme.foreground.text.secondary,
+        ['--master-bar-edge' as string]: theme.accent.secondary,
+      } as React.CSSProperties}
+      onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); }}
+      // The bar's bare space folds and unfolds; its controls are their own
+      onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-master-bar-controls]')) toggle(); }}
+    >
+      <button
+        type="button"
+        className="master-bar__fold"
+        data-master-fold=""
+        aria-expanded={!folded}
+        aria-label={folded ? 'Show master lanes' : 'Hide master lanes'}
+        tabIndex={-1}
+      >
+        <svg className="master-bar__chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+        <span className="master-bar__name">Master</span>
+        <span className="master-bar__count">{count === 1 ? '1 lane' : `${count} lanes`}</span>
+      </button>
+      <span data-master-bar-controls="" className="master-bar__controls">
+        <ToggleButton active={master.muted} onClick={() => master.onMuteToggle()} ariaLabel="Mute" size={20}>M</ToggleButton>
+        <ToggleButton active={false} onClick={() => onOpenEffects()} ariaLabel="Effects" size={20}>fx</ToggleButton>
+        <span data-master-add="">
+          <GhostButton icon="plus" size="small" ariaLabel="Add automation lane" disabled={!canAddLane} onClick={addLane} />
+        </span>
+        <GhostButton
+          ariaLabel="Master menu"
+          active={menu !== null}
+          onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setMenu({ x: r.left, y: r.bottom });
+          }}
+        />
+      </span>
+      {menu && (
+        <ContextMenu isOpen x={menu.x} y={menu.y} onClose={close}>
+          <ContextMenuItem label="Add automation lane" disabled={!canAddLane} onClick={() => { close(); addLane(); }} onClose={close} />
+          <ContextMenuItem label={folded ? 'Show master lanes' : 'Hide master lanes'} onClick={() => { close(); toggle(); }} onClose={close} />
+          <div className="context-menu-separator" />
+          <ContextMenuItem label="Hide master track" onClick={() => { close(); dispatch({ type: 'SET_SHOW_MASTER_TRACK', payload: false }); }} onClose={close} />
+        </ContextMenu>
+      )}
     </div>
   );
 }
 
-export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rulerWidth }: {
+/**
+ * THE VOLUME LANE'S ROW in the header column: the master's first lane, a
+ * lane row like the others — its name where their parameter is, the
+ * master volume beside it, and a ⋯ of Clear envelope points.
+ */
+export function MasterVolumeRow({ master }: { master: MasterVolumeProps }) {
+  const { state, dispatch } = useTracks();
+  const { theme } = useTheme();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const close = () => setMenu(null);
+  const hasPoints = state.masterEnvelope.length > 0;
+  return (
+    <div
+      data-master-volume-row=""
+      role="group"
+      aria-label="Master volume"
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); }}
+      style={{ boxSizing: 'border-box', height: '100%', display: 'flex', alignItems: 'center', paddingLeft: 12, paddingRight: 12, overflow: 'hidden' }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', height: 24 }}>
+        {/* Level with the other rows' names: their grip's 16px and its 4px gap */}
+        <span style={{ marginLeft: 20, flex: 'none', fontSize: 12, color: theme.foreground.text.primary }}>Volume</span>
+        <span style={{ flex: '1 1 0', minWidth: 0, display: 'flex', alignItems: 'center' }}>
+          <Slider value={Math.round(master.volume * 100)} onChange={(v) => master.onVolumeChange(v / 100)} />
+        </span>
+        <GhostButton
+          ariaLabel="Volume lane menu"
+          active={menu !== null}
+          onClick={(e: React.MouseEvent<HTMLButtonElement>) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setMenu({ x: r.left, y: r.bottom });
+          }}
+        />
+      </div>
+      {menu && (
+        <ContextMenu isOpen x={menu.x} y={menu.y} onClose={close}>
+          <ContextMenuItem label={CLEAR_POINTS_LABEL} disabled={!hasPoints} onClick={() => { close(); clearMasterEnvelope(dispatch); }} onClose={close} />
+        </ContextMenu>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The panel's other half, under the canvas: the bar's RIGHT half — the
+ * handle that drags the panel taller or shorter (a double-click puts it
+ * back) — then the lanes, `bodyHeight` px of them, scrolling inside.
+ */
+export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rulerWidth, bodyHeight, bodyRef, onBodyScroll, onResize, onResizeReset }: {
   pixelsPerSecond: number;
   contentWidth: number;
   scrollLeft: number;
-  /** The vertical rulers' column, kept blank beside the lane (0 when they are hidden) */
+  /** The vertical rulers' column (0 when they are hidden) */
   rulerWidth: number;
+  /** The lanes' viewport: both halves take it, so they stay level */
+  bodyHeight: number;
+  bodyRef: React.Ref<HTMLDivElement>;
+  onBodyScroll: (scrollTop: number) => void;
+  /** The bar dragged: the body's new height asked for */
+  onResize: (height: number) => void;
+  onResizeReset: () => void;
 }) {
   const { state, dispatch } = useTracks();
   const { theme } = useTheme();
@@ -85,105 +189,122 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
       ? <div data-master-strip-spacer="" style={{ height: 20, flexShrink: 0, boxSizing: 'border-box', borderTop: `1px solid ${theme.border.onElevated}`, background: theme.background.surface.default }} />
       : null;
   }
-  const height = state.masterTrackHeight;
-  // THE MASTER'S LANES (2026-12-16): under the row, level with their rows
-  // in the header column — the tracks' own lane canvas, owned by the master
-  const lanesHeight = masterLaneStackHeight(state);
+  const volumeHeight = state.masterTrackHeight;
   const laneWidth = Math.max(1, contentWidth);
-  const shownLanes = state.masterLanesCollapsed ? [] : state.masterLanes.filter((l) => !l.hidden);
+  const shownLanes = state.masterLanes.filter((l) => !l.hidden);
+  const lanesHeight = shownLanes.reduce((sum, l) => sum + (l.height || AUTOMATION_LANE_DEFAULT_HEIGHT), 0);
+  const contentHeight = volumeHeight + lanesHeight;
   const picked = selectedLaneOf(state);
   const selectedLaneId = picked && picked.trackIndex === MASTER_LANES ? picked.laneId : undefined;
   const idle = theme.background.canvas.track.idle;
   const selectedTone = `linear-gradient(color-mix(in srgb, ${theme.accent.primary} 18%, transparent), color-mix(in srgb, ${theme.accent.primary} 18%, transparent)), ${theme.background.canvas.track.selected}`;
+  // THE BAR DRAGS THE PANEL: self-cleaning document listeners, the height
+  // measured from the press (up = taller)
+  const beginResize = (e: React.MouseEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startY = e.clientY;
+    const start = bodyHeight;
+    const doc = e.currentTarget.ownerDocument;
+    const onMove = (ev: MouseEvent) => onResize(Math.round(start + startY - ev.clientY));
+    const onUp = () => {
+      doc.removeEventListener('mousemove', onMove);
+      doc.removeEventListener('mouseup', onUp);
+    };
+    doc.addEventListener('mousemove', onMove);
+    doc.addEventListener('mouseup', onUp);
+  };
   return (
-    <div style={{ flexShrink: 0 }}>
-    <div style={{ display: 'flex', flexShrink: 0, height, position: 'relative' }}>
-      <MasterRowResizeEdge height={height} onHeightChange={(h) => dispatch({ type: 'SET_MASTER_TRACK_HEIGHT', payload: h })} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <MasterLane
-          points={state.masterEnvelope}
-          onPointsChange={setPoints}
-          onClearPoints={() => clearMasterEnvelope(dispatch)}
-          pixelsPerSecond={pixelsPerSecond}
-          contentWidth={contentWidth}
-          scrollLeft={scrollLeft}
-          height={height}
-          playheadPosition={state.playheadPosition}
-        />
-      </div>
-      {rulerWidth > 0 && (
-        // Under the vertical rulers, a track's ruler cell: the track's
-        // colour on the canvas, and the dB scale the line is drawn on
-        <div
-          data-master-ruler-cell=""
-          style={{
-            width: rulerWidth,
-            flexShrink: 0,
-            boxSizing: 'border-box',
-            position: 'relative',
-            overflow: 'hidden',
-            background: `linear-gradient(${theme.background.canvas.track.idle}, ${theme.background.canvas.track.idle}), ${theme.background.canvas.default}`,
-            borderTop: `1px solid ${theme.border.onElevated}`,
-          }}
-        >
-          <EnvelopeDbRuler height={height - 1} width={rulerWidth} />
-        </div>
-      )}
-    </div>
-    {lanesHeight > 0 && (
-      <div data-master-lanes="" style={{ display: 'flex', flexShrink: 0, height: lanesHeight, background: theme.background.canvas.default }}>
-        <div style={{ flex: 1, minWidth: 0, position: 'relative', overflow: 'hidden' }}>
-          {/* Follows the canvas's horizontal scroll, as the row's own lane does */}
-          <div style={{ position: 'absolute', top: 0, left: 0, width: laneWidth + CLIP_CONTENT_OFFSET, height: lanesHeight, transform: `translateX(-${scrollLeft}px)` }}>
-            <AutomationLanesCanvas
-              lanes={state.masterLanesCollapsed ? undefined : state.masterLanes}
-              automation={state.masterAutomation}
-              trackIndex={MASTER_LANES}
-              top={0}
-              headingHeight={AUTOMATION_LANES_HEADING_HEIGHT}
-              selectedLaneId={selectedLaneId}
+    <div data-master-panel="" style={{ flexShrink: 0 }}>
+      <div
+        className="master-bar master-bar--right"
+        data-master-bar-resize=""
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize the master panel"
+        onMouseDown={beginResize}
+        onDoubleClick={onResizeReset}
+        style={{
+          height: MASTER_BAR_HEIGHT,
+          ['--master-divider' as string]: theme.border.onElevated,
+          ['--master-bar-line' as string]: theme.border.default,
+          ['--master-bar-bg' as string]: theme.background.surface.elevated,
+        } as React.CSSProperties}
+      />
+      <div
+        ref={bodyRef}
+        data-master-panel-body=""
+        onScroll={(e) => onBodyScroll(e.currentTarget.scrollTop)}
+        style={{ height: bodyHeight, overflowY: 'auto', overflowX: 'hidden', background: theme.background.canvas.default }}
+      >
+        <div style={{ display: 'flex', height: contentHeight }}>
+          <div style={{ flex: 1, minWidth: 0, position: 'relative', overflow: 'hidden' }}>
+            {/* The Volume lane: the master's own line */}
+            <MasterLane
+              points={state.masterEnvelope}
+              onPointsChange={setPoints}
+              onClearPoints={() => clearMasterEnvelope(dispatch)}
               pixelsPerSecond={pixelsPerSecond}
-              width={laneWidth}
-              dispatch={dispatch}
-              effects={state.masterEffects}
+              contentWidth={contentWidth}
+              scrollLeft={scrollLeft}
+              height={volumeHeight}
+              playheadPosition={state.playheadPosition}
             />
-            <PlayheadCursor position={state.playheadPosition} pixelsPerSecond={pixelsPerSecond} height={lanesHeight} showTopIcon={false} />
-          </div>
-        </div>
-        {rulerWidth > 0 && (
-          // The ruler cells: a blank one level with the heading row, then
-          // each lane's own scale under its 1px seam
-          <div style={{ width: rulerWidth, flexShrink: 0 }}>
-            <div data-master-ruler-lanes-heading="" style={{ height: AUTOMATION_LANES_HEADING_HEIGHT, paddingTop: AUTOMATION_LANE_SEAM, boxSizing: 'border-box' }}>
-              <div style={{ height: AUTOMATION_LANES_HEADING_HEIGHT - AUTOMATION_LANE_SEAM, background: idle }} />
-            </div>
-            {shownLanes.map((lane) => {
-              const h = lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT;
-              const info = lane.param ? laneParamInfo({ effects: state.masterEffects }, lane.param) : null;
-              return (
-                <div
-                  key={lane.id}
-                  data-master-ruler-lane=""
-                  data-lane-selected={selectedLaneId === lane.id ? '' : undefined}
-                  style={{ height: h, paddingTop: AUTOMATION_LANE_SEAM, boxSizing: 'border-box' }}
-                >
-                  <div style={{ height: h - AUTOMATION_LANE_SEAM, position: 'relative', overflow: 'hidden', background: selectedLaneId === lane.id ? selectedTone : idle }}>
-                    {info && (
-                      <EnvelopeDbRuler
-                        height={h - AUTOMATION_LANE_SEAM}
-                        width={rulerWidth}
-                        kind={info.kind === 'linear' ? 'linear' : info.kind === 'pan' ? 'pan' : 'db'}
-                        range={info.kind === 'linear' ? { min: info.min ?? 0, max: info.max ?? 1 } : undefined}
-                      />
-                    )}
-                  </div>
+            {/* Its effects' lanes: the tracks' own lane canvas, owned by the
+                master, following the canvas's horizontal scroll */}
+            {lanesHeight > 0 && (
+              <div data-master-lanes="" style={{ position: 'relative', height: lanesHeight, overflow: 'hidden' }}>
+                <div style={{ position: 'absolute', top: 0, left: 0, width: laneWidth + CLIP_CONTENT_OFFSET, height: lanesHeight, transform: `translateX(-${scrollLeft}px)` }}>
+                  <AutomationLanesCanvas
+                    lanes={state.masterLanes}
+                    automation={state.masterAutomation}
+                    trackIndex={MASTER_LANES}
+                    top={0}
+                    selectedLaneId={selectedLaneId}
+                    pixelsPerSecond={pixelsPerSecond}
+                    width={laneWidth}
+                    dispatch={dispatch}
+                    effects={state.masterEffects}
+                  />
+                  <PlayheadCursor position={state.playheadPosition} pixelsPerSecond={pixelsPerSecond} height={lanesHeight} showTopIcon={false} />
                 </div>
-              );
-            })}
+              </div>
+            )}
           </div>
-        )}
+          {rulerWidth > 0 && (
+            // The ruler cells: the Volume lane's dB scale, then each lane's
+            // own under its 1px seam
+            <div style={{ width: rulerWidth, flexShrink: 0 }}>
+              <div data-master-ruler-cell="" style={{ height: volumeHeight, position: 'relative', overflow: 'hidden', background: idle }}>
+                <EnvelopeDbRuler height={volumeHeight} width={rulerWidth} />
+              </div>
+              {shownLanes.map((lane) => {
+                const h = lane.height || AUTOMATION_LANE_DEFAULT_HEIGHT;
+                const info = lane.param ? laneParamInfo({ effects: state.masterEffects }, lane.param) : null;
+                return (
+                  <div
+                    key={lane.id}
+                    data-master-ruler-lane=""
+                    data-lane-selected={selectedLaneId === lane.id ? '' : undefined}
+                    style={{ height: h, paddingTop: AUTOMATION_LANE_SEAM, boxSizing: 'border-box' }}
+                  >
+                    <div style={{ height: h - AUTOMATION_LANE_SEAM, position: 'relative', overflow: 'hidden', background: selectedLaneId === lane.id ? selectedTone : idle }}>
+                      {info && (
+                        <EnvelopeDbRuler
+                          height={h - AUTOMATION_LANE_SEAM}
+                          width={rulerWidth}
+                          kind={info.kind === 'linear' ? 'linear' : info.kind === 'pan' ? 'pan' : 'db'}
+                          range={info.kind === 'linear' ? { min: info.min ?? 0, max: info.max ?? 1 } : undefined}
+                        />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
-    )}
     </div>
   );
 }

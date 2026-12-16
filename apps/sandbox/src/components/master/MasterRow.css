@@ -62,3 +62,74 @@
   cursor: row-resize;
   z-index: 5;
 }
+
+
+/* THE MASTER PANEL'S TITLE BAR (2026-12-16, "could it be in a panel?"):
+   two halves at one height — the left in the header column, the right
+   under the canvas — that read as one bar: a panel's header surface, the
+   panels' divider along its top, a line under it. */
+.master-bar {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  background: var(--master-bar-bg);
+  border-top: 1px solid var(--master-divider);
+  border-bottom: 1px solid var(--master-bar-line);
+}
+.master-bar--left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 0;
+  cursor: pointer;
+  color: var(--master-bar-text);
+  /* the master's gold, as its colour edge was */
+  border-left: 4px solid var(--master-bar-edge);
+  /* over the side panel's own right border, so the bar is unbroken */
+  margin-right: -1px;
+  position: relative;
+  z-index: 1;
+}
+.master-bar--right {
+  cursor: ns-resize;
+}
+.master-bar__fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 8px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.master-bar__chevron {
+  flex: none;
+  transition: transform 0.12s;
+}
+.master-bar[data-folded] .master-bar__chevron {
+  transform: rotate(-90deg);
+}
+.master-bar__name {
+  font-weight: 600;
+}
+.master-bar__count {
+  color: var(--master-bar-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.master-bar__controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .master-bar__chevron { transition: none; }
+}

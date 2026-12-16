@@ -5,7 +5,7 @@
  */
 
 import { laneStackHeight } from '@audacity-ui/core';
-import { automationParamOptions, readTrackAutomation, type AutomationLane, type AutomationParamOption, type LaneEffect, type TrackAutomation } from './automationLanes';
+import { AUTOMATION_LANE_DEFAULT_HEIGHT, automationParamOptions, readTrackAutomation, type AutomationLane, type AutomationParamOption, type LaneEffect, type TrackAutomation } from './automationLanes';
 
 export interface MasterEnvelopePoint {
   time: number;
@@ -86,7 +86,7 @@ export function readMasterTrack(raw: unknown): MasterTrackData {
       : DEFAULT_MASTER_TRACK.height,
     lanes: readLanes,
     automation: readAutomation,
-    lanesCollapsed: lanesCollapsed === true && readLanes.length > 0,
+    lanesCollapsed: lanesCollapsed === true,
   };
 }
 
@@ -122,3 +122,15 @@ export const masterParamOptions = (state: { masterEffects: ReadonlyArray<LaneEff
 /** Whether any of the master's automation has points: its volume line, or an effect's curve */
 export const masterHasAutomation = (state: { masterEnvelope: MasterEnvelopePoint[]; masterAutomation: TrackAutomation }): boolean =>
   state.masterEnvelope.length > 0 || Object.values(state.masterAutomation).some((pts) => (pts?.length ?? 0) > 0);
+
+/** THE MASTER PANEL's lanes, all of them: its Volume lane (the row's own
+ *  height) and each shown effect lane — 0 while the panel is folded */
+export const masterPanelContentHeight = (state: { masterTrackHeight: number; masterLanes: AutomationLane[]; masterLanesCollapsed: boolean }): number =>
+  (state.masterLanesCollapsed
+    ? 0
+    : state.masterTrackHeight + state.masterLanes.reduce((sum, l) => sum + (l.hidden ? 0 : l.height || AUTOMATION_LANE_DEFAULT_HEIGHT), 0));
+
+/** How much of its lanes the panel shows before they scroll, to start with */
+export const MASTER_PANEL_DEFAULT_BODY = 192;
+export const MASTER_PANEL_MIN_BODY = 44;
+export const MASTER_PANEL_MAX_BODY = 600;

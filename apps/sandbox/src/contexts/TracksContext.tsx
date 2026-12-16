@@ -507,6 +507,8 @@ export type TracksAction =
   | { type: 'SET_AUTOMATION_LANE_COLOR'; payload: { trackIndex: LaneOwner; laneId: number; /** absent = the envelope's own colour */ color?: LaneColour } }
   | { type: 'SET_SHOW_MASTER_TRACK'; payload: boolean }
   | { type: 'SET_MASTER_TRACK_HEIGHT'; payload: number }
+  /** The master panel folded down to its title bar, or opened (2026-12-16): the view */
+  | { type: 'SET_MASTER_PANEL_FOLDED'; payload: boolean }
   | { type: 'LOAD_MASTER_TRACK'; payload: MasterTrackData }
   | { type: 'ADD_MASTER_EFFECT'; payload: Effect }
   | { type: 'UPDATE_MASTER_EFFECT'; payload: { effectIndex: number; updates: Partial<Effect> } }
@@ -762,7 +764,8 @@ function withMasterDoc(state: TracksState, doc: MasterDoc | undefined): Pick<Tra
     masterEnvelope: doc.envelope,
     masterAutomation: doc.automation,
     masterLanes: lanes,
-    masterLanesCollapsed: state.masterLanesCollapsed && lanes.length > 0,
+    // The panel's fold is the view: kept as it is
+    masterLanesCollapsed: state.masterLanesCollapsed,
   };
 }
 

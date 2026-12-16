@@ -165,6 +165,17 @@ export interface TrackControlSidePanelProps {
    * it is.
    */
   footerLanes?: TrackLanes & { colour?: string };
+  /**
+   * THE MASTER PANEL (2026-12-16, "could it be in a panel?"): a header
+   * drawn in the footer ABOVE its lanes and outside their viewport (the
+   * panel's title bar), and the lanes' viewport — `footerBodyHeight` px
+   * tall, clipped, with `footerBodyRef` on it so the host can scroll it in
+   * step with its other half. No body height = the lanes at their own
+   * height, unclipped.
+   */
+  footerHeader?: React.ReactNode;
+  footerBodyHeight?: number;
+  footerBodyRef?: React.Ref<HTMLDivElement>;
 
   /**
    * A LANE IS SELECTED BY A CLICK ON ITS ROW (2026-12-16, "fighting the urge
@@ -445,6 +456,9 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   trackHeights = [],
   trackLanes,
   footerLanes,
+  footerHeader,
+  footerBodyHeight,
+  footerBodyRef,
   onLaneSelect,
   selectedLane,
   onLaneResize,
@@ -1716,13 +1730,21 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
         })()}
       </ContextMenu>
 
-      {footer && (
+      {(footer || footerHeader || footerLanes) && (
         <div className="track-control-side-panel__footer">
+          {footerHeader}
           {footerLanes ? (
-            // The footer's header and its lanes: one card
-            <div data-track-row-with-lanes="footer" className="track-control-side-panel__extended track-control-side-panel__extended--footer">
-              {footer}
-              {renderLanes(FOOTER_LANES_INDEX, footerLanes, footerLanes.height, onFooterLaneRowClick, footerLanes.colour, false)}
+            // The lanes' viewport: the host's height, clipped, scrolled by the host
+            <div
+              ref={footerBodyRef}
+              data-footer-lanes-viewport=""
+              style={footerBodyHeight === undefined ? undefined : { height: footerBodyHeight, overflow: 'hidden' }}
+            >
+              {/* The footer's header and its lanes: one card */}
+              <div data-track-row-with-lanes="footer" className="track-control-side-panel__extended track-control-side-panel__extended--footer">
+                {footer}
+                {renderLanes(FOOTER_LANES_INDEX, footerLanes, footerLanes.height, onFooterLaneRowClick, footerLanes.colour, false)}
+              </div>
             </div>
           ) : footer}
         </div>

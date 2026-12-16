@@ -15,6 +15,9 @@ export function masterTrackReducer(state: TracksState, action: TracksAction): Tr
       const height = clampMasterTrackHeight(action.payload);
       return height === state.masterTrackHeight ? state : { ...state, masterTrackHeight: height };
     }
+    // THE MASTER PANEL folded to its title bar (2026-12-16): the view
+    case 'SET_MASTER_PANEL_FOLDED':
+      return state.masterLanesCollapsed === action.payload ? state : { ...state, masterLanesCollapsed: action.payload };
     case 'LOAD_MASTER_TRACK':
       return {
         ...state,

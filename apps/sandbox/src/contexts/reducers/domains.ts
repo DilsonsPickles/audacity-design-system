@@ -65,7 +65,7 @@ export const ACTION_DOMAIN: Record<TracksAction['type'], Domain> = {
 
   // master row
   SET_MASTER_ENVELOPE: 'master', SET_SHOW_MASTER_TRACK: 'master',
-  SET_MASTER_TRACK_HEIGHT: 'master', LOAD_MASTER_TRACK: 'master',
+  SET_MASTER_TRACK_HEIGHT: 'master', SET_MASTER_PANEL_FOLDED: 'master', LOAD_MASTER_TRACK: 'master',
 
   // automation lanes
   ADD_AUTOMATION_LANE: 'automation', SET_AUTOMATION_POINTS: 'automation',

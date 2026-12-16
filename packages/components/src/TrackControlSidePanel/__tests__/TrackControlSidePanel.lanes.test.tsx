@@ -666,6 +666,39 @@ describe('TrackControlSidePanel — lanes under the pinned footer', () => {
     expect(renderFooter({ selectedLane: { trackIndex: 0, laneId: 2 } }).rows().some((r) => r.hasAttribute('data-lane-selected'))).toBe(false);
   });
 
+  // THE MASTER PANEL (2026-12-16, "could it be in a panel?"): a header
+  // pinned above the footer's lanes, and the lanes in a viewport of a
+  // given height that the host scrolls
+  it('a footer header sits above the lanes, outside their viewport; the viewport is the height it is given and clips', () => {
+    const bodyRef = React.createRef<HTMLDivElement>();
+    const { container } = render(
+      <ThemeProvider theme={lightTheme}>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <TrackControlSidePanel
+            trackHeights={[114]}
+            footerHeader={<div data-test-bar>Master</div>}
+            footerBodyHeight={90}
+            footerBodyRef={bodyRef}
+            footerLanes={{ height: 144, rows: [{ id: 'volume', height: 64, content: <div>Volume</div> }, { id: 2, height: 80, content: <div>Decay</div> }] }}
+          >
+            <TrackControlPanel trackName="A" trackIndex={0} />
+          </TrackControlSidePanel>
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const footer = container.querySelector('.track-control-side-panel__footer') as HTMLElement;
+    const bar = footer.querySelector('[data-test-bar]') as HTMLElement;
+    const viewport = footer.querySelector('[data-footer-lanes-viewport]') as HTMLElement;
+    expect(bar).not.toBeNull();
+    expect(viewport.contains(bar)).toBe(false);
+    expect(viewport.style.height).toBe('90px');
+    expect(viewport.style.overflow).toBe('hidden');
+    expect(bodyRef.current).toBe(viewport);
+    // No heading row was asked for: the rows alone, the first a string id
+    expect(viewport.querySelector('[data-track-lanes-heading]')).toBeNull();
+    expect(Array.from(viewport.querySelectorAll('[data-track-lane-row]')).map((r) => r.getAttribute('data-track-lane-id'))).toEqual(['volume', '2']);
+  });
+
   it('the heading row folds, and a lane resizes by its bottom edge, reported with the footer\'s index', () => {
     const { card, rows, onToggle, onLaneResize } = renderFooter();
     fireEvent.click(card().querySelector('[data-track-lanes-heading]') as HTMLElement);

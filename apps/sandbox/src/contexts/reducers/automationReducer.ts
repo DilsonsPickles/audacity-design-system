@@ -50,8 +50,8 @@ function withMaster(state: TracksState, edit: (track: Track) => Track): TracksSt
     ...state,
     masterLanes: lanes,
     masterAutomation: same(automation, state.masterAutomation) ? state.masterAutomation : automation,
-    // No lanes, nothing folded
-    masterLanesCollapsed: !!next.automationLanesCollapsed && lanes.length > 0,
+    // The fold is the master PANEL's (its Volume lane is always there)
+    masterLanesCollapsed: !!next.automationLanesCollapsed,
   };
 }
 
