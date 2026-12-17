@@ -35,6 +35,7 @@ def icon(cp):
     missing.add(hex(cp)); return None
 def node(m,l,d,inL=False,root=False):
     t=m['t'];o={'t':t}
+    if inL and m.get('abs'): o['abs']=1
     if not inL or m.get('abs'):
         for k in('x','y'):
             if m.get(k) and not root: o[k]=half(m[k])

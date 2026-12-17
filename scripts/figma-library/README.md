@@ -68,5 +68,8 @@ many parts, goes through `app/` instead.
 
 ## Adding a part of the app or a screen
 
+Screens are captured as the macOS desktop build shows them: the custom title bar with the window's buttons, and no in-app menu
+bar. The Windows title bar and the menu bar are captured from the browser build, as parts only.
+
 Add a selector to `PARTS` in `app/capture.py`, or a screen to the end of it, and a line to `app/rules.js` so that screens
 use the part as a linked instance. Parts go to the Application page, screens to the Screens page.

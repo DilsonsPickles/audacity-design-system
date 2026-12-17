@@ -49,7 +49,7 @@
     return { t: 'S', n: 'Graphic', w: R(w), h: R(h), svg: c.outerHTML.replace(/\s+/g, ' ').replace(/> </g, '><') }; }
 
   // Auto layout only where the real positions agree with it; anything else keeps its exact place
-  function auto(el, s, r, kids) { if (!kids.length || kids.some(k => k.abs)) return; kids = kids.map(k => k.t === 'T' ? { ...k, y: k.y - k.h / 2 } : k); /* text is kept by its middle */ const H = !s.flexDirection.startsWith('column'), flex = s.display.includes('flex');
+  function auto(el, s, r, kids) { kids = kids.filter(k => k.n !== 'window buttons'); if (!kids.length || kids.some(k => k.abs)) return; /* the macOS buttons float over the title bar's row */ kids = kids.map(k => k.t === 'T' ? { ...k, y: k.y - k.h / 2 } : k); /* text is kept by its middle */ const H = !s.flexDirection.startsWith('column'), flex = s.display.includes('flex');
     const [a, l, b, m] = H ? ['x', 'w', 'y', 'h'] : ['y', 'h', 'x', 'w'], W = H ? r.width : r.height, C = H ? r.height : r.width, e = kids[kids.length - 1];
     const mid = kids.every(k => near(k[b] + k[m] / 2, C / 2, 1.1)), start = kids.every(k => near(k[b], kids[0][b])); if (!mid && !start || kids.some(k => k.t === 'S' && k.w > 64)) return;
     const gaps = kids.slice(1).map((k, i) => k[a] - kids[i][a] - kids[i][l]), even = gaps.every(g => near(g, gaps[0], 1)), p0 = kids[0][a], p1 = W - e[a] - e[l]; if (p0 < -.7 || p1 < -.7 || gaps.some(g => g < -.7)) return;
