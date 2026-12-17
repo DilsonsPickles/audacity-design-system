@@ -176,6 +176,9 @@ export interface TrackControlSidePanelProps {
   footerHeader?: React.ReactNode;
   footerBodyHeight?: number;
   footerBodyRef?: React.Ref<HTMLDivElement>;
+  /** The pinned block's own style (2026-12-17): the host's CSS variables,
+   *  for a block drawn in its own tone — the master header's */
+  footerStyle?: React.CSSProperties;
 
   /**
    * A LANE IS SELECTED BY A CLICK ON ITS ROW (2026-12-16, "fighting the urge
@@ -459,6 +462,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   footerHeader,
   footerBodyHeight,
   footerBodyRef,
+  footerStyle,
   onLaneSelect,
   selectedLane,
   onLaneResize,
@@ -1731,7 +1735,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
       </ContextMenu>
 
       {(footer || footerHeader || footerLanes) && (
-        <div className="track-control-side-panel__footer">
+        <div className="track-control-side-panel__footer" style={footerStyle}>
           {footerHeader}
           {footerLanes ? (
             // The lanes' viewport: the host's height, clipped, scrolled by the host

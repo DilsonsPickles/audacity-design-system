@@ -123,14 +123,14 @@ export const masterParamOptions = (state: { masterEffects: ReadonlyArray<LaneEff
 export const masterHasAutomation = (state: { masterEnvelope: MasterEnvelopePoint[]; masterAutomation: TrackAutomation }): boolean =>
   state.masterEnvelope.length > 0 || Object.values(state.masterAutomation).some((pts) => (pts?.length ?? 0) > 0);
 
-/** THE MASTER PANEL's lanes, all of them: its Volume lane (the row's own
- *  height) and each shown effect lane — 0 while the panel is folded */
-export const masterPanelContentHeight = (state: { masterTrackHeight: number; masterLanes: AutomationLane[]; masterLanesCollapsed: boolean }): number =>
+/** The master's effect lanes, all that are shown — the room they ask for
+ *  under its header (no heading row); nothing while they are folded away */
+export const masterLanesViewHeight = (state: { masterLanes: AutomationLane[]; masterLanesCollapsed: boolean }): number =>
   (state.masterLanesCollapsed
     ? 0
-    : state.masterTrackHeight + state.masterLanes.reduce((sum, l) => sum + (l.hidden ? 0 : l.height || AUTOMATION_LANE_DEFAULT_HEIGHT), 0));
+    : state.masterLanes.reduce((sum, l) => sum + (l.hidden ? 0 : l.height || AUTOMATION_LANE_DEFAULT_HEIGHT), 0));
 
-/** How much of its lanes the panel shows before they scroll, to start with */
+/** How much of its lanes the master shows before they scroll, to start with */
 export const MASTER_PANEL_DEFAULT_BODY = 192;
 export const MASTER_PANEL_MIN_BODY = 44;
 export const MASTER_PANEL_MAX_BODY = 600;

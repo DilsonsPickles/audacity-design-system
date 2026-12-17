@@ -64,72 +64,116 @@
 }
 
 
-/* THE MASTER PANEL'S TITLE BAR (2026-12-16, "could it be in a panel?"):
-   two halves at one height — the left in the header column, the right
-   under the canvas — that read as one bar: a panel's header surface, the
-   panels' divider along its top, a line under it. */
-.master-bar {
+/* THE MASTER HEADER (2026-12-17, REAPER's "different rendering"): its own
+   block in the track column — the timecodes' dark face, the column's full
+   width, no card and no colour edge. Its controls sit in the design
+   system's dark theme (a ThemeProvider, whose own div is the flex row). */
+.master-head {
   box-sizing: border-box;
   flex-shrink: 0;
-  background: var(--master-bar-bg);
-  border-top: 1px solid var(--master-divider);
-  border-bottom: 1px solid var(--master-bar-line);
-}
-.master-bar--left {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px 0 0;
-  cursor: pointer;
-  color: var(--master-bar-text);
-  /* the master's gold, as its colour edge was */
-  border-left: 4px solid var(--master-bar-edge);
-  /* over the side panel's own right border, so the bar is unbroken */
+  background: var(--master-surface);
+  color: var(--master-text);
+  /* over the side panel's own right border, so the block is unbroken */
   margin-right: -1px;
   position: relative;
   z-index: 1;
+  overflow: hidden;
 }
-.master-bar--right {
-  cursor: ns-resize;
-}
-.master-bar__fold {
+.master-head > div {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  height: 100%;
+}
+.master-head__main {
   flex: 1 1 0;
   min-width: 0;
-  height: 100%;
-  padding: 0 0 0 8px;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px 8px 8px 12px;
+}
+.master-head__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.master-head__name {
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 12px;
-  cursor: pointer;
-  text-align: left;
-}
-.master-bar__chevron {
-  flex: none;
-  transition: transform 0.12s;
-}
-.master-bar[data-folded] .master-bar__chevron {
-  transform: rotate(-90deg);
-}
-.master-bar__name {
   font-weight: 600;
-}
-.master-bar__count {
-  color: var(--master-bar-secondary);
+  line-height: 16px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.master-bar__controls {
+.master-head__slider {
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .master-bar__chevron { transition: none; }
+.master-head__db {
+  flex: none;
+  min-width: 52px;
+  text-align: right;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--master-secondary);
+}
+/* The track headers' meter strip: the same 24px column and insets, a seam
+   at its left where a track card has its 1px gap */
+.master-head__meter {
+  width: 24px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-shrink: 0;
+  align-self: stretch;
+  border-left: 1px solid var(--master-seam);
+}
+.master-head__meter .track-meter > * {
+  --tm-bg-meter: var(--master-meter-empty);
+}
+
+/* THE DIVIDER between the tracks and the master: a firm line, dragged */
+.master-divider {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  background: var(--master-divider-line);
+  cursor: ns-resize;
+  position: relative;
+  z-index: 2;
+}
+.master-divider:hover,
+.master-divider:active {
+  background: var(--master-divider-hot);
+}
+.track-control-side-panel__footer > .master-divider {
+  margin-right: -1px;
+}
+
+/* ITS LANES, under the header in the same dark block: the side panel's
+   lane rows, re-toned through its own variables — full width, no gutter */
+.track-control-side-panel__footer:has(> .master-head) .track-control-side-panel__extended--footer {
+  background: var(--master-seam);
+  --tcsp-lane-bg: var(--master-surface);
+  --tcsp-card-active: var(--master-surface);
+  --tcsp-card-hover: var(--master-surface);
+}
+.track-control-side-panel__footer:has(> .master-head) .track-control-side-panel__extended--footer > .track-control-side-panel__lanes {
+  margin-left: 0;
+}
+.track-control-side-panel__footer:has(> .master-head) .track-control-side-panel__lane-main--last {
+  border-bottom-left-radius: 0;
+}
+.master-dark,
+.master-dark > div {
+  height: 100%;
 }

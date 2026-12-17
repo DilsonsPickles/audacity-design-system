@@ -699,6 +699,26 @@ describe('TrackControlSidePanel — lanes under the pinned footer', () => {
     expect(Array.from(viewport.querySelectorAll('[data-track-lane-row]')).map((r) => r.getAttribute('data-track-lane-id'))).toEqual(['volume', '2']);
   });
 
+  // THE MASTER HEADER (2026-12-17): the pinned block is drawn in its own
+  // tone, which the host hands over as CSS variables
+  it('the pinned block takes the host\'s style — its own colours, as CSS variables', () => {
+    const { container } = render(
+      <ThemeProvider theme={lightTheme}>
+        <AccessibilityProfileProvider initialProfileId="au4-tab-groups">
+          <TrackControlSidePanel
+            trackHeights={[114]}
+            footerHeader={<div data-test-footer-header />}
+            footerStyle={{ ['--test-tone' as string]: '#212433' } as React.CSSProperties}
+          >
+            <TrackControlPanel trackName="A" trackIndex={0} />
+          </TrackControlSidePanel>
+        </AccessibilityProfileProvider>
+      </ThemeProvider>,
+    );
+    const pinned = container.querySelector('.track-control-side-panel__footer') as HTMLElement;
+    expect(pinned.style.getPropertyValue('--test-tone')).toBe('#212433');
+  });
+
   it('the heading row folds, and a lane resizes by its bottom edge, reported with the footer\'s index', () => {
     const { card, rows, onToggle, onLaneResize } = renderFooter();
     fireEvent.click(card().querySelector('[data-track-lanes-heading]') as HTMLElement);

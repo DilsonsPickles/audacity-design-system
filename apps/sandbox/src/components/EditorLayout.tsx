@@ -1,6 +1,7 @@
 import { computeGroupLayout, GROUP_END_PAD, FOLDER_ROW_HEIGHT, laneStackHeight, AUTOMATION_LANES_HEADING_HEIGHT } from '@audacity-ui/core';
 import { LabeledCheckbox } from '@audacity-ui/components';
-import { MasterBarLeft, MasterLaneSlot, MasterVolumeRow, type MasterVolumeProps } from './master/MasterRowSlots';
+import { MasterLaneSlot, type MasterVolumeProps } from './master/MasterRowSlots';
+import { MasterDark, MasterDivider, MasterHeader, masterToneVars } from './master/MasterHeader';
 import React from 'react';
 import * as Tone from 'tone';
 import type { SpectralSelection } from '../contexts/SpectralSelectionContext';
@@ -56,10 +57,7 @@ import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS 
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
 import { buildLaneRows } from './automation/laneRows';
 import { AUTOMATION_LANE_DEFAULT_HEIGHT, MASTER_LANES, automatedValue, automationParamOptions, laneParamInfo, selectedLaneOf, type LaneOwner } from '../utils/automationLanes';
-import { MASTER_PANEL_DEFAULT_BODY, MASTER_PANEL_MAX_BODY, MASTER_PANEL_MIN_BODY, MASTER_TRACK_DEFAULT_HEIGHT, masterPanelContentHeight, masterParamOptions } from '../utils/masterTrack';
-
-/** The master panel's Volume lane, to the side panel's lane callbacks */
-const MASTER_VOLUME_ROW = 'volume';
+import { MASTER_PANEL_DEFAULT_BODY, MASTER_PANEL_MAX_BODY, MASTER_PANEL_MIN_BODY, MASTER_TRACK_DEFAULT_HEIGHT, masterLanesViewHeight, masterParamOptions } from '../utils/masterTrack';
 
 /** The side panel names the master's lanes by its footer's index */
 const laneOwnerOf = (index: number): LaneOwner => (index === FOOTER_LANES_INDEX ? MASTER_LANES : index);
@@ -937,12 +935,24 @@ export function EditorLayout(props: EditorLayoutProps) {
   const viewportH = scrollContainerRef.current?.clientHeight || 0;
   const scrollBuffer = scrollBufferFor(canvasHeight, viewportH, state.tracks.length, CANVAS_TRACK_GAP);
 
-  // THE MASTER PANEL (2026-12-16): its lanes show `masterBodyCap` px at
-  // most and scroll inside — the bar's right half drags the cap. Its two
-  // halves (the header column's rows, the canvas column's lanes) take one
-  // height; the canvas half scrolls, and the header half is kept in step.
-  const masterContentHeight = state.showMasterTrack ? masterPanelContentHeight(state) : 0;
-  const masterBodyHeight = Math.min(masterContentHeight, masterBodyCap);
+  // THE MASTER (2026-12-17): its header beside its volume line, then its
+  // effects' lanes — `masterBodyCap` px of them at most, scrolling inside.
+  // The two halves (the header column's rows, the canvas column's lanes)
+  // take one height; the canvas half scrolls, the header half is kept in
+  // step. THE DIVIDER above it resizes the lanes' room while it shows
+  // lanes, and the master's own row while it shows none.
+  const masterLanesHeight = state.showMasterTrack ? masterLanesViewHeight(state) : 0;
+  const masterBodyHeight = Math.min(masterLanesHeight, masterBodyCap);
+  const masterShowsLanes = masterLanesHeight > 0;
+  const masterSize = masterShowsLanes ? masterBodyHeight : state.masterTrackHeight;
+  const resizeMaster = (size: number) => {
+    if (masterShowsLanes) setMasterBodyCap(Math.max(MASTER_PANEL_MIN_BODY, Math.min(MASTER_PANEL_MAX_BODY, size)));
+    else dispatch({ type: 'SET_MASTER_TRACK_HEIGHT', payload: size });
+  };
+  const resetMasterSize = () => {
+    if (masterShowsLanes) setMasterBodyCap(MASTER_PANEL_DEFAULT_BODY);
+    else dispatch({ type: 'SET_MASTER_TRACK_HEIGHT', payload: MASTER_TRACK_DEFAULT_HEIGHT });
+  };
   React.useLayoutEffect(() => {
     if (masterHeaderBodyRef.current && masterBodyRef.current) masterHeaderBodyRef.current.scrollTop = masterBodyRef.current.scrollTop;
   });
@@ -1036,51 +1046,35 @@ export function EditorLayout(props: EditorLayoutProps) {
           // EACH LANE RESIZES by its bottom edge (44–400, the reducer's
           // clamp); a double-click on the edge puts it back to 64. The
           // view: not on the undo chain.
-          onLaneResize={(i, laneId, height) => dispatch(laneId === MASTER_VOLUME_ROW
-            ? { type: 'SET_MASTER_TRACK_HEIGHT', payload: height }
-            : { type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId), height } })}
-          onLaneResizeReset={(i, laneId) => dispatch(laneId === MASTER_VOLUME_ROW
-            ? { type: 'SET_MASTER_TRACK_HEIGHT', payload: MASTER_TRACK_DEFAULT_HEIGHT }
-            : { type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId), height: AUTOMATION_LANE_DEFAULT_HEIGHT } })}
+          onLaneResize={(i, laneId, height) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId), height } })}
+          onLaneResizeReset={(i, laneId) => dispatch({ type: 'SET_AUTOMATION_LANE_HEIGHT', payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId), height: AUTOMATION_LANE_DEFAULT_HEIGHT } })}
           // LANES REORDER (2026-12-15): a drag of a lane's row, live, within
           // its track — one undo step for the whole drag (the undo gesture)
-          onLaneMove={(i, laneId, beforeLaneId) => {
-            // The master's Volume lane stays first: it does not move, and
-            // a lane dragged above it lands just under it
-            if (laneId === MASTER_VOLUME_ROW) return;
-            const before = beforeLaneId === MASTER_VOLUME_ROW ? state.masterLanes.find((l) => !l.hidden)?.id ?? null : beforeLaneId;
-            dispatch({
-              type: 'MOVE_AUTOMATION_LANE',
-              payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId), beforeLaneId: before === null ? null : Number(before) },
-            });
-          }}
+          onLaneMove={(i, laneId, beforeLaneId) => dispatch({
+            type: 'MOVE_AUTOMATION_LANE',
+            payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId), beforeLaneId: beforeLaneId === null ? null : Number(beforeLaneId) },
+          })}
           onLaneMoveStart={() => dispatch({ type: 'BEGIN_UNDO_GESTURE' })}
           onLaneMoveEnd={() => dispatch({ type: 'END_UNDO_GESTURE' })}
           // A LANE IS SELECTED BY A CLICK ON ITS ROW (2026-12-16): its track
           // is selected with it (the header's own click ran first)
-          onLaneSelect={(i, laneId) => { if (laneId !== MASTER_VOLUME_ROW) dispatch({ type: 'SELECT_AUTOMATION_LANE', payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId) } }); }}
+          onLaneSelect={(i, laneId) => dispatch({ type: 'SELECT_AUTOMATION_LANE', payload: { trackIndex: laneOwnerOf(i), laneId: Number(laneId) } })}
           // The master's lane is the footer's to the panel
           selectedLane={selectedLane && { trackIndex: selectedLane.trackIndex === MASTER_LANES ? FOOTER_LANES_INDEX : selectedLane.trackIndex, laneId: selectedLane.laneId }}
-          // THE MASTER'S LANES (2026-12-16): under its header in the pinned
-          // footer, one card with it — its effects' parameters only
+          // THE MASTER'S LANES: under its header, in the same dark block —
+          // its effects' parameters only, no heading row (its menu folds
+          // them), their controls in the design system's dark theme
           footerLanes={master && state.showMasterTrack ? {
-            height: masterContentHeight,
-            // Folded to its bar: no rows. Else Volume first — the master's
-            // own line — then its effects' lanes (no heading row: the
-            // panel's bar is their heading)
-            rows: state.masterLanesCollapsed ? [] : [
-              { id: MASTER_VOLUME_ROW, height: state.masterTrackHeight, content: <MasterVolumeRow master={master} /> },
-              ...buildLaneRows({
-                owner: MASTER_LANES,
-                lanes: state.masterLanes,
-                lanesCollapsed: false,
-                automation: state.masterAutomation,
-                options: masterParamOptions(state),
-                stackHeight: 0,
-                dispatch,
-              }).rows,
-            ],
-            colour: theme.accent.secondary,
+            height: masterLanesHeight,
+            rows: state.masterLanesCollapsed ? [] : buildLaneRows({
+              owner: MASTER_LANES,
+              lanes: state.masterLanes,
+              lanesCollapsed: false,
+              automation: state.masterAutomation,
+              options: masterParamOptions(state),
+              stackHeight: 0,
+              dispatch,
+            }).rows.map((row) => ({ ...row, content: <MasterDark>{row.content}</MasterDark> })),
           } : undefined}
           trackLanes={state.tracks.map((t, i) => {
             const all = t.automationLanes ?? [];
@@ -1151,18 +1145,22 @@ export function EditorLayout(props: EditorLayoutProps) {
           focusedTrackIndex={state.focusedTrackIndex}
           scrollRef={trackHeaderScrollRef}
           onScroll={onTrackHeaderScroll}
-          // THE MASTER PANEL (2026-12-16), pinned under the list: its title
-          // bar's left half, then its lanes' rows in a viewport as tall as
-          // the canvas half's, scrolled with it
+          // THE MASTER (2026-12-17), pinned under the list: the divider,
+          // its own header, then its lanes' rows in a viewport as tall as
+          // the canvas half's, scrolled with it — all in its own dark tone
+          footerStyle={masterToneVars(theme)}
           footerHeader={master && (
-            <MasterBarLeft
-              master={master}
-              onOpenEffects={() => setEffectsPanel({
-                isOpen: true,
-                trackIndex: state.focusedTrackIndex ?? state.selectedTrackIndices[0] ?? 0,
-                left: 0, top: 0, height: 600, width: 240,
-              })}
-            />
+            <>
+              {state.showMasterTrack && <MasterDivider size={masterSize} onResize={resizeMaster} onResizeReset={resetMasterSize} />}
+              <MasterHeader
+                master={master}
+                onOpenEffects={() => setEffectsPanel({
+                  isOpen: true,
+                  trackIndex: state.focusedTrackIndex ?? state.selectedTrackIndices[0] ?? 0,
+                  left: 0, top: 0, height: 600, width: 240,
+                })}
+              />
+            </>
           )}
           footerBodyHeight={masterBodyHeight}
           footerBodyRef={masterHeaderBodyRef}
@@ -1888,18 +1886,20 @@ export function EditorLayout(props: EditorLayoutProps) {
             />
           )}
         </div>
-        {/* THE MASTER ROW's lane (2026-12-15), pinned under the canvas */}
+        {/* THE MASTER's other half, pinned under the canvas: its divider,
+            its volume line and its effects' lanes */}
         <MasterLaneSlot
           pixelsPerSecond={pixelsPerSecond}
           contentWidth={timelineWidth}
           scrollLeft={scrollX}
           rulerWidth={showVerticalRulers ? 64 : 0}
+          size={masterSize}
           bodyHeight={masterBodyHeight}
           bodyRef={masterBodyRef}
           // The header half's rows follow this half's scroll
           onBodyScroll={(top) => { if (masterHeaderBodyRef.current) masterHeaderBodyRef.current.scrollTop = top; }}
-          onResize={(h) => setMasterBodyCap(Math.max(MASTER_PANEL_MIN_BODY, Math.min(MASTER_PANEL_MAX_BODY, h)))}
-          onResizeReset={() => setMasterBodyCap(MASTER_PANEL_DEFAULT_BODY)}
+          onResize={resizeMaster}
+          onResizeReset={resetMasterSize}
         />
 
       </div>

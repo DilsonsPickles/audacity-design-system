@@ -24,7 +24,7 @@ describe('the master lane slot', () => {
       <PreferencesProvider><ThemeProvider>
         <TracksDispatchContext.Provider value={dispatch}>
           <TracksStateContext.Provider value={state}>
-            <MasterLaneSlot pixelsPerSecond={100} contentWidth={2000} scrollLeft={0} rulerWidth={0} bodyHeight={64} bodyRef={{ current: null }} onBodyScroll={() => {}} onResize={() => {}} onResizeReset={() => {}} />
+            <MasterLaneSlot pixelsPerSecond={100} contentWidth={2000} scrollLeft={0} rulerWidth={0} size={64} bodyHeight={64} bodyRef={{ current: null }} onBodyScroll={() => {}} onResize={() => {}} onResizeReset={() => {}} />
           </TracksStateContext.Provider>
         </TracksDispatchContext.Provider>
       </ThemeProvider></PreferencesProvider>
