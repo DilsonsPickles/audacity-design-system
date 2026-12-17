@@ -1258,8 +1258,12 @@ function CanvasDemoContent() {
   useAudioRecovery({ currentProjectId, tracks: state.tracks, audioManagerRef, isRecording: state.isRecording, enabled: !isCloudProject });
   const savedMasterTrack = React.useMemo(
     () => masterTrackOf(state),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the three fields masterTrackOf reads
-    [state.masterEnvelope, state.showMasterTrack, state.masterTrackHeight],
+    // EVERY field masterTrackOf reads (2026-12-17: it listed three, from
+    // before the master had lanes — a lane added, a curve edited or the
+    // lanes folded on their own was never written, and any other save
+    // wrote the stale lanes)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the six fields masterTrackOf reads
+    [state.masterEnvelope, state.showMasterTrack, state.masterTrackHeight, state.masterLanes, state.masterAutomation, state.masterLanesCollapsed],
   );
   useProjectAutoSave({
     currentProjectId,

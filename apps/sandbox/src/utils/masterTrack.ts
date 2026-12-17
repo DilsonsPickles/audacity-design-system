@@ -62,12 +62,12 @@ export function readMasterTrack(raw: unknown): MasterTrackData {
   const { envelope, show, height, lanes, automation, lanesCollapsed } = raw as {
     envelope?: unknown; show?: unknown; height?: unknown; lanes?: unknown; automation?: unknown; lanesCollapsed?: unknown;
   };
-  // The tracks' own reader; the master's volume is its envelope, never a
-  // lane's curve, and it has no pan
+  // The tracks' own reader. The master has no pan (such a lane reads as
+  // empty); its Volume lane's points are its envelope, never a second curve
   const read = readTrackAutomation(lanes, automation);
   const isFx = (param: string | undefined) => param !== 'volume' && param !== 'pan';
-  const readLanes = (read.automationLanes ?? []).map((l) => {
-    if (isFx(l.param)) return l;
+  const savedLanes: AutomationLane[] = (read.automationLanes ?? []).map((l) => {
+    if (l.param !== 'pan') return l;
     const { param: _not, ...empty } = l;
     return empty;
   });
@@ -78,6 +78,12 @@ export function readMasterTrack(raw: unknown): MasterTrackData {
   const points = Array.isArray(envelope)
     ? envelope.map(readPoint).filter((p): p is MasterEnvelopePoint => p !== null).sort((a, b) => a.time - b.time)
     : DEFAULT_MASTER_TRACK.envelope;
+  // SAVED BEFORE THE VOLUME LANE (2026-12-17), when the volume line was the
+  // row's own: points with no lane to show them get one, first — nothing
+  // plays unseen
+  const readLanes = points.length > 0 && !savedLanes.some((l) => l.param === 'volume')
+    ? [{ id: 1 + savedLanes.reduce((m, l) => Math.max(m, l.id), 0), param: 'volume' as const }, ...savedLanes]
+    : savedLanes;
   return {
     envelope: points,
     show: typeof show === 'boolean' ? show : DEFAULT_MASTER_TRACK.show,
@@ -113,11 +119,16 @@ export function masterTrackOf(state: {
 export const masterLaneStackHeight = (state: { masterLanes: AutomationLane[]; masterLanesCollapsed: boolean }): number =>
   laneStackHeight({ automationLanes: state.masterLanes, automationLanesCollapsed: state.masterLanesCollapsed });
 
-/** What a master lane can show: its effects' parameters — never Volume (the
- *  master's volume is its row's own line) nor Pan (it has none) */
-export const masterParamOptions = (state: { masterEffects: ReadonlyArray<LaneEffect>; masterAutomation: TrackAutomation }): AutomationParamOption[] =>
-  automationParamOptions({ effects: state.masterEffects, automation: state.masterAutomation })
-    .filter((o) => o.value !== 'volume' && o.value !== 'pan');
+/** The master's curves as a lane sees them: its effects' and, when it has
+ *  points, its VOLUME — which is `masterEnvelope`, the line that plays */
+export const masterLaneAutomation = (state: { masterEnvelope: MasterEnvelopePoint[]; masterAutomation: TrackAutomation }): TrackAutomation =>
+  (state.masterEnvelope.length > 0 ? { ...state.masterAutomation, volume: state.masterEnvelope } : state.masterAutomation);
+
+/** What a master lane can show: its Volume and its effects' parameters —
+ *  never Pan (it has none) */
+export const masterParamOptions = (state: { masterEffects: ReadonlyArray<LaneEffect>; masterEnvelope: MasterEnvelopePoint[]; masterAutomation: TrackAutomation }): AutomationParamOption[] =>
+  automationParamOptions({ effects: state.masterEffects, automation: masterLaneAutomation(state) })
+    .filter((o) => o.value !== 'pan');
 
 /** Whether any of the master's automation has points: its volume line, or an effect's curve */
 export const masterHasAutomation = (state: { masterEnvelope: MasterEnvelopePoint[]; masterAutomation: TrackAutomation }): boolean =>

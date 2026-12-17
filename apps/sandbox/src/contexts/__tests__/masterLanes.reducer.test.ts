@@ -34,12 +34,12 @@ describe('the master\'s automation lanes', () => {
     expect(s.tracks).toBe(initialState.tracks);
   });
 
-  it('a lane shows a parameter of a master effect; volume, pan and effects the master has not got are refused', () => {
+  it('a lane shows a parameter of a master effect, or the master\'s Volume; pan and effects the master has not got are refused', () => {
     const s = run(withReverb(), add());
     const set = (param: string): TracksAction => ({ type: 'SET_AUTOMATION_LANE_PARAM', payload: { trackIndex: 'master', laneId: 1, param: param as 'volume' } });
     expect(run(s, set('fx:1:wet')).masterLanes).toEqual([{ id: 1, param: 'fx:1:wet' }]);
-    // The master's volume is its row's own line, never a lane; it has no pan
-    expect(run(s, set('volume'))).toBe(s);
+    expect(run(s, set('volume')).masterLanes).toEqual([{ id: 1, param: 'volume' }]);
+    // The master has no pan
     expect(run(s, set('pan'))).toBe(s);
     expect(run(s, set('fx:9:wet'))).toBe(s);
   });
@@ -125,5 +125,62 @@ describe('the master\'s automation lanes', () => {
     expect(selectedLaneOf(run(s, { type: 'SET_AUTOMATION_LANES_COLLAPSED', payload: { trackIndex: 'master', collapsed: true } }))).toBeNull();
     // A lane that is not there is not selected
     expect(selectedLaneOf(run(base, { type: 'SELECT_AUTOMATION_LANE', payload: { trackIndex: 'master', laneId: 9 } }))).toBeNull();
+  });
+});
+
+// 2026-12-17, "So... volume automation is on by default?" → "But why have it
+// on anyway?" → "Yes, build that": the master's VOLUME is a lane like any
+// other — none until it is asked for. Its points are still the master's own
+// volume line (`masterEnvelope`), which is what plays and what is saved.
+describe('the master\'s volume automation is a lane, added on request', () => {
+  const volumeLane: TracksAction = { type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: 'master', param: 'volume' } };
+  const volumePoints = (pts: { time: number; db: number }[]): TracksAction =>
+    ({ type: 'SET_AUTOMATION_POINTS', payload: { trackIndex: 'master', param: 'volume', points: pts } });
+
+  it('the master starts with no volume lane; adding one needs no effect', () => {
+    expect(initialState.masterLanes).toEqual([]);
+    expect(run(initialState, volumeLane).masterLanes).toEqual([{ id: 1, param: 'volume' }]);
+  });
+
+  it('its points are the master\'s volume line — what plays — and never a second curve', () => {
+    const s = run(initialState, volumeLane, volumePoints([{ time: 2, db: -6 }, { time: 1, db: 0 }]));
+    expect(s.masterEnvelope).toEqual([{ time: 1, db: 0 }, { time: 2, db: -6 }]);
+    expect(s.masterAutomation).toEqual({});
+    expect(hasUnsavedChanges(s)).toBe(true);
+    const back = run(s, { type: 'UNDO' });
+    expect(back.masterEnvelope).toEqual([]);
+    expect(back.masterLanes).toEqual([{ id: 1, param: 'volume' }]);
+  });
+
+  it('removing the lane takes the volume points with it; one undo brings both back', () => {
+    const s = run(initialState, volumeLane, volumePoints([{ time: 1, db: -6 }]));
+    const gone = run(s, { type: 'REMOVE_AUTOMATION_LANE', payload: { trackIndex: 'master', laneId: 1 } });
+    expect(gone.masterLanes).toEqual([]);
+    expect(gone.masterEnvelope).toEqual([]);
+    const back = run(gone, { type: 'UNDO' });
+    expect(back.masterLanes).toEqual([{ id: 1, param: 'volume' }]);
+    expect(back.masterEnvelope).toEqual([{ time: 1, db: -6 }]);
+  });
+
+  it('an effect lane\'s edit leaves the volume line as it was', () => {
+    const base = run(withReverb(), volumeLane, volumePoints([{ time: 1, db: -6 }]), add('fx:1:wet'));
+    const s = run(base, points('fx:1:wet', [{ time: 3, db: 50 }]));
+    expect(s.masterEnvelope).toBe(base.masterEnvelope);
+    expect(s.masterAutomation).toEqual({ 'fx:1:wet': [{ time: 3, db: 50 }] });
+  });
+
+  it('a save keeps the lane; a project saved before, with volume points and no lane, opens WITH the lane, so nothing plays unseen', () => {
+    const s = run(initialState, volumeLane, volumePoints([{ time: 1, db: -6 }]));
+    const read = readMasterTrack(JSON.parse(JSON.stringify(masterTrackOf(s))));
+    expect(read.lanes).toEqual([{ id: 1, param: 'volume' }]);
+    expect(read.envelope).toEqual([{ time: 1, db: -6 }]);
+    expect(read.automation).toEqual({});
+    // Saved before the lane existed: the points get one, first
+    const older = readMasterTrack({ envelope: [{ time: 1, db: -6 }], show: true, height: 64, lanes: [{ id: 1, param: 'fx:1:wet' }] });
+    expect(older.lanes).toEqual([{ id: 2, param: 'volume' }, { id: 1, param: 'fx:1:wet' }]);
+    // No points, no lane
+    expect(readMasterTrack({ envelope: [], show: true, height: 64 }).lanes).toEqual([]);
+    // The master still has no pan
+    expect(readMasterTrack({ envelope: [], lanes: [{ id: 1, param: 'pan' }] }).lanes).toEqual([{ id: 1 }]);
   });
 });

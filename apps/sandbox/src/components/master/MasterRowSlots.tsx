@@ -1,14 +1,11 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { EnvelopeDbRuler, PlayheadCursor, CLIP_CONTENT_OFFSET, useTheme } from '@audacity-ui/components';
 import { AUTOMATION_LANE_SEAM } from '@audacity-ui/core';
-import type { MasterEnvelopePoint } from '../../utils/masterTrack';
 import { useTracks } from '../../contexts/useTracks';
-import { masterHasAutomation, masterLanesViewHeight } from '../../utils/masterTrack';
+import { masterHasAutomation, masterLaneAutomation, masterLanesViewHeight } from '../../utils/masterTrack';
 import { AUTOMATION_LANE_DEFAULT_HEIGHT, MASTER_LANES, laneParamInfo, selectedLaneOf } from '../../utils/automationLanes';
 import { AutomationLanesCanvas } from '../automation/AutomationLaneCanvas';
-import { MasterLane } from './MasterLane';
 import { MasterDivider } from './MasterHeader';
-import { clearMasterEnvelope } from '../automation/useClearPointsMenu';
 import './MasterRow.css';
 
 export interface MasterVolumeProps {
@@ -23,10 +20,11 @@ export interface MasterVolumeProps {
 
 /**
  * THE MASTER UNDER THE CANVAS (2026-12-17): the other half of the master
- * header's block — the divider, then the master's VOLUME LINE at the
- * header's height (beside it, as a track's clips are beside its header;
- * it never scrolls), then its effects' lanes, `bodyHeight` px of them,
- * scrolling inside. The header column's half is `MasterHeader`.
+ * header's block — the divider, then AN EMPTY STRIP at the header's height
+ * (the master has no clips; "why have it on anyway?" — its volume
+ * automation is a lane, added on request, not a line that is always
+ * there), then its lanes, `bodyHeight` px of them, scrolling inside. The
+ * header column's half is `MasterHeader`.
  */
 export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rulerWidth, size, bodyHeight, bodyRef, onBodyScroll, onResize, onResizeReset }: {
   pixelsPerSecond: number;
@@ -45,12 +43,6 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
 }) {
   const { state, dispatch } = useTracks();
   const { theme } = useTheme();
-  // Stable: the envelope layer binds its document listeners on it, and
-  // during playback this re-renders every frame (the playhead is state)
-  const setPoints = useCallback(
-    (points: MasterEnvelopePoint[]) => dispatch({ type: 'SET_MASTER_ENVELOPE', payload: points }),
-    [dispatch],
-  );
   if (!state.showMasterTrack) {
     // The strip's other half: a blank line the strip's height, so the columns stay level
     return masterHasAutomation(state)
@@ -68,28 +60,18 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
   return (
     <div data-master-block="" style={{ flexShrink: 0 }}>
       <MasterDivider size={size} onResize={onResize} onResizeReset={onResizeReset} />
-      {/* The volume line, beside the header */}
-      <div data-master-volume-line="" style={{ display: 'flex', height: volumeHeight, background: theme.background.canvas.default }}>
-        <div style={{ flex: 1, minWidth: 0, position: 'relative', overflow: 'hidden' }}>
-          <MasterLane
-            points={state.masterEnvelope}
-            onPointsChange={setPoints}
-            onClearPoints={() => clearMasterEnvelope(dispatch)}
-            pixelsPerSecond={pixelsPerSecond}
-            contentWidth={contentWidth}
-            scrollLeft={scrollLeft}
-            height={volumeHeight}
-            playheadPosition={state.playheadPosition}
-          />
-        </div>
-        {rulerWidth > 0 && (
-          <div data-master-ruler-cell="" style={{ width: rulerWidth, flexShrink: 0, height: volumeHeight, position: 'relative', overflow: 'hidden', background: idle }}>
-            <EnvelopeDbRuler height={volumeHeight} width={rulerWidth} />
+      {/* Beside the header: an empty track lane, the playhead through it */}
+      <div data-master-body="" style={{ display: 'flex', height: volumeHeight, background: theme.background.canvas.default }}>
+        <div style={{ flex: 1, minWidth: 0, position: 'relative', overflow: 'hidden', background: idle }}>
+          <div style={{ position: 'absolute', top: 0, left: 0, width: laneWidth + CLIP_CONTENT_OFFSET, height: volumeHeight, transform: `translateX(-${scrollLeft}px)` }}>
+            <PlayheadCursor position={state.playheadPosition} pixelsPerSecond={pixelsPerSecond} height={volumeHeight} showTopIcon={false} />
           </div>
-        )}
+        </div>
+        {rulerWidth > 0 && <div data-master-ruler-cell="" style={{ width: rulerWidth, flexShrink: 0, height: volumeHeight, background: idle }} />}
       </div>
-      {/* Its effects' lanes: the tracks' own lane canvas, owned by the
-          master, following the canvas's horizontal scroll */}
+      {/* Its lanes — its Volume and its effects' parameters: the tracks'
+          own lane canvas, owned by the master, following the canvas's
+          horizontal scroll */}
       <div
         ref={bodyRef}
         data-master-panel-body=""
@@ -102,7 +84,7 @@ export function MasterLaneSlot({ pixelsPerSecond, contentWidth, scrollLeft, rule
               <div style={{ position: 'absolute', top: 0, left: 0, width: laneWidth + CLIP_CONTENT_OFFSET, height: lanesHeight, transform: `translateX(-${scrollLeft}px)` }}>
                 <AutomationLanesCanvas
                   lanes={state.masterLanes}
-                  automation={state.masterAutomation}
+                  automation={masterLaneAutomation(state)}
                   trackIndex={MASTER_LANES}
                   top={0}
                   selectedLaneId={selectedLaneId}

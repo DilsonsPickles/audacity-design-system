@@ -24,9 +24,11 @@ function withTrack(
 
 /**
  * THE MASTER AS A LANE OWNER (2026-12-16): the same edits, run over the
- * master standing in as a track — its effects, its lanes and its effects'
- * curves — and written back. The master's VOLUME is its row's own line
- * (`masterEnvelope`), never one of these curves.
+ * master standing in as a track — its effects, its lanes and its curves —
+ * and written back. ITS VOLUME IS A LANE LIKE ANY OTHER (2026-12-17), and
+ * its points are the master's own volume line (`masterEnvelope`, what the
+ * engine plays and the save keeps): handed to the edit as the stand-in's
+ * `volume` curve and taken back out, never kept in `masterAutomation`.
  */
 function withMaster(state: TracksState, edit: (track: Track) => Track): TracksState {
   const stand: Track = {
@@ -34,13 +36,15 @@ function withMaster(state: TracksState, edit: (track: Track) => Track): TracksSt
     name: 'Master',
     clips: [],
     effects: state.masterEffects,
-    automation: state.masterAutomation,
+    automation: state.masterEnvelope.length > 0 ? { ...state.masterAutomation, volume: state.masterEnvelope } : state.masterAutomation,
     automationLanes: state.masterLanes,
     ...(state.masterLanesCollapsed ? { automationLanesCollapsed: true } : {}),
   };
   const next = edit(stand);
   if (next === stand) return state;
-  const automation: TrackAutomation = next.automation ?? {};
+  const { volume, ...automation }: TrackAutomation = next.automation ?? {};
+  // No volume curve = no points: the same empty line, kept by identity
+  const envelope = volume ?? (state.masterEnvelope.length === 0 ? state.masterEnvelope : []);
   const same = (a: TrackAutomation, b: TrackAutomation) => {
     const ka = Object.keys(a) as AutomationParam[];
     return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
@@ -49,16 +53,16 @@ function withMaster(state: TracksState, edit: (track: Track) => Track): TracksSt
   return {
     ...state,
     masterLanes: lanes,
+    masterEnvelope: envelope,
     masterAutomation: same(automation, state.masterAutomation) ? state.masterAutomation : automation,
     // The fold is the master PANEL's (its Volume lane is always there)
     masterLanesCollapsed: !!next.automationLanesCollapsed,
   };
 }
 
-/** The master's volume is its row's own line and it has no pan: only its
- *  effects' parameters go in its lanes */
+/** The master has no pan: its lanes show its Volume and its effects' parameters */
 const refusedByMaster = (owner: LaneOwner, param: AutomationParam | undefined) =>
-  owner === MASTER_LANES && (param === 'volume' || param === 'pan');
+  owner === MASTER_LANES && param === 'pan';
 
 /** A track with one curve set; no points clears it */
 function withCurve(track: Track, param: AutomationParam, points: AutomationPoint[]): Track {

@@ -3459,7 +3459,12 @@ describe('automate a parameter from its effect\'s window (2026-12-15)', () => {
 
 describe('the master row', () => {
   const masterHeader = (c: HTMLElement) => c.querySelector('[data-master-header]');
-  const masterLane = (c: HTMLElement) => c.querySelector('[data-master-lane]');
+  // The strip beside the header, and the master's Volume lane (2026-12-17:
+  // none until Add volume automation)
+  const masterLane = (c: HTMLElement) => c.querySelector('[data-master-body]');
+  const volumeLane = (c: HTMLElement) => c.querySelector('[data-automation-lane="volume"][data-track-index="master"]') as HTMLElement | null;
+  const masterMenuItem = (label: string) => Array.from(document.querySelectorAll<HTMLElement>('.context-menu-item'))
+    .find((el) => el.querySelector('.context-menu-item-label')?.textContent?.trim() === label);
   const strip = (c: HTMLElement) => c.querySelector('[data-master-automation-strip]');
 
   it('Tracks › Show master track shows it under the tracks, and again hides it', async () => {
@@ -3470,6 +3475,9 @@ describe('the master row', () => {
     await runFromPalette('Show master track');
     await waitFor(() => expect(masterHeader(container)).toBeTruthy());
     expect(masterLane(container)).toBeTruthy();
+    // No automation until it is asked for: no volume line, no lanes
+    expect(container.querySelector('[data-automation-lane][data-track-index="master"]')).toBeNull();
+    expect(masterLane(container)!.querySelector('[data-automation-lane-editor]')).toBeNull();
     // Pinned under the scrolling list, not in it
     expect(masterHeader(container)!.closest('.track-control-side-panel__list')).toBeNull();
     expect(masterHeader(container)!.closest('.track-control-side-panel__footer')).toBeTruthy();
@@ -3505,23 +3513,55 @@ describe('the master row', () => {
     await runFromPalette('Show master track');
     await waitFor(() => expect(masterLane(container)).toBeTruthy());
     expect(strip(container)).toBeNull();
+    // The header's menu › Add volume automation: a Volume lane under it
+    fireEvent.click(container.querySelector('[data-master-header] button[aria-label="Master menu"]') as HTMLElement);
+    await waitFor(() => expect(masterMenuItem('Add volume automation')).toBeTruthy());
+    fireEvent.click(masterMenuItem('Add volume automation')!);
+    await waitFor(() => expect(volumeLane(container)).toBeTruthy());
+    // The lane's row names it, in the header column
+    expect(container.querySelector('[data-track-row-with-lanes="footer"] [data-automation-lane-param]')?.textContent).toContain('Volume');
     // No tool: a click on the lane's line adds a point
     const editor = await waitFor(() => {
-      const el = container.querySelector('[data-master-lane] [data-automation-lane-editor] > div');
+      const el = volumeLane(container)!.querySelector('[data-automation-lane-editor] > div');
       if (!el) throw new Error('lane not editable yet');
       return el as HTMLElement;
     });
-    const height = parseFloat((masterLane(container) as HTMLElement).style.height);
+    const height = parseFloat(editor.style.height);
     const zeroDbY = (height - 3) - ((60 / 72) ** 3) * (height - 3);
     fireEvent.mouseDown(editor, { clientX: 300, clientY: zeroDbY });
     fireEvent.mouseUp(document, { clientX: 300, clientY: zeroDbY });
-    await waitFor(() => expect(container.querySelectorAll('[data-master-lane] svg circle').length).toBeGreaterThan(0));
+    await waitFor(() => expect(volumeLane(container)!.querySelectorAll('svg circle').length).toBeGreaterThan(0));
+    // …and the menu now offers to show that lane, not add a second
+    fireEvent.click(container.querySelector('[data-master-header] button[aria-label="Master menu"]') as HTMLElement);
+    await waitFor(() => expect(masterMenuItem('Show volume automation')).toBeTruthy());
+    expect(masterMenuItem('Add volume automation')).toBeUndefined();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     // Hidden: no row, the strip instead
     await runFromPalette('Show master track');
     await waitFor(() => expect(strip(container)).toBeTruthy());
     expect(masterLane(container)).toBeNull();
     fireEvent.click(strip(container)!.querySelector('button') as HTMLElement);
     await waitFor(() => expect(masterHeader(container)).toBeTruthy());
+  });
+
+  // 2026-12-17: the autosave watched the master's volume points, height
+  // and visibility alone, so a lane added on its own was never written
+  it('a master lane added on its own is autosaved', async () => {
+    const { getProjects, getProject } = await import('../utils/projectDatabase');
+    const rendered = renderApp();
+    const { container } = rendered;
+    await gotoProject(rendered);
+    await runFromPalette('Show master track');
+    await waitFor(() => expect(masterHeader(container)).toBeTruthy());
+    fireEvent.click(container.querySelector('[data-master-header] button[aria-label="Master menu"]') as HTMLElement);
+    await waitFor(() => expect(masterMenuItem('Add automation lane')).toBeTruthy());
+    fireEvent.click(masterMenuItem('Add automation lane')!);
+    await waitFor(() => expect(container.querySelectorAll('[data-automation-lane][data-track-index="master"]')).toHaveLength(1));
+    await waitFor(async () => {
+      const stored = await Promise.all((await getProjects()).map((p) => getProject(p.id)));
+      const lanes = stored.map((p) => (p?.data as { masterTrack?: { lanes?: unknown[] } } | undefined)?.masterTrack?.lanes ?? []);
+      expect(lanes.some((l) => l.length === 1)).toBe(true);
+    }, { timeout: 4000 });
   });
 
   it('is never a track: the track commands neither land on it nor count it', async () => {
@@ -3639,8 +3679,8 @@ describe('the master\'s automation lanes (2026-12-16)', () => {
     expect(headings(container)).toEqual(each(0));
     expect(container.querySelector('[data-automation-lane][data-track-index="master"]')?.getAttribute('data-automation-lane')).toBe('fx:1:wet');
     expect(container.querySelectorAll('[data-automation-lane][data-track-index="0"]')).toHaveLength(0);
-    // The master's volume line is still its row's own
-    expect(container.querySelector('[data-master-lane]')).toBeTruthy();
+    // No volume lane came with it: that one is asked for on its own
+    expect(container.querySelector('[data-automation-lane="volume"][data-track-index="master"]')).toBeNull();
     // The lane names its parameter; the knob now offers to show the lane
     expect(container.querySelector('[data-track-row-with-lanes="footer"] [data-automation-lane-param]')?.textContent).toContain('Reverb: Wet/Dry');
     fireEvent.contextMenu(wetKnob());
@@ -3649,7 +3689,7 @@ describe('the master\'s automation lanes (2026-12-16)', () => {
 
   // 2026-12-17, "I like A, but the meter can be vertical like on other
   // track headers right?"
-  it('the master is its own header pinned under the tracks: a divider in both columns, its volume line beside it, and the divider drags it taller', async () => {
+  it('the master is its own header pinned under the tracks: a divider in both columns, an empty strip beside it, and the divider drags it taller', async () => {
     const rendered = renderApp();
     const { container } = rendered;
     await gotoProject(rendered);
@@ -3663,9 +3703,9 @@ describe('the master\'s automation lanes (2026-12-16)', () => {
     expect(header().querySelector('.track-control-panel')).toBeNull();
     expect(header().querySelector('[data-master-name]')?.textContent).toBe('Master');
     expect(header().querySelectorAll('[data-master-meter] .track-meter')).toHaveLength(2);
-    // Its volume line is beside it, at its height
-    const line = () => container.querySelector('[data-master-volume-line]') as HTMLElement;
-    expect(line().querySelector('[data-master-lane]')).toBeTruthy();
+    // Beside it, at its height: an empty strip — no automation until asked for
+    const line = () => container.querySelector('[data-master-body]') as HTMLElement;
+    expect(line().querySelector('[data-automation-lane-editor]')).toBeNull();
     expect(header().style.height).toBe('64px');
     expect(line().style.height).toBe('64px');
     // A divider half in each column; with no lanes it resizes the master's own row
@@ -3680,7 +3720,7 @@ describe('the master\'s automation lanes (2026-12-16)', () => {
     await waitFor(() => expect(header().style.height).toBe('64px'));
   });
 
-  it('the master\'s lane lists its effects\' parameters only — no Volume, no Pan — and is selected and deleted like a track\'s', async () => {
+  it('the master\'s lane lists its Volume and its effects\' parameters — no Pan — and is selected and deleted like a track\'s', async () => {
     const container = await setup();
     fireEvent.contextMenu(wetKnob());
     await waitFor(() => expect(menuLabels()).toContain('Automate Wet/Dry'));
@@ -3691,7 +3731,7 @@ describe('the master\'s automation lanes (2026-12-16)', () => {
     await waitFor(() => expect(document.querySelectorAll('.dropdown__menu:not(.dropdown__menu--sub) > [role="option"]').length).toBeGreaterThan(0));
     const options = Array.from(document.querySelectorAll('.dropdown__menu:not(.dropdown__menu--sub) > [role="option"]'))
       .map((o) => (o.querySelector('.dropdown__option-label')?.textContent ?? o.textContent)?.trim());
-    expect(options).toEqual(['Reverb']);
+    expect(options).toEqual(['Volume', 'Reverb']);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     // Select it by its row: marked in all three columns
     fireEvent.click(row().querySelector('[data-track-lane-main]') as HTMLElement);

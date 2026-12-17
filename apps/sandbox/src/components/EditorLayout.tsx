@@ -57,7 +57,7 @@ import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS 
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
 import { buildLaneRows } from './automation/laneRows';
 import { AUTOMATION_LANE_DEFAULT_HEIGHT, MASTER_LANES, automatedValue, automationParamOptions, laneParamInfo, selectedLaneOf, type LaneOwner } from '../utils/automationLanes';
-import { MASTER_PANEL_DEFAULT_BODY, MASTER_PANEL_MAX_BODY, MASTER_PANEL_MIN_BODY, MASTER_TRACK_DEFAULT_HEIGHT, masterLanesViewHeight, masterParamOptions } from '../utils/masterTrack';
+import { MASTER_PANEL_DEFAULT_BODY, MASTER_PANEL_MAX_BODY, MASTER_PANEL_MIN_BODY, MASTER_TRACK_DEFAULT_HEIGHT, masterLaneAutomation, masterLanesViewHeight, masterParamOptions } from '../utils/masterTrack';
 
 /** The side panel names the master's lanes by its footer's index */
 const laneOwnerOf = (index: number): LaneOwner => (index === FOOTER_LANES_INDEX ? MASTER_LANES : index);
@@ -1062,15 +1062,16 @@ export function EditorLayout(props: EditorLayoutProps) {
           // The master's lane is the footer's to the panel
           selectedLane={selectedLane && { trackIndex: selectedLane.trackIndex === MASTER_LANES ? FOOTER_LANES_INDEX : selectedLane.trackIndex, laneId: selectedLane.laneId }}
           // THE MASTER'S LANES: under its header, in the same dark block —
-          // its effects' parameters only, no heading row (its menu folds
-          // them), their controls in the design system's dark theme
+          // its Volume and its effects' parameters, none until asked for;
+          // no heading row (its menu folds them), their controls in the
+          // design system's dark theme
           footerLanes={master && state.showMasterTrack ? {
             height: masterLanesHeight,
             rows: state.masterLanesCollapsed ? [] : buildLaneRows({
               owner: MASTER_LANES,
               lanes: state.masterLanes,
               lanesCollapsed: false,
-              automation: state.masterAutomation,
+              automation: masterLaneAutomation(state),
               options: masterParamOptions(state),
               stackHeight: 0,
               dispatch,

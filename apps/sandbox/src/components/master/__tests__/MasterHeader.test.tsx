@@ -89,20 +89,38 @@ describe('the master header', () => {
     expect(strip.querySelectorAll('.track-meter')).toHaveLength(2);
   });
 
-  it('its menu — the ⋯ or a right-click — adds a lane (dimmed with no effect to automate), clears the volume line\'s points (dimmed with none) and hides the master', () => {
+  it('its menu — the ⋯ or a right-click — adds volume automation (a Volume lane), adds an empty lane, and hides the master', () => {
     const bare = mount(shown(), <MasterHeader master={master()} onOpenEffects={vi.fn()} />);
     fireEvent.click(bare.container.querySelector('button[aria-label="Master menu"]') as HTMLElement);
-    expect(item('Add automation lane').className).toContain('disabled');
-    expect(item('Clear envelope points').className).toContain('disabled');
     expect(item('Hide master lanes')).toBeUndefined();
-    fireEvent.click(item('Hide master track'));
-    expect(bare.dispatch).toHaveBeenCalledWith({ type: 'SET_SHOW_MASTER_TRACK', payload: false });
+    // The volume line is the lane's now: the header's menu does not clear it
+    expect(item('Clear envelope points')).toBeUndefined();
+    fireEvent.click(item('Add volume automation'));
+    expect(bare.dispatch).toHaveBeenCalledWith({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: 'master', param: 'volume' } });
     cleanup();
-    const full = mount(shown({ ...withReverb, masterEnvelope: [{ time: 1, db: -6 }] }), <MasterHeader master={master()} onOpenEffects={vi.fn()} />);
-    fireEvent.contextMenu(header(full.container));
-    expect(item('Clear envelope points').className).not.toContain('disabled');
+    const again = mount(shown(), <MasterHeader master={master()} onOpenEffects={vi.fn()} />);
+    fireEvent.contextMenu(header(again.container));
+    // An empty lane can always be added: Volume is there to pick
+    expect(item('Add automation lane').className).not.toContain('disabled');
     fireEvent.click(item('Add automation lane'));
-    expect(full.dispatch).toHaveBeenCalledWith({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: 'master' } });
+    expect(again.dispatch).toHaveBeenCalledWith({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: 'master' } });
+    cleanup();
+    const hide = mount(shown(), <MasterHeader master={master()} onOpenEffects={vi.fn()} />);
+    fireEvent.click(hide.container.querySelector('button[aria-label="Master menu"]') as HTMLElement);
+    fireEvent.click(item('Hide master track'));
+    expect(hide.dispatch).toHaveBeenCalledWith({ type: 'SET_SHOW_MASTER_TRACK', payload: false });
+  });
+
+  it('with a Volume lane already there, the menu shows it rather than add a second: unfolded, unhidden', () => {
+    const { container, dispatch } = mount(
+      shown({ masterLanes: [{ id: 4, param: 'volume', hidden: true }], masterLanesCollapsed: true }),
+      <MasterHeader master={master()} onOpenEffects={vi.fn()} />,
+    );
+    fireEvent.click(container.querySelector('button[aria-label="Master menu"]') as HTMLElement);
+    expect(item('Add volume automation')).toBeUndefined();
+    fireEvent.click(item('Show volume automation'));
+    expect(dispatch).toHaveBeenCalledWith({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: 'master', laneId: 4, hidden: false } });
+    expect(dispatch).toHaveBeenCalledWith({ type: 'SET_MASTER_PANEL_FOLDED', payload: false });
   });
 
   it('with lanes, its menu folds them away and brings them back', () => {
@@ -156,26 +174,36 @@ describe('the master under the canvas', () => {
     />
   ));
 
-  it('is the divider, then the volume line at the header\'s height — beside it, never scrolling — then the effects\' lanes in a viewport that scrolls', () => {
+  it('is the divider, then an EMPTY strip beside the header at its height — no volume line — then the lanes in a viewport that scrolls', () => {
     const { container } = slot(shown({ ...withReverb, masterTrackHeight: 80 }));
     const block = container.querySelector('[data-master-block]') as HTMLElement;
     expect((block.firstElementChild as HTMLElement).hasAttribute('data-master-divider')).toBe(true);
-    const line = block.querySelector('[data-master-volume-line]') as HTMLElement;
-    expect(line.style.height).toBe('80px');
-    expect(line.querySelector('[data-master-lane]')).not.toBeNull();
-    expect(line.querySelectorAll('[data-master-ruler-cell]')).toHaveLength(1);
+    const beside = block.querySelector('[data-master-body]') as HTMLElement;
+    expect(beside.style.height).toBe('80px');
+    // Nothing to edit there: the volume automation is a lane, added on request
+    expect(beside.querySelector('[data-automation-lane-editor]')).toBeNull();
+    expect(block.querySelector('[data-master-lane]')).toBeNull();
+    // The playhead still runs through it
+    expect(beside.querySelector('.playhead-cursor')).not.toBeNull();
     const body = block.querySelector('[data-master-panel-body]') as HTMLElement;
     expect(body.style.height).toBe('100px');
     expect(body.style.overflowY).toBe('auto');
-    expect(body.contains(line)).toBe(false);
+    expect(body.contains(beside)).toBe(false);
     expect(Array.from(body.querySelectorAll('[data-automation-lane][data-track-index="master"]')).map((l) => l.getAttribute('data-automation-lane'))).toEqual(['fx:1:wet', 'empty']);
     expect(body.querySelector('[data-automation-lanes-heading]')).toBeNull();
     expect(body.querySelectorAll('[data-master-ruler-lane]')).toHaveLength(2);
   });
 
-  it('with its lanes folded away it is the divider and the volume line alone', () => {
+  it('a Volume lane is drawn with the others, its line the master\'s volume points', () => {
+    const { container } = slot(shown({ masterLanes: [{ id: 1, param: 'volume' }], masterEnvelope: [{ time: 1, db: -6 }, { time: 2, db: 0 }] }));
+    const lane = container.querySelector('[data-master-panel-body] [data-automation-lane="volume"][data-track-index="master"]') as HTMLElement;
+    expect(lane).not.toBeNull();
+    expect(lane.querySelectorAll('svg circle').length).toBeGreaterThan(0);
+  });
+
+  it('with its lanes folded away it is the divider and the empty strip alone', () => {
     const { container } = slot(shown({ ...withReverb, masterLanesCollapsed: true }), { bodyHeight: 0 });
-    expect(container.querySelector('[data-master-lane]')).not.toBeNull();
+    expect(container.querySelector('[data-master-body]')).not.toBeNull();
     expect(container.querySelectorAll('[data-automation-lane]')).toHaveLength(0);
     expect(container.querySelectorAll('[data-master-ruler-lane]')).toHaveLength(0);
   });

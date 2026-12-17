@@ -187,7 +187,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
       toast.error('Save failed', 'The project file could not be written. Try again');
       return false;
     }
-  }, [currentProjectId, state.tracks, state.masterEffects, state.masterEnvelope, state.showMasterTrack, state.masterTrackHeight, state.playheadPosition, audioManagerRef, captureThumbnail, dispatch, refreshProjects]);
+  }, [currentProjectId, state.tracks, state.masterEffects, state.masterEnvelope, state.showMasterTrack, state.masterTrackHeight, state.masterLanes, state.masterAutomation, state.masterLanesCollapsed, state.playheadPosition, audioManagerRef, captureThumbnail, dispatch, refreshProjects]);
 
   const handleSaveToComputer = useCallback(async () => {
     // The desktop app saves to the project's file, not to a download
@@ -268,7 +268,7 @@ export function useProjectManagement(options: UseProjectManagementOptions): UseP
       console.error('Error saving project:', error);
       toast.error('Download failed', 'The project file could not be written. Try again');
     }
-  }, [currentProjectId, state.tracks, state.masterEffects, state.masterEnvelope, state.showMasterTrack, state.masterTrackHeight, state.playheadPosition, scrollContainerRef, audioManagerRef, saveProjectToFile]);
+  }, [currentProjectId, state.tracks, state.masterEffects, state.masterEnvelope, state.showMasterTrack, state.masterTrackHeight, state.masterLanes, state.masterAutomation, state.masterLanesCollapsed, state.playheadPosition, scrollContainerRef, audioManagerRef, saveProjectToFile]);
 
   const openProjectFromFile = useCallback(
     async (file: File): Promise<string | null> => {

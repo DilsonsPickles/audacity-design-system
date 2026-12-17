@@ -4,9 +4,8 @@ import {
   type ThemeTokens,
 } from '@audacity-ui/components';
 import { useTracks } from '../../contexts/useTracks';
-import { masterHasAutomation, masterParamOptions } from '../../utils/masterTrack';
+import { masterHasAutomation } from '../../utils/masterTrack';
 import { MASTER_LANES } from '../../utils/automationLanes';
-import { CLEAR_POINTS_LABEL, clearMasterEnvelope } from '../automation/useClearPointsMenu';
 import { MasterAutomationStrip } from './MasterAutomationStrip';
 import type { MasterVolumeProps } from './MasterRowSlots';
 import './MasterRow.css';
@@ -55,7 +54,9 @@ export function MasterDark({ children }: { children: React.ReactNode }) {
  * — not a track card, not a panel's title bar: a dark, neutral block the
  * column's full width, "Master" as a fixed label, M, fx and its menu, the
  * master volume with its level in dB, and the track headers' own vertical
- * meter at its right. No colour edge, no index, no name to edit.
+ * meter at its right. No colour edge, no index, no name to edit. Its
+ * automation — its volume's and its effects' — is lanes under it, none
+ * until asked for.
  */
 export function MasterHeader({ master, onOpenEffects }: { master: MasterVolumeProps; onOpenEffects: () => void }) {
   const { state, dispatch } = useTracks();
@@ -74,8 +75,15 @@ export function MasterHeader({ master, onOpenEffects }: { master: MasterVolumePr
   }
   const folded = state.masterLanesCollapsed;
   const hasLanes = state.masterLanes.some((l) => !l.hidden);
-  const canAddLane = masterParamOptions(state).length > 0;
-  const hasPoints = state.masterEnvelope.length > 0;
+  // VOLUME AUTOMATION IS ADDED ON REQUEST (2026-12-17, "why have it on
+  // anyway?"): a Volume lane under the header; once it has one, the menu
+  // shows that lane (unfolded, unhidden) rather than add a second
+  const volumeLane = state.masterLanes.find((l) => l.param === 'volume');
+  const showVolume = () => {
+    if (!volumeLane) return dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: MASTER_LANES, param: 'volume' } });
+    if (volumeLane.hidden) dispatch({ type: 'SET_AUTOMATION_LANE_HIDDEN', payload: { trackIndex: MASTER_LANES, laneId: volumeLane.id, hidden: false } });
+    if (folded) dispatch({ type: 'SET_MASTER_PANEL_FOLDED', payload: false });
+  };
   const act = (fn: () => void) => () => { close(); fn(); };
   return (
     <div
@@ -118,7 +126,8 @@ export function MasterHeader({ master, onOpenEffects }: { master: MasterVolumePr
       {/* The menu is the app's own, not the dark block's */}
       {menu && (
         <ContextMenu isOpen x={menu.x} y={menu.y} onClose={close}>
-          <ContextMenuItem label="Add automation lane" disabled={!canAddLane} onClick={act(() => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: MASTER_LANES } }))} onClose={close} />
+          <ContextMenuItem label={volumeLane ? 'Show volume automation' : 'Add volume automation'} onClick={act(showVolume)} onClose={close} />
+          <ContextMenuItem label="Add automation lane" onClick={act(() => dispatch({ type: 'ADD_AUTOMATION_LANE', payload: { trackIndex: MASTER_LANES } }))} onClose={close} />
           {hasLanes && (
             <ContextMenuItem
               label={folded ? 'Show master lanes' : 'Hide master lanes'}
@@ -126,7 +135,6 @@ export function MasterHeader({ master, onOpenEffects }: { master: MasterVolumePr
               onClose={close}
             />
           )}
-          <ContextMenuItem label={CLEAR_POINTS_LABEL} disabled={!hasPoints} onClick={act(() => clearMasterEnvelope(dispatch))} onClose={close} />
           <div className="context-menu-separator" />
           <ContextMenuItem label="Hide master track" onClick={act(() => dispatch({ type: 'SET_SHOW_MASTER_TRACK', payload: false }))} onClose={close} />
         </ContextMenu>
