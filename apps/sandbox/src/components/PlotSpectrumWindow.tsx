@@ -5,7 +5,7 @@ import {
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
-import { colors } from '@audacity-ui/tokens';
+import { colors, darkColors } from '@audacity-ui/tokens';
 import { downloadBlob } from '../utils/downloadBlob';
 import { spectrumExportText, parseSpectrumFile, type SpectrumFileMeta, type SpectrumFileRead } from '../utils/spectrumFile';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
@@ -1043,14 +1043,15 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const drawOrder = [...shown].sort((a, b) => (a.id === selectedId ? 1 : 0) - (b.id === selectedId ? 1 : 0));
 
   // THE MESSAGE CARD'S COLOURS (2026-12-29, the Project recovery info card,
-  // "light mode reference for info box"): on a light surface its border is
-  // the kind's ramp at 600 and its glyph at 900 — a step lighter and a step
-  // darker than the semantic border (700) and icon (800); the dark theme
-  // keeps its semantic pair
+  // "light mode reference for info box"): on a light surface the kind's ramp
+  // — 200 the fill, 600 the border, 900 the glyph; on a dark one ("The info
+  // box can be friendly blue", its dark reference) the dark ramp's 100 fill
+  // and 500 border (#2B364D / #3A5895 for info, measured), the glyph the
+  // semantic icon — not the dark theme's saturated semantic tint and border
   const lightSurface = isLightHex(theme.background.surface.default);
   const cardColours = (hue: 'blue' | 'orange' | 'red', kind: 'info' | 'warning' | 'error') => (lightSurface
-    ? { border: colors[hue][600], icon: colors[hue][900] }
-    : { border: theme.semantic[kind].border, icon: theme.semantic[kind].icon });
+    ? { bg: colors[hue][200], border: colors[hue][600], icon: colors[hue][900] }
+    : { bg: darkColors[hue][100], border: darkColors[hue][500], icon: theme.semantic[kind].icon });
   const card = { info: cardColours('blue', 'info'), warning: cardColours('orange', 'warning'), error: cardColours('red', 'error') };
 
   const style = {
@@ -1059,13 +1060,13 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     '--ps-border': theme.border.default,
     '--ps-table-line': theme.background.table.row.border,
     '--ps-well': theme.background.surface.inset,
-    '--ps-info-bg': theme.semantic.info.backgroundSubtle,
+    '--ps-info-bg': card.info.bg,
     '--ps-info-icon': card.info.icon,
     '--ps-info-border': card.info.border,
-    '--ps-warning-bg': theme.semantic.warning.backgroundSubtle,
+    '--ps-warning-bg': card.warning.bg,
     '--ps-warning-icon': card.warning.icon,
     '--ps-warning-border': card.warning.border,
-    '--ps-error-bg': theme.semantic.error.backgroundSubtle,
+    '--ps-error-bg': card.error.bg,
     '--ps-error-icon': card.error.icon,
     '--ps-error-border': card.error.border,
     '--ps-input-bg': theme.background.control.input.idle,

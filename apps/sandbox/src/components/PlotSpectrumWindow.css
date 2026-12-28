@@ -539,6 +539,12 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 /* a label column of its own, so the dropdowns line up */
 .plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings label > span:first-child,
 .plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings label > span:first-child { width: 56px; flex-shrink: 0; }
+/* SIZE ONLY AS WIDE AS ITS VALUES once the row wraps (2026-12-29, "the
+   size dropdown could shrink to fit"): the longest, "131072", and the caret */
+.plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings label:nth-child(3),
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings label:nth-child(3) { justify-self: start; }
+.plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings label:nth-child(3) > :last-child,
+.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings label:nth-child(3) > :last-child { flex: 0 0 104px; width: 104px; }
 /* NARROW: the settings over the buttons, the buttons at the right */
 .plot-spectrum[data-plot-width='narrow'] .plot-spectrum__bar {
   flex-direction: column;
