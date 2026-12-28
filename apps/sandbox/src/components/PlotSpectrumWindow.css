@@ -239,29 +239,36 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 /* the tool row starts where the plot does */
 .plot-spectrum__bar { padding-left: 48px; }
 
-/* ── the readout strip under the graph, aligned to the plot area: Cursor
-   | Peak, a half each ── */
-.plot-spectrum__readout-strip {
-  flex-shrink: 0;
-  margin-left: 48px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  height: 28px;
-  border: 1px solid var(--ps-border);
-  border-radius: 2px;
-  background: var(--ps-well);
+/* ── the readout, pinned in the graph's top-right corner (2026-12-28):
+   over the curves, never under the pointer's reach — it takes no pointer
+   events; Plot spectrum and the analyzer alike ── */
+.plot-spectrum__readout {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+  background: rgba(20, 22, 33, 0.86);
+  color: #fff;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
 }
 .plot-spectrum__reading {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-  white-space: nowrap;
-  overflow: hidden;
+  align-items: baseline;
+  gap: 6px;
 }
-.plot-spectrum__reading + .plot-spectrum__reading { border-left: 1px solid var(--ps-border); }
-.plot-spectrum__reading b { font-weight: 600; }
+.plot-spectrum__reading b {
+  font-weight: 600;
+  min-width: 46px;
+  color: rgba(255, 255, 255, 0.6);
+}
 
 /* ── the table: the design system's Table (the plugin manager's); only
    what is the window's own is here ── */
@@ -452,7 +459,7 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 }
 .plot-spectrum__selection .button { flex-shrink: 0; }
 
-/* MEDIUM: Algorithm and Function on one row, Size under them; the readout two lines */
+/* MEDIUM: Algorithm and Function on one row, Size under them */
 .plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings,
 .plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings {
   display: grid;
@@ -463,19 +470,6 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 /* a label column of its own, so the dropdowns line up */
 .plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings label > span:first-child,
 .plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings label > span:first-child { width: 56px; flex-shrink: 0; }
-.plot-spectrum[data-plot-width='medium'] .plot-spectrum__readout-strip,
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__readout-strip {
-  grid-template-columns: 1fr;
-  height: auto;
-}
-.plot-spectrum[data-plot-width='medium'] .plot-spectrum__reading,
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__reading { height: 26px; }
-.plot-spectrum[data-plot-width='medium'] .plot-spectrum__reading + .plot-spectrum__reading,
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__reading + .plot-spectrum__reading {
-  border-left: 0;
-  border-top: 1px solid var(--ps-border);
-}
-
 /* NARROW: the checkboxes under the buttons, the bar from the window's edge */
 .plot-spectrum[data-plot-width='narrow'] .plot-spectrum__bar {
   flex-direction: column-reverse;

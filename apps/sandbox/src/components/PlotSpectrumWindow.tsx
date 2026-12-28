@@ -1208,6 +1208,32 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                       colour (the CSS), the dot says which curve it is on */}
                   <span className="plot-spectrum__peak-line" data-plot-peak-line style={{ left: `${(peakNear.x / graphW) * 100}%` }} />
                   <span className="plot-spectrum__line-dot" data-plot-line-dot style={{ left: `${(peakNear.x / graphW) * 100}%`, top: `${yPct(peakNear.db)}%`, background: readoutPlot.colour }} />
+                  {/* THE READOUT IS ON THE GRAPH AGAIN (2026-12-28, "putting the
+                      current cursor and peak position back onto the graph as it's
+                      eating up space" — the strip under the graph, the v2
+                      design's since 2026-12-09, cost ~48px of graph): a small
+                      panel PINNED in the top-right corner, where spectra are
+                      usually lowest, shown only while there is a reading (the
+                      pointer or the keyboard cursor on the graph); it does not
+                      dodge the pointer ("Don't dodge the pointer"). CURSOR, the
+                      pointer's place and the level at its height; PEAK, the
+                      summit the dot is on */}
+                  <div className="plot-spectrum__readout" data-plot-readout>
+                    <span
+                      className="plot-spectrum__reading"
+                      data-plot-cursor-reading
+                      data-hz={correlation ? 1 / cursorReading.hz : cursorReading.hz}
+                      data-lag={correlation ? cursorReading.hz : undefined}
+                      data-db={cursorReading.db}
+                    ><b>Cursor:</b> {placeText(cursorReading.hz)} = {levelText(cursorReading.db)}</span>
+                    <span
+                      className="plot-spectrum__reading"
+                      data-plot-peak-reading
+                      data-hz={correlation ? 1 / peakNear.hz : peakNear.hz}
+                      data-lag={correlation ? peakNear.hz : undefined}
+                      data-db={peakNear.db}
+                    ><b>Peak:</b> {placeText(peakNear.hz)} = {levelText(peakNear.db)}</span>
+                  </div>
                 </>
               );
             })()}
@@ -1217,37 +1243,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               <span key={h} style={{ left: `${(hzToX(h) / graphW) * 100}%` }}>{correlation ? <>{+h.toPrecision(6)}<small>s</small></> : <>{formatHzTick(h)}<small>Hz</small></>}<i data-tick /></span>
             ))}
           </div>
-        </div>
-
-        {/* THE READOUT IS A STRIP UNDER THE GRAPH (the v2 design, 2026-12-09 —
-            it was pinned in the graph's top-left corner, a trial since
-            2026-11-17): CURSOR, the pointer's (or the keyboard's) place and
-            the level at its height; PEAK, the summit the dot is on. Always
-            drawn, a dash in each half off the graph, so nothing moves */}
-        <div className="plot-spectrum__readout-strip" data-plot-readout-strip data-plot-readout={cursorReading && peakNear ? '' : undefined}>
-          {cursorReading && peakNear ? (
-            <>
-              <span
-                className="plot-spectrum__reading"
-                data-plot-cursor-reading
-                data-hz={correlation ? 1 / cursorReading.hz : cursorReading.hz}
-                data-lag={correlation ? cursorReading.hz : undefined}
-                data-db={cursorReading.db}
-              ><b>Cursor:</b> {placeText(cursorReading.hz)} = {levelText(cursorReading.db)}</span>
-              <span
-                className="plot-spectrum__reading"
-                data-plot-peak-reading
-                data-hz={correlation ? 1 / peakNear.hz : peakNear.hz}
-                data-lag={correlation ? peakNear.hz : undefined}
-                data-db={peakNear.db}
-              ><b>Peak:</b> {placeText(peakNear.hz)} = {levelText(peakNear.db)}</span>
-            </>
-          ) : (
-            <>
-              <span className="plot-spectrum__reading"><b>Cursor:</b>—</span>
-              <span className="plot-spectrum__reading"><b>Peak:</b>—</span>
-            </>
-          )}
         </div>
 
         {/* THE DESIGN SYSTEM'S TABLE, the plugin manager's (2026-12-08,

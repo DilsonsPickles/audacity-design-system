@@ -906,17 +906,15 @@ describe('a reading that takes a moment', () => {
 describe('the v2 layout', () => {
   const order = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it('reads settings → tool row → graph → readout strip → table, top to bottom', () => {
+  it('reads settings → tool row → graph → table, top to bottom', () => {
     renderWindow(A);
     const settings = document.querySelector('.plot-spectrum__settings')!;
     const bar = document.querySelector('.plot-spectrum__bar')!;
     const graph = document.querySelector('[data-plot-spectrum-graph]')!;
-    const strip = document.querySelector('[data-plot-readout-strip]')!;
     const table = document.querySelector('[data-plot-table]')!;
     expect(order(settings, bar)).toBe(true);
     expect(order(bar, graph)).toBe(true);
-    expect(order(graph, strip)).toBe(true);
-    expect(order(strip, table)).toBe(true);
+    expect(order(graph, table)).toBe(true);
     // each setting's label sits beside its dropdown, in one row
     expect(Array.from(settings.querySelectorAll('label > span:first-child')).map((s) => s.textContent)).toEqual(['Algorithm', 'Function', 'Size']);
   });
@@ -954,19 +952,22 @@ describe('the v2 layout', () => {
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
   });
 
-  it('the readout is a strip under the graph, always there: "Cursor:" and "Peak:" with a dash until the pointer is on the graph', () => {
+  it('the readout sits on the graph, only while there is a reading: "Cursor:" and "Peak:"', () => {
     renderWindow(A);
-    const strip = () => document.querySelector('[data-plot-readout-strip]') as HTMLElement;
-    expect(strip().textContent).toBe('Cursor:—Peak:—');
     const graph = document.querySelector('[data-plot-spectrum-graph]') as HTMLElement;
+    // no strip under the graph, and nothing on it until the pointer arrives
+    expect(document.querySelector('[data-plot-readout-strip]')).toBeNull();
+    expect(graph.querySelector('[data-plot-readout]')).toBeNull();
     graph.getBoundingClientRect = () => ({ left: 0, top: 0, right: 560, bottom: 320, width: 560, height: 320, x: 0, y: 0, toJSON: () => ({}) });
     fireEvent.mouseMove(graph, { clientX: 200, clientY: 200 });
-    expect(strip().querySelector('[data-plot-cursor-reading]')!.textContent).toMatch(/^Cursor:\s*\d.*Hz \(.+\) = -?\d+\.\d dB$/);
-    expect(strip().querySelector('[data-plot-peak-reading]')!.textContent).toMatch(/^Peak:\s*\d.*Hz \(.+\) = -?\d+\.\d dB$/);
-    // not pinned in the graph any more
-    expect(graph.querySelector('[data-plot-readout]')).toBeNull();
+    const readout = graph.querySelector('[data-plot-readout]')!;
+    expect(readout.querySelector('[data-plot-cursor-reading]')!.textContent).toMatch(/^Cursor:\s*\d.*Hz \(.+\) = -?\d+\.\d dB$/);
+    expect(readout.querySelector('[data-plot-peak-reading]')!.textContent).toMatch(/^Peak:\s*\d.*Hz \(.+\) = -?\d+\.\d dB$/);
+    // it stays in its corner wherever the pointer is: it does not dodge
+    fireEvent.mouseMove(graph, { clientX: 550, clientY: 10 });
+    expect(graph.querySelector('[data-plot-readout]')!.getAttribute('style')).toBeNull();
     fireEvent.mouseLeave(graph);
-    expect(strip().textContent).toBe('Cursor:—Peak:—');
+    expect(graph.querySelector('[data-plot-readout]')).toBeNull();
   });
 
   it('both axes carry tick marks at their labels', () => {
