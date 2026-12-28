@@ -1,6 +1,7 @@
 import React, { useState, useRef, useLayoutEffect, useEffect } from 'react';
 import { useTheme } from '../ThemeProvider';
 import { Icon } from '../Icon';
+import { FLOATING_WINDOW_PREFIX } from '../utils/floatingWindow';
 import './ContextMenuItem.css';
 
 export interface ContextMenuItemProps {
@@ -89,12 +90,30 @@ export const ContextMenuItem: React.FC<ContextMenuItemProps> = ({
     const el = submenuRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    const overflowY = rect.bottom - (window.innerHeight - 8);
+    // the submenu's own window (a popout's, or a menu in a window of its
+    // own) — never the module's
+    const win = el.ownerDocument.defaultView ?? window;
+    // A MENU IN ITS OWN OS WINDOW (2026-12-28, "moving cursor to plot color is
+    // making context menu jump out of position"): that window grows to hold
+    // the submenu, so its limit is the SCREEN, not its own small viewport —
+    // a submenu that would grow it past the screen's edge flips left (the
+    // menu grows the window leftward and holds still) or shifts up, where
+    // until then the window grew past the edge and macOS shoved the whole
+    // menu back on screen
+    const floating = win !== window && win.name.startsWith(FLOATING_WINDOW_PREFIX);
+    const scr = win.screen as Screen & { availLeft?: number; availTop?: number };
+    const limitRight = floating
+      ? (scr.availLeft ?? 0) + scr.availWidth - win.screenX
+      : win.innerWidth;
+    const limitBottom = floating
+      ? (scr.availTop ?? 0) + scr.availHeight - win.screenY
+      : win.innerHeight;
+    const overflowY = rect.bottom - (limitBottom - 8);
     if (overflowY > 0) {
-      const maxShift = Math.max(0, rect.top - 8);
+      const maxShift = floating ? overflowY : Math.max(0, rect.top - 8);
       setSubmenuShiftY(-Math.min(overflowY, maxShift));
     }
-    if (rect.right > window.innerWidth - 8) {
+    if (rect.right > limitRight - 8) {
       setSubmenuAlign('left');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

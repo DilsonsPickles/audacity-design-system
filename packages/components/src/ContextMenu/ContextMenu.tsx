@@ -97,6 +97,13 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   const [menuWin, setMenuWin] = useState<Window | null>(null);
   const menuWinNameRef = useRef(`${FLOATING_WINDOW_PREFIX}-menu-${Math.random().toString(36).slice(2)}`);
   const popupBody = menuWin && !menuWin.closed ? menuWin.document.body : null;
+  // how far the menu sits inside its own window: grown leftward (or upward)
+  // for a submenu that flipped left (or shifted up), the window moves and
+  // the menu holds still on screen
+  // (a ref written straight to the style: a re-render later would let the
+  // next measure see the old place and shift twice)
+  const popupShiftRef = useRef({ x: 0, y: 0 });
+  useEffect(() => { if (!menuWin) popupShiftRef.current = { x: 0, y: 0 }; }, [menuWin]);
   const host = popupBody ?? portalTo ?? ownBody ?? (typeof document === 'undefined' ? null : document.body);
 
   const internalStyle = {
@@ -424,17 +431,34 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
     const menu = menuRef.current;
     const fit = () => {
       if (menuWin.closed || !menuRef.current) return;
+      let left = 0;
+      let top = 0;
       let right = 0;
       let bottom = 0;
       for (const el of [menu, ...Array.from(menu.querySelectorAll<HTMLElement>('*'))]) {
         const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.left < left) left = r.left;
+        if (r.top < top) top = r.top;
         if (r.right > right) right = r.right;
         if (r.bottom > bottom) bottom = r.bottom;
       }
-      const w = Math.ceil(right) + 2;
-      const h = Math.ceil(bottom) + 2;
-      if (w > menuWin.innerWidth || h > menuWin.innerHeight) {
-        menuWin.resizeTo(Math.max(w, menuWin.innerWidth), Math.max(h, menuWin.innerHeight));
+      // a submenu that flipped left (or shifted up) reaches past the
+      // window's origin: the window grows that way — moved by the same
+      // amount the menu moves inside it, so the menu holds still on screen
+      const dx = left < 0 ? Math.ceil(-left) : 0;
+      const dy = top < 0 ? Math.ceil(-top) : 0;
+      if (dx || dy) {
+        const shift = { x: popupShiftRef.current.x + dx, y: popupShiftRef.current.y + dy };
+        popupShiftRef.current = shift;
+        menu.style.left = `${shift.x}px`;
+        menu.style.top = `${shift.y}px`;
+        menuWin.moveBy(-dx, -dy);
+      }
+      const w = Math.ceil(right) + dx + 2;
+      const h = Math.ceil(bottom) + dy + 2;
+      if (dx || dy || w > menuWin.innerWidth || h > menuWin.innerHeight) {
+        menuWin.resizeTo(Math.max(w, menuWin.innerWidth + dx), Math.max(h, menuWin.innerHeight + dy));
       }
     };
     fit();
@@ -457,8 +481,8 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
         // in its own OS window the menu sits at the window's origin, and
         // the native shadow replaces the CSS one (which the window's
         // bounds would clip)
-        left: popupBody ? 0 : `${clamped?.x ?? x}px`,
-        top: popupBody ? 0 : `${clamped?.y ?? y}px`,
+        left: popupBody ? `${popupShiftRef.current.x}px` : `${clamped?.x ?? x}px`,
+        top: popupBody ? `${popupShiftRef.current.y}px` : `${clamped?.y ?? y}px`,
         // above the Dialog's 10000: a menu is transient top-layer UI,
         // and a tie loses on DOM order to a later-mounted window
         zIndex: 10010,
