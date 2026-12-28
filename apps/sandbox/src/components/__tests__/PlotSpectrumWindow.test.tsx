@@ -231,12 +231,18 @@ describe('PlotSpectrumWindow', () => {
     expect(empty.textContent).toBe('Plotted curves appear here');
   });
 
-  it("the row's ⋯ leads with Duplicate, Export and Remove, with their icons, then Plot color ▸", () => {
+  it("the row's ⋯ groups Duplicate and Remove, then Export and Plot color ▸", () => {
     renderWindow(A);
     fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
     const labels = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu .context-menu-item-label')).map((l) => l.textContent);
-    expect(labels.slice(0, 4)).toEqual(['Duplicate', 'Export', 'Remove', 'Plot color']);
-    expect(document.querySelector('.plot-spectrum__colour-menu [role="separator"]')).not.toBeNull();
+    expect(labels.slice(0, 4)).toEqual(['Duplicate', 'Remove', 'Export', 'Plot color']);
+    // one divider, between the two groups
+    const menu = document.querySelector('.plot-spectrum__colour-menu') as HTMLElement;
+    const seps = menu.querySelectorAll(':scope > [role="separator"], :scope [role="separator"]');
+    expect(seps.length).toBe(1);
+    const sep = seps[0];
+    const remove = Array.from(menu.querySelectorAll('[role="menuitem"]')).find((i) => i.querySelector('.context-menu-item-label')?.textContent === 'Remove') as HTMLElement;
+    expect(remove.compareDocumentPosition(sep) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("the row's ⋯ is a filled button, the toolbar's ToolButton; a press on it is the button's, not the row's", () => {

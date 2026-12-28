@@ -1504,20 +1504,24 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           const close = () => setColourMenu(null);
           return (
             <ContextMenu isOpen onClose={close} x={colourMenu.x} y={colourMenu.y} portalTo={colourMenu.doc.body} className="plot-spectrum__colour-menu">
-              {/* THE ROW'S EXPORT AND REMOVE (2026-12-09, "let's tuck the export
-                  and delete into the 3dot menu"), then the colours */}
-              <ContextMenuItem label="Duplicate" icon={<Icon name="copy" size={16} />} onClick={() => duplicatePlot(plot.id)} onClose={close} />
+              {/* THE ROW'S ⋯ IN TWO GROUPS (2026-12-28, "rejig the row items'
+                  context menu so that the crud operations are together"): the
+                  curve itself — Duplicate · Remove — then what is done with
+                  it — Export · Plot color ▸. Export and Remove came into the
+                  menu on 2026-12-09 ("let's tuck the export and delete into
+                  the 3dot menu") */}
               {(() => {
                 const rows = actionRows(plot.id);
                 const n = rows.length > 1 ? ` ${rows.length} curves` : '';
                 return (
                   <>
-                    <ContextMenuItem label={`Export${n}`} icon={<Icon name="export" size={16} />} onClick={() => exportPlots(rows)} onClose={close} />
+                    <ContextMenuItem label="Duplicate" icon={<Icon name="copy" size={16} />} onClick={() => duplicatePlot(plot.id)} onClose={close} />
                     <ContextMenuItem label={`Remove${n}`} icon={<Icon name="trash" size={16} />} onClick={() => removePlots(rows.map((q) => q.id))} onClose={close} />
+                    <div className="context-menu-separator" role="separator" />
+                    <ContextMenuItem label={`Export${n}`} icon={<Icon name="export" size={16} />} onClick={() => exportPlots(rows)} onClose={close} />
                   </>
                 );
               })()}
-              <div className="context-menu-separator" role="separator" />
               {/* PLOT COLOR ▸ (2026-12-28, "Let's get curve colour as a child
                   item of 'Plot color'" — the app's Track color ▸ / Clip
                   color ▸; the colours were the menu's own items until then).
