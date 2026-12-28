@@ -55,6 +55,10 @@ export interface PlotSpectrumWindowProps {
    *  (2026-12-28): false dims Plot spectrum and the selection bar says so;
    *  undefined = not known (the press finds out) */
   selectionHasAudio?: boolean;
+  /** Whether a clip with audio in the selection is stretched or
+   *  pitch-shifted (2026-12-29): the bar says so before a press. Undefined =
+   *  not known; the warning still comes with the plot. */
+  selectionAltered?: boolean;
   /** open as an OS window (the default); false = the in-app window */
   osWindow?: boolean;
 }
@@ -306,7 +310,7 @@ export function tracksLabel(tracks: PlotSpectrumTrack[]): string {
   return `${tracks.length} tracks`;
 }
 
-export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion, selectionHasAudio, osWindow = true }: PlotSpectrumWindowProps) {
+export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion, selectionHasAudio, selectionAltered, osWindow = true }: PlotSpectrumWindowProps) {
   const [popupBlocked, setPopupBlocked] = React.useState(false);
   const { theme } = useTheme();
   const [plots, setPlots] = React.useState<Plot[]>([]);
@@ -1120,6 +1124,16 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   the check and dim Plot spectrum"): the bar says so and the
                   button that would only fail is dimmed */}
               {noAudio && <span className="plot-spectrum__no-audio" data-plot-no-audio>No audio to plot</span>}
+              {/* STRETCHED, KNOWN BEFORE A PRESS (2026-12-29, "wouldn't it know
+                  if the audio was stretched?"): the bar says so for as long as
+                  the selection covers one; the full sentence still comes with
+                  the plot, in the message area */}
+              {!noAudio && selectionAltered && (
+                <span className="plot-spectrum__altered" data-plot-altered>
+                  <span className="plot-spectrum__altered-icon musescore-icon" aria-hidden>{MESSAGE_ICONS.warning}</span>
+                  Stretched or pitched clips
+                </span>
+              )}
             </span>
           ) : (
             <span className="plot-spectrum__none">None — select some audio in the project</span>

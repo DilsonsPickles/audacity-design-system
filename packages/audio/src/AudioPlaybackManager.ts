@@ -1397,6 +1397,16 @@ export class AudioPlaybackManager {
   }
 
   /**
+   * Whether a clip with audio inside the range is stretched or pitch-shifted
+   * (2026-12-29), known from the clips alone: Plot spectrum says so before a
+   * press, since such a clip is read from its original audio.
+   */
+  regionAltered(tracks: any[], startTime: number, endTime: number): boolean { // justified: Track[] not imported into audio package — pending audio-package sweep
+    if (endTime <= startTime) return false;
+    return this.regionClips(tracks, startTime, endTime).some(({ clip }) => clipRenderWindow(clip, startTime, endTime).render);
+  }
+
+  /**
    * The range from the clips' ORIGINAL audio (2026-12-28, the spec's AC18):
    * a stretched or pitched clip is read before its stretch or pitch shift
    * (`mixOriginalRegion`), and `altered` says one was in the range, so Plot

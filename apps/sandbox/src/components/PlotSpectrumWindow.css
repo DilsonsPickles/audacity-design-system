@@ -449,6 +449,9 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 /* a selection with no audio (2026-12-28): said after the duration */
 .plot-spectrum__no-audio { color: var(--ps-text-2); }
 .plot-spectrum__no-audio::before { content: '· '; }
+.plot-spectrum__altered { display: inline-flex; align-items: center; gap: 4px; color: var(--ps-text-2); white-space: nowrap; }
+.plot-spectrum__altered::before { content: '· '; white-space: pre; }
+.plot-spectrum__altered-icon { font-size: 14px; line-height: 1; color: var(--ps-warning-icon); }
 
 /* THE MESSAGE AREA (2026-12-28): a full-bleed strip under the selection bar
    while there is something to say — the kind's tint, its glyph in the kind's

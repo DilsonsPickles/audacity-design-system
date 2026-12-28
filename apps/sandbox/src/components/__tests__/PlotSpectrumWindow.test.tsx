@@ -1483,5 +1483,29 @@ describe('PlotSpectrumWindow — the message area', () => {
       expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
     }
   });
+
+  it('a selection known to cover a stretched or pitched clip: the bar says so before a press, and Plot spectrum stays live', () => {
+    const readRegion = vi.fn(() => ({ samples: tone, sampleRate: 44100, altered: true }));
+    render(
+      <PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} selectionHasAudio selectionAltered readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>,
+    );
+    const bar = document.querySelector('[data-plot-selection]') as HTMLElement;
+    expect(bar.querySelector('[data-plot-altered]')?.textContent).toContain('Stretched or pitched clips');
+    const button = Array.from(bar.querySelectorAll('button')).find((b) => b.textContent === 'Plot spectrum') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    // a press elsewhere clears the message, never the bar's note
+    fireEvent.pointerDown(document.querySelector('[data-plot-graph]') ?? document.body);
+    expect(bar.querySelector('[data-plot-altered]')).not.toBeNull();
+  });
+
+  it('no stretched note when not known, not stretched, or there is no audio', () => {
+    for (const [has, altered] of [[true, false], [true, undefined], [false, true]] as const) {
+      cleanup();
+      render(
+        <PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} selectionHasAudio={has} selectionAltered={altered} readRegion={() => ({ samples: tone, sampleRate: 44100 })} osWindow={false} /></ThemeProvider></PreferencesProvider>,
+      );
+      expect(document.querySelector('[data-plot-altered]')).toBeNull();
+    }
+  });
 });
 
