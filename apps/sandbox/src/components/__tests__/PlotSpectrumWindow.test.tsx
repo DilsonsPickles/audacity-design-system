@@ -200,11 +200,11 @@ describe('PlotSpectrumWindow', () => {
     expect(empty.textContent).toBe('Plotted curves appear here');
   });
 
-  it("the row's ⋯ leads with Duplicate, Export and Remove, with their icons, then the colours", () => {
+  it("the row's ⋯ leads with Duplicate, Export and Remove, with their icons, then Plot color ▸", () => {
     renderWindow(A);
     fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
     const labels = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu .context-menu-item-label')).map((l) => l.textContent);
-    expect(labels.slice(0, 4)).toEqual(['Duplicate', 'Export', 'Remove', 'Blue']);
+    expect(labels.slice(0, 4)).toEqual(['Duplicate', 'Export', 'Remove', 'Plot color']);
     expect(document.querySelector('.plot-spectrum__colour-menu [role="separator"]')).not.toBeNull();
   });
 
@@ -233,10 +233,14 @@ describe('PlotSpectrumWindow', () => {
     // the auto-plotted curve wears the track's clip-header hex
     expect(document.querySelector('[data-plot-curve="1"]')?.getAttribute('stroke'))
       .toBe(lightTheme.audio.clip.violet.header);
-    // the ⋯ menu lists the palette; picking Red recolours the curve
+    // the ⋯ menu's Plot color ▸ lists the palette; picking Red recolours the curve
     fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
+    const parent = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu [role="menuitem"]'))
+      .find((i) => i.querySelector('.context-menu-item-label')?.textContent === 'Plot color') as HTMLElement;
+    fireEvent.mouseEnter(parent);
+    fireEvent.click(parent);
     const red = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu [role="menuitem"]'))
-      .find((i) => i.textContent?.includes('Red')) as HTMLElement;
+      .find((i) => i.querySelector('.context-menu-item-label')?.textContent === 'Red') as HTMLElement;
     fireEvent.click(red);
     expect(document.querySelector('[data-plot-curve="1"]')?.getAttribute('stroke'))
       .toBe(lightTheme.audio.clip.red.header);

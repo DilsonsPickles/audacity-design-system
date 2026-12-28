@@ -1201,16 +1201,22 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               <ContextMenuItem label="Export" icon={<Icon name="export" size={16} />} onClick={() => exportPlots([plot])} onClose={close} />
               <ContextMenuItem label="Remove" icon={<Icon name="trash" size={16} />} onClick={() => removePlot(plot.id)} onClose={close} />
               <div className="context-menu-separator" role="separator" />
-              {PLOT_COLOUR_CHOICES.map((c) => (
-                <ContextMenuItem
-                  key={c}
-                  label={c[0].toUpperCase() + c.slice(1)}
-                  checked={plot.colour === clipHex[c]}
-                  icon={<i className="plot-spectrum__menu-swatch" style={{ background: clipHex[c] }} />}
-                  onClick={() => setPlotColour(plot.id, clipHex[c])}
-                  onClose={close}
-                />
-              ))}
+              {/* PLOT COLOR ▸ (2026-12-28, "Let's get curve colour as a child
+                  item of 'Plot color'" — the app's Track color ▸ / Clip
+                  color ▸; the colours were the menu's own items until then).
+                  A submenu's items close the menu themselves */}
+              <ContextMenuItem label="Plot color" onClose={close}>
+                {PLOT_COLOUR_CHOICES.map((c) => (
+                  <ContextMenuItem
+                    key={c}
+                    label={c[0].toUpperCase() + c.slice(1)}
+                    checked={plot.colour === clipHex[c]}
+                    icon={<i className="plot-spectrum__menu-swatch" style={{ background: clipHex[c] }} />}
+                    onClick={() => { setPlotColour(plot.id, clipHex[c]); close(); }}
+                    onClose={close}
+                  />
+                ))}
+              </ContextMenuItem>
             </ContextMenu>
           );
         })()}
