@@ -1177,3 +1177,74 @@ describe('the curve style', () => {
     expect(graphStyle()).toBe('outlined');
   });
 });
+
+// PRESETS (2026-12-28, "add the preset action bar into the plot spectrum",
+// the spec's AC23): the effects' preset bar — save, apply, undo, delete
+describe('PlotSpectrumWindow — presets (AC23)', () => {
+  const text = (el: Element) => (el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
+  const presetTrigger = () => document.querySelector('[data-plot-presets] .dropdown__trigger') as HTMLElement;
+  const pick = (current: string, option: string) => {
+    const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === current) as HTMLElement;
+    fireEvent.click(trigger);
+    fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === option) as HTMLElement);
+  };
+  const button = (label: string) => document.querySelector(`[data-plot-presets] button[aria-label="${label}"]`) as HTMLButtonElement;
+  const sizeTrigger = () => text(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')[2]);
+  const saveAs = (name: string) => {
+    fireEvent.click(button('Save preset'));
+    const input = document.querySelector('[data-plot-preset-name] input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: name } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+  };
+
+  it('opens on the default preset; a changed setting reads as custom', () => {
+    renderWindow(A);
+    expect(text(presetTrigger())).toBe('Default preset');
+    pick('1024', '4096');
+    expect(text(presetTrigger())).toBe('Custom settings');
+  });
+
+  it('saves the settings under a name, kept in the preferences, and applies them again', () => {
+    renderWindow(A);
+    pick('1024', '4096');
+    saveAs('Fine');
+    expect(text(presetTrigger())).toBe('Fine');
+    expect(JSON.parse(localStorage.getItem('audacity-preferences') ?? '{}').plotSpectrumPresets)
+      .toEqual([{ name: 'Fine', settings: { algorithm: 'spectrum', size: 4096, windowFn: 'hann', linear: false, grid: true } }]);
+    pick('Fine', 'Default preset');
+    expect(sizeTrigger()).toBe('1024');
+    pick('Default preset', 'Fine');
+    expect(sizeTrigger()).toBe('4096');
+  });
+
+  it('Undo puts back the settings a pick replaced', () => {
+    renderWindow(A);
+    pick('1024', '2048');
+    expect(button('Undo').disabled).toBe(true);
+    pick('Custom settings', 'Default preset');
+    expect(sizeTrigger()).toBe('1024');
+    fireEvent.click(button('Undo'));
+    expect(sizeTrigger()).toBe('2048');
+    expect(button('Undo').disabled).toBe(true);
+  });
+
+  it('Delete removes the user preset shown, never the default', () => {
+    renderWindow(A);
+    expect(button('Delete preset').disabled).toBe(true);
+    pick('1024', '4096');
+    saveAs('Fine');
+    expect(button('Delete preset').disabled).toBe(false);
+    fireEvent.click(button('Delete preset'));
+    expect(text(presetTrigger())).toBe('Custom settings');
+    fireEvent.click(presetTrigger());
+    expect(Array.from(document.body.querySelectorAll('.dropdown__option')).map(text)).toEqual(['Default preset']);
+  });
+
+  it('the default preset cannot be overwritten by name', () => {
+    renderWindow(A);
+    fireEvent.click(button('Save preset'));
+    const input = document.querySelector('[data-plot-preset-name] input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'default preset' } });
+    expect(document.querySelector('[data-plot-preset-name-problem]')?.textContent).toBe('The default preset cannot be changed');
+  });
+});

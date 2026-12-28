@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dialog, DialogFooter, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, Icon, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
+import { Dialog, DialogFooter, EffectHeader, TextInput, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, Icon, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
 import {
   computeAnalysis, isCorrelation, linearTicks, type SpectrumAlgorithmId, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
@@ -120,6 +120,84 @@ function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: 
   };
 }
 
+/** PRESETS (2026-12-28, "add the preset action bar into the plot
+ *  spectrum", the spec's AC23 — "the current settings (algorithm, size,
+ *  window function, axis, grids) as a named preset"): what a preset holds,
+ *  the effects' "Default preset" standing for Audacity 3's defaults */
+export const DEFAULT_PRESET_NAME = 'Default preset';
+type PresetSettings = Pick<PlotSpectrumSettings, 'algorithm' | 'size' | 'windowFn' | 'linear' | 'grid'>;
+const presetSettingsOf = (s: PlotSpectrumSettings): PresetSettings =>
+  ({ algorithm: s.algorithm, size: s.size, windowFn: s.windowFn, linear: s.linear, grid: s.grid });
+const samePresetSettings = (a: PresetSettings, b: PresetSettings) =>
+  a.algorithm === b.algorithm && a.size === b.size && a.windowFn === b.windowFn && a.linear === b.linear && a.grid === b.grid;
+
+/** Naming a preset: Save preset… (a name another preset has REPLACES it,
+ *  and the button says so) and Rename preset… (a taken name cannot be
+ *  used). The default's name is never available. */
+function PresetNameDialog({ mode, initialName, takenNames, os, onCommit, onClose }: {
+  mode: 'save' | 'rename';
+  initialName: string;
+  takenNames: string[];
+  os?: 'macos' | 'windows';
+  onCommit: (name: string) => void;
+  onClose: () => void;
+}) {
+  const { theme } = useTheme();
+  const [draft, setDraft] = React.useState(initialName);
+  const fieldRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const t = window.setTimeout(() => {
+      const input = fieldRef.current?.querySelector('input');
+      if (!input) return;
+      input.setAttribute('aria-label', 'Preset name');
+      input.focus();
+      input.select();
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, []);
+  const name = draft.trim();
+  const isDefault = name.toLowerCase() === DEFAULT_PRESET_NAME.toLowerCase();
+  const taken = takenNames.some((n) => n.toLowerCase() === name.toLowerCase());
+  const problem = isDefault ? 'The default preset cannot be changed'
+    : mode === 'rename' && taken ? 'Another preset has this name'
+      : null;
+  const replaces = mode === 'save' && taken && !isDefault;
+  const canCommit = name !== '' && problem === null;
+  const commit = () => { if (canCommit) onCommit(name); };
+  return (
+    <Dialog
+      isOpen
+      title={mode === 'save' ? 'Save preset' : 'Rename preset'}
+      onClose={onClose}
+      closeOnClickOutside={false}
+      os={os}
+      width={360}
+      minHeight={0}
+      footer={(
+        <DialogFooter
+          primaryText={mode === 'rename' ? 'Rename' : replaces ? 'Replace' : 'Save'}
+          secondaryText="Cancel"
+          primaryDisabled={!canCommit}
+          onPrimaryClick={commit}
+          onSecondaryClick={onClose}
+        />
+      )}
+    >
+      <div
+        ref={fieldRef}
+        data-plot-preset-name
+        style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }}
+      >
+        <TextInput value={draft} onChange={setDraft} width="100%" error={problem !== null} />
+        {problem
+          ? <span data-plot-preset-name-problem style={{ color: theme.semantic.error.text }}>{problem}</span>
+          : replaces && <span style={{ color: theme.foreground.text.secondary }}>Replaces the preset with this name</span>}
+      </div>
+    </Dialog>
+  );
+}
+
 /** The curves' table, the v2 design's (2026-12-09): its columns (no width =
  *  takes the room left — the design's are 150 each) and the body's height —
  *  it hugs its rows, FOUR (the table's 40px rows and their 1px lines) before
@@ -227,6 +305,63 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const setSize = (n: number) => setSettings({ size: n });
   const algorithm = settings.algorithm;
   const setAlgorithm = (a: SpectrumAlgorithmId) => setSettings({ algorithm: a });
+
+  // THE PRESET BAR (2026-12-28, AC23): the effects' EffectHeader, its power
+  // toggle left out. The dropdown names the preset the settings match — the
+  // one last picked or saved when it still matches, else the first that does
+  // — and reads "Custom settings" when none does; picking one applies it
+  // (every unlocked curve re-plots, as any settings change does). Undo puts
+  // back the settings a pick replaced; Save stores the current settings
+  // under a name (a taken name is replaced); Delete removes the user preset
+  // shown; ⋯ holds Save, Rename and Delete. Kept in the preferences, so they
+  // last between sessions; the default cannot be changed or deleted.
+  const userPresets = React.useMemo(
+    () => (preferences.plotSpectrumPresets ?? []).map((p) => ({ name: p.name, settings: presetSettingsOf(readSettings(p.settings)) })),
+    [preferences.plotSpectrumPresets],
+  );
+  const allPresets = [{ name: DEFAULT_PRESET_NAME, settings: presetSettingsOf(DEFAULT_SETTINGS) }, ...userPresets];
+  const currentPreset = presetSettingsOf(settings);
+  const [chosenPreset, setChosenPreset] = React.useState<string | null>(null);
+  const shownPreset = (chosenPreset !== null && allPresets.find((p) => p.name === chosenPreset && samePresetSettings(p.settings, currentPreset)))
+    || allPresets.find((p) => samePresetSettings(p.settings, currentPreset))
+    || null;
+  const shownIsUser = shownPreset !== null && shownPreset.name !== DEFAULT_PRESET_NAME;
+  const [beforePreset, setBeforePreset] = React.useState<PresetSettings | null>(null);
+  const [presetDialog, setPresetDialog] = React.useState<{ mode: 'save' | 'rename' } | null>(null);
+  const [presetMenu, setPresetMenu] = React.useState<{ x: number; y: number; doc: Document } | null>(null);
+  const storePresets = (list: { name: string; settings: PresetSettings }[]) =>
+    updatePreference('plotSpectrumPresets', list.map((p) => ({ name: p.name, settings: { ...p.settings } })));
+  const applyPreset = (name: string) => {
+    const preset = allPresets.find((p) => p.name === name);
+    if (!preset) return;
+    if (!samePresetSettings(preset.settings, currentPreset)) {
+      setBeforePreset(currentPreset);
+      setSettings(preset.settings);
+    }
+    setChosenPreset(name);
+  };
+  const undoPreset = () => {
+    if (!beforePreset) return;
+    setSettings(beforePreset);
+    setBeforePreset(null);
+    setChosenPreset(null);
+  };
+  const savePreset = (name: string) => {
+    const taken = userPresets.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
+    const entry = { name, settings: currentPreset };
+    storePresets(taken >= 0 ? userPresets.map((p, i) => (i === taken ? entry : p)) : [...userPresets, entry]);
+    setChosenPreset(name);
+  };
+  const renamePreset = (name: string) => {
+    if (!shownIsUser) return;
+    storePresets(userPresets.map((p) => (p.name === shownPreset!.name ? { ...p, name } : p)));
+    setChosenPreset(name);
+  };
+  const deletePreset = () => {
+    if (!shownIsUser) return;
+    storePresets(userPresets.filter((p) => p.name !== shownPreset!.name));
+    setChosenPreset(null);
+  };
   // THE FOUR CORRELATIONS (2026-12-08, the spec's AC4) are drawn over LAG,
   // in seconds, on a linear axis, and a plain (not dB) level fitted to the
   // curves, as Audacity 3 draws them; the log/linear choice is a spectrum's
@@ -820,6 +955,51 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // underneath"): the input and the main action never scroll away; the
   // in-app window puts it in the Dialog's header slot, the OS window
   // between its title bar and its body
+  const presetBar = (
+    <div className="plot-spectrum__presets" data-plot-presets>
+      <EffectHeader
+        isDestructive
+        presetName={shownPreset?.name ?? ''}
+        presets={allPresets.map((p) => p.name)}
+        presetPlaceholder="Custom settings"
+        onPresetChange={applyPreset}
+        onSavePreset={() => setPresetDialog({ mode: 'save' })}
+        onUndo={undoPreset}
+        canUndo={beforePreset !== null}
+        onDeletePreset={deletePreset}
+        canDelete={shownIsUser}
+        onMoreOptions={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setPresetMenu({ x: r.left, y: r.bottom + 2, doc: e.currentTarget.ownerDocument });
+        }}
+      />
+      {presetMenu && (() => {
+        const close = () => setPresetMenu(null);
+        return (
+          <ContextMenu isOpen onClose={close} x={presetMenu.x} y={presetMenu.y} portalTo={presetMenu.doc.body} className="plot-spectrum__preset-menu">
+            <ContextMenuItem label="Save preset…" onClick={() => setPresetDialog({ mode: 'save' })} onClose={close} />
+            <ContextMenuItem label="Rename preset…" disabled={!shownIsUser} onClick={() => setPresetDialog({ mode: 'rename' })} onClose={close} />
+            <ContextMenuItem label="Delete preset" disabled={!shownIsUser} onClick={deletePreset} onClose={close} />
+          </ContextMenu>
+        );
+      })()}
+      {presetDialog && (
+        <PresetNameDialog
+          mode={presetDialog.mode}
+          initialName={shownIsUser ? shownPreset!.name : presetDialog.mode === 'save' ? `Preset ${userPresets.length + 1}` : ''}
+          takenNames={userPresets.filter((p) => presetDialog.mode === 'save' || p.name !== shownPreset?.name).map((p) => p.name)}
+          os={os}
+          onCommit={(name) => {
+            if (presetDialog.mode === 'save') savePreset(name);
+            else renamePreset(name);
+            setPresetDialog(null);
+          }}
+          onClose={() => setPresetDialog(null)}
+        />
+      )}
+    </div>
+  );
+
   const selectionBar = (
       <div className="plot-spectrum__selection" data-plot-selection style={style}>
           <span className="plot-spectrum__selection-label">Selection</span>
@@ -1277,6 +1457,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   if (osWindow && !popupBlocked) {
     return (
       <PopoutPanel title="Plot spectrum" width={OPEN_WIDTH} height={openHeight()} frame="dialog" os={os} onClose={onClose} onBlocked={() => setPopupBlocked(true)}>
+        {presetBar}
         {selectionBar}
         <div className="dialog__body plot-spectrum-body">{body}</div>
         {footer}
@@ -1299,7 +1480,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       minResizeWidth={MIN_WIDTH}
       // AC9: never smaller than it opened, as the OS window (main.cjs)
       minSizeIsOpeningSize
-      headerContent={selectionBar}
+      headerContent={<div className="plot-spectrum__header-stack">{presetBar}{selectionBar}</div>}
       footer={footer}
     >
       {body}

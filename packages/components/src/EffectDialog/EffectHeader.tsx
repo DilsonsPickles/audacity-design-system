@@ -32,6 +32,11 @@ export interface EffectHeaderProps {
   presets?: string[];
 
   /**
+   * What the dropdown says when the settings match no preset
+   */
+  presetPlaceholder?: string;
+
+  /**
    * Called when preset is changed
    */
   onPresetChange?: (preset: string) => void;
@@ -81,6 +86,7 @@ export const EffectHeader: React.FC<EffectHeaderProps> = ({
   onToggleAutomation,
   presetName = 'Default preset',
   presets = ['Default preset', 'Preset 1', 'Preset 2'],
+  presetPlaceholder = 'Select preset',
   onPresetChange,
   onSavePreset,
   onUndo,
@@ -122,7 +128,7 @@ export const EffectHeader: React.FC<EffectHeaderProps> = ({
             value={presetName}
             options={presets.map(p => ({ value: p, label: p }))}
             onChange={(value) => onPresetChange?.(value)}
-            placeholder="Select preset"
+            placeholder={presetPlaceholder}
           />
         </div>
       </div>

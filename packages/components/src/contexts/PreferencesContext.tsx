@@ -183,6 +183,10 @@ export interface PreferencesState {
     curveStyle?: 'outlined' | 'filled';
   };
 
+  /** Plot spectrum's named presets (2026-12-28, the spec's AC23): each the
+   *  settings it saved — algorithm, size, window function, axis, grid lines */
+  plotSpectrumPresets: Array<{ name: string; settings: { algorithm?: string; size: number; windowFn: string; linear: boolean; grid: boolean } }>;
+
   // Spectral Display
   enableSpectralSelection: boolean;
   spectralScale: string;
@@ -291,6 +295,7 @@ const defaultPreferences: PreferencesState = {
 
   // Plot spectrum: Audacity 3's defaults (size 1,024, Hann, log axis, grid lines on)
   plotSpectrumSettings: { algorithm: 'spectrum', size: 1024, windowFn: 'hann', linear: false, grid: true },
+  plotSpectrumPresets: [],
 
   // Spectral Display
   enableSpectralSelection: true,

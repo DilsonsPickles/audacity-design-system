@@ -365,6 +365,19 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 /* ── the selection bar — a FULL-BLEED strip under the title bar, outside
    the scroll, so the input and its action never scroll away; its own
    tint and a line under it set it apart ── */
+/* THE PRESET BAR over the selection bar (2026-12-28, AC23): the effects'
+   EffectHeader, full width, never growing — stacked in the in-app window's
+   header slot, which is a row */
+.plot-spectrum__header-stack {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.plot-spectrum__presets {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
 .plot-spectrum__selection {
   display: flex;
   align-items: center;
