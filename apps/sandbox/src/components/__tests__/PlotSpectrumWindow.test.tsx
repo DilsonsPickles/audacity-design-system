@@ -935,20 +935,20 @@ describe('a reading that takes a moment', () => {
 describe('the v2 layout', () => {
   const order = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it('reads settings → tool row → graph → table, top to bottom; the three dropdowns are back in their well', () => {
+  it('reads tool row → graph → table, top to bottom; the three dropdowns lead the tool row, before its buttons', () => {
     renderWindow(A);
-    const settings = document.querySelector('.plot-spectrum__settings')!;
     const bar = document.querySelector('.plot-spectrum__bar')!;
+    const settings = bar.querySelector('.plot-spectrum__settings')!;
     const graph = document.querySelector('[data-plot-spectrum-graph]')!;
     const table = document.querySelector('[data-plot-table]')!;
-    expect(order(settings, bar)).toBe(true);
+    expect(order(settings, bar.querySelector('.plot-spectrum__bar-tools')!)).toBe(true);
     expect(order(bar, graph)).toBe(true);
     expect(order(graph, table)).toBe(true);
     expect(Array.from(settings.querySelectorAll('label > span:first-child')).map((s) => s.textContent)).toEqual(['Algorithm', 'Function', 'Size']);
     expect(document.querySelector('[data-plot-summary]')).toBeNull();
   });
 
-  it('the tool row: zoom in, zoom out, Import and ⋯ on the right, no checkboxes', () => {
+  it('the tool row: the settings, then zoom in, zoom out, Import and ⋯ on the right, no checkboxes', () => {
     renderWindow(A);
     const bar = document.querySelector('.plot-spectrum__bar')!;
     expect(bar.querySelectorAll('[role="checkbox"]')).toHaveLength(0);

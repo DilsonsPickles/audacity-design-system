@@ -1100,33 +1100,32 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             if (files.length > 0) void importFiles(files);
           }}
         />
-        {/* THE SETTINGS LEAD (the v2 design, 2026-12-09): one row in a well above
-            the graph, each label beside its dropdown — the input before the
-            output. BACK SINCE 2026-12-28 ("can we look at bringing back the
-            three dropdowns?"): for an afternoon they were one summary button
-            in the tool row ("Spectrum · Hann · 1024") opening them in a flyout */}
-        <div className="plot-spectrum__settings">
-          <label>
-            <span>Algorithm</span>
-            <Dropdown
-              value={algorithm}
-              options={SPECTRUM_ALGORITHMS.map((a) => ({ value: a.id, label: a.label, disabled: !a.built }))}
-              onChange={(v) => setAlgorithm(v as SpectrumAlgorithmId)}
-            />
-          </label>
-          <label>
-            <span>Function</span>
-            <Dropdown value={windowFn} options={WINDOW_FUNCTIONS.map((w) => ({ value: w.id, label: w.label }))} onChange={(v) => setWindowFn(v as WindowFunctionId)} />
-          </label>
-          <label>
-            <span>Size</span>
-            <Dropdown value={String(size)} options={SPECTRUM_SIZES.map((n) => ({ value: String(n), label: String(n) }))} onChange={(v) => setSize(Number(v))} />
-          </label>
-        </div>
-
-        {/* THE TOOL ROW: the magnifiers, Import and ⋯ on the right (Show grid
-            and Linear frequency scale live in the ⋯ since 2026-12-28) */}
+        {/* THE SETTINGS AND THE TOOLS SHARE ONE ROW, UNCONTAINED (2026-12-28,
+            "bringing back the three dropdowns" → "perhaps they don't need to
+            be contained. we're trying to save vertical height"): Algorithm ·
+            Function · Size at the left, no well round them, the magnifiers,
+            Import and ⋯ at the right. For an afternoon the three were one
+            summary button opening them in a flyout; before that (the v2
+            design, 2026-12-09) a well of their own above the tool row */}
         <div className="plot-spectrum__bar">
+          <div className="plot-spectrum__settings">
+            <label>
+              <span>Algorithm</span>
+              <Dropdown
+                value={algorithm}
+                options={SPECTRUM_ALGORITHMS.map((a) => ({ value: a.id, label: a.label, disabled: !a.built }))}
+                onChange={(v) => setAlgorithm(v as SpectrumAlgorithmId)}
+              />
+            </label>
+            <label>
+              <span>Function</span>
+              <Dropdown value={windowFn} options={WINDOW_FUNCTIONS.map((w) => ({ value: w.id, label: w.label }))} onChange={(v) => setWindowFn(v as WindowFunctionId)} />
+            </label>
+            <label>
+              <span>Size</span>
+              <Dropdown value={String(size)} options={SPECTRUM_SIZES.map((n) => ({ value: String(n), label: String(n) }))} onChange={(v) => setSize(Number(v))} />
+            </label>
+          </div>
           <span className="plot-spectrum__spacer" />
           <span className="plot-spectrum__bar-tools">
           <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={zoomIn} disabled={closerRange === undefined && closest} />
