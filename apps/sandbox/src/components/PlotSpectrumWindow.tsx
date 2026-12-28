@@ -1,5 +1,6 @@
 import React from 'react';
-import { Dialog, DialogFooter, EffectHeader, TextInput, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, Icon, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
+import { createPortal } from 'react-dom';
+import { Dialog, DialogFooter, EffectHeader, TextInput, Flyout, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, Icon, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
 import {
   computeAnalysis, isCorrelation, linearTicks, type SpectrumAlgorithmId, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
@@ -312,6 +313,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const setSize = (n: number) => setSettings({ size: n });
   const algorithm = settings.algorithm;
   const setAlgorithm = (a: SpectrumAlgorithmId) => setSettings({ algorithm: a });
+  // the summary button and its flyout (2026-12-28)
+  const summaryRef = React.useRef<HTMLButtonElement>(null);
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const algorithmLabel = SPECTRUM_ALGORITHMS.find((a) => a.id === algorithm)?.label ?? algorithm;
+  const windowLabel = WINDOW_FUNCTIONS.find((w) => w.id === windowFn)?.label ?? windowFn;
 
   // THE PRESET BAR (2026-12-28, AC23): the effects' EffectHeader, its power
   // toggle left out. The dropdown names the preset the settings match — the
@@ -955,6 +961,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     '--ps-border': theme.border.default,
     '--ps-table-line': theme.background.table.row.border,
     '--ps-well': theme.background.surface.inset,
+    '--ps-input-bg': theme.background.control.input.idle,
+    '--ps-input-border': theme.border.input.idle,
+    '--ps-input-border-hover': theme.border.input.hover,
   } as React.CSSProperties;
 
   const footer = (
@@ -1052,38 +1061,76 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             if (files.length > 0) void importFiles(files);
           }}
         />
-        {/* THE SETTINGS LEAD (the v2 design, 2026-12-09): one row in a well above
-            the graph, each label beside its dropdown — the input before the output */}
-        <div className="plot-spectrum__settings">
-          <label>
-            <span>Algorithm</span>
-            <Dropdown
-              value={algorithm}
-              options={SPECTRUM_ALGORITHMS.map((a) => ({ value: a.id, label: a.label, disabled: !a.built }))}
-              onChange={(v) => setAlgorithm(v as SpectrumAlgorithmId)}
-            />
-          </label>
-          <label>
-            <span>Function</span>
-            <Dropdown value={windowFn} options={WINDOW_FUNCTIONS.map((w) => ({ value: w.id, label: w.label }))} onChange={(v) => setWindowFn(v as WindowFunctionId)} />
-          </label>
-          <label>
-            <span>Size</span>
-            <Dropdown value={String(size)} options={SPECTRUM_SIZES.map((s) => ({ value: String(s), label: String(s) }))} onChange={(v) => setSize(Number(v))} />
-          </label>
-        </div>
-
         {/* THE TOOL ROW (the v2 design, 2026-12-09): Show grid, then Linear
             frequency scale; the magnifiers, Import (the toolbar's download
             arrow — it left the footer) and ⋯ on the right */}
         <div className="plot-spectrum__bar">
           {/* two groups, so a narrow window puts the checkboxes under the buttons */}
           <span className="plot-spectrum__bar-checks">
+            {/* THE SETTINGS ARE ONE SUMMARY BUTTON (2026-12-28, "moving the
+                Algorithm, Function and Size into the graph's 3 dot/view
+                menu... thoughts?" → my counter, "yes, build the summary
+                button"): the well above the graph (the v2 design's, ~60px)
+                became a button that READS the settings — "Spectrum · Hann
+                window · 1024" — so the window still says what made the
+                graph, and opens the three dropdowns in a flyout under it;
+                the flyout stays open while they change */}
+            <button
+              type="button"
+              ref={summaryRef}
+              className="plot-spectrum__summary"
+              data-plot-summary
+              aria-haspopup="dialog"
+              aria-expanded={settingsOpen}
+              aria-label={`Analysis settings: ${algorithmLabel}, ${windowLabel}, size ${size}`}
+              onClick={() => setSettingsOpen((o) => !o)}
+            >
+              <span className="plot-spectrum__summary-text">{algorithmLabel} · {windowLabel} · {size}</span>
+              <span className="plot-spectrum__summary-caret musescore-icon" aria-hidden>{'\uEF12'}</span>
+            </button>
             <LabeledCheckbox label="Show grid" checked={grid} onChange={setGrid} />
             {/* a correlation's lag axis is always linear: the choice is a spectrum's */}
             <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} disabled={correlation} />
           </span>
           <span className="plot-spectrum__spacer" />
+          {settingsOpen && summaryRef.current && (() => {
+            const r = summaryRef.current.getBoundingClientRect();
+            // portalled to its own window's body: the in-app Dialog is a
+            // containing block for fixed descendants, which misplaced it
+            return createPortal(
+              <Flyout
+                isOpen
+                onClose={() => setSettingsOpen(false)}
+                x={r.left + Math.min(r.width / 2, 150)}
+                y={r.bottom}
+                direction="down"
+                autoFocus
+                triggerRef={summaryRef as React.RefObject<HTMLElement>}
+                ariaLabel="Analysis settings"
+                className="plot-spectrum__settings-flyout"
+              >
+                <div className="plot-spectrum__settings plot-spectrum__settings--flyout" data-plot-settings-panel style={{ color: theme.foreground.text.primary }}>
+                  <label>
+                    <span>Algorithm</span>
+                    <Dropdown
+                      value={algorithm}
+                      options={SPECTRUM_ALGORITHMS.map((a) => ({ value: a.id, label: a.label, disabled: !a.built }))}
+                      onChange={(v) => setAlgorithm(v as SpectrumAlgorithmId)}
+                    />
+                  </label>
+                  <label>
+                    <span>Function</span>
+                    <Dropdown value={windowFn} options={WINDOW_FUNCTIONS.map((w) => ({ value: w.id, label: w.label }))} onChange={(v) => setWindowFn(v as WindowFunctionId)} />
+                  </label>
+                  <label>
+                    <span>Size</span>
+                    <Dropdown value={String(size)} options={SPECTRUM_SIZES.map((n) => ({ value: String(n), label: String(n) }))} onChange={(v) => setSize(Number(v))} />
+                  </label>
+                </div>
+              </Flyout>,
+              summaryRef.current.ownerDocument.body,
+            );
+          })()}
           <span className="plot-spectrum__bar-tools">
           <ToolButton icon="zoom-in" ariaLabel="Zoom in" onClick={zoomIn} disabled={closerRange === undefined && closest} />
           <ToolButton icon="zoom-out" ariaLabel="Zoom out" onClick={zoomOut} disabled={widerRange === undefined && !zoomed} />

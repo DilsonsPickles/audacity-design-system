@@ -109,8 +109,12 @@ export const Flyout: React.FC<FlyoutProps> = ({
         break;
     }
 
-    const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN);
-    const maxTop = Math.max(VIEWPORT_MARGIN, window.innerHeight - height - VIEWPORT_MARGIN);
+    // THE FLYOUT'S OWN WINDOW (2026-12-28): a flyout drawn inside a popout
+    // (Plot spectrum's OS window) clamps to, and listens in, that window —
+    // the module's window and document are the main one's
+    const view = flyout.ownerDocument.defaultView ?? window;
+    const maxLeft = Math.max(VIEWPORT_MARGIN, view.innerWidth - width - VIEWPORT_MARGIN);
+    const maxTop = Math.max(VIEWPORT_MARGIN, view.innerHeight - height - VIEWPORT_MARGIN);
     const clampedLeft = clamp(left, VIEWPORT_MARGIN, maxLeft);
     const clampedTop = clamp(top, VIEWPORT_MARGIN, maxTop);
     const arrowOffset = direction === 'up' || direction === 'down'
@@ -133,7 +137,8 @@ export const Flyout: React.FC<FlyoutProps> = ({
     }
 
     updatePosition();
-    window.addEventListener('resize', updatePosition);
+    const view = flyoutRef.current?.ownerDocument.defaultView ?? window;
+    view.addEventListener('resize', updatePosition);
 
     const resizeObserver = typeof ResizeObserver === 'undefined'
       ? undefined
@@ -141,7 +146,7 @@ export const Flyout: React.FC<FlyoutProps> = ({
     if (resizeObserver && flyoutRef.current) resizeObserver.observe(flyoutRef.current);
 
     return () => {
-      window.removeEventListener('resize', updatePosition);
+      view.removeEventListener('resize', updatePosition);
       resizeObserver?.disconnect();
     };
   }, [children, isOpen, updatePosition]);
@@ -164,13 +169,14 @@ export const Flyout: React.FC<FlyoutProps> = ({
       if (pressInsideRef.current) return;
       if (!flyoutRef.current?.contains(event.target as Node)) onClose();
     };
+    const doc = flyoutRef.current?.ownerDocument ?? document;
     const timeout = window.setTimeout(() => {
-      document.addEventListener('pointerdown', handlePointerDown);
+      doc.addEventListener('pointerdown', handlePointerDown);
     }, 0);
 
     return () => {
       window.clearTimeout(timeout);
-      document.removeEventListener('pointerdown', handlePointerDown);
+      doc.removeEventListener('pointerdown', handlePointerDown);
     };
   }, [closeOnOutsideClick, isOpen, onClose]);
 
@@ -184,8 +190,9 @@ export const Flyout: React.FC<FlyoutProps> = ({
       window.setTimeout(() => triggerRef?.current?.focus(), 0);
     };
 
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    const doc = flyoutRef.current?.ownerDocument ?? document;
+    doc.addEventListener('keydown', handleKeyDown);
+    return () => doc.removeEventListener('keydown', handleKeyDown);
   }, [closeOnEscape, isOpen, onClose, triggerRef]);
 
   React.useEffect(() => {
