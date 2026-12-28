@@ -53,6 +53,13 @@
   font-size: 12px;
   cursor: pointer;
 }
+.plot-spectrum__summary-label {
+  flex-shrink: 0;
+  margin-right: -8px; /* the label sits 8px from its button, the row's gap 16 */
+  color: var(--ps-text-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
 .plot-spectrum__summary:hover { border-color: var(--ps-input-border-hover); }
 .plot-spectrum__summary-text {
   overflow: hidden;

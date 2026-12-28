@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { Dialog, DialogFooter, EffectHeader, TextInput, Flyout, Dropdown, LabeledCheckbox, Button, ToolButton, ContextMenu, ContextMenuItem, Icon, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
+import { Dialog, DialogFooter, EffectHeader, TextInput, Flyout, Dropdown, Button, ToolButton, ContextMenu, ContextMenuItem, Icon, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
 import {
   computeAnalysis, isCorrelation, linearTicks, type SpectrumAlgorithmId, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
@@ -1123,6 +1123,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 window · 1024" — so the window still says what made the
                 graph, and opens the three dropdowns in a flyout under it;
                 the flyout stays open while they change */}
+            {/* "ANALYSIS" BEFORE IT (2026-12-28, "does that dropdown need a
+                label to its left to explain what it is?"): the selection bar's
+                own pattern, a quiet label before the value — what was
+                analysed, then how */}
+            <span className="plot-spectrum__summary-label" aria-hidden>Analysis</span>
             <button
               type="button"
               ref={summaryRef}
@@ -1136,8 +1141,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               <span className="plot-spectrum__summary-text">{algorithmLabel} · {windowShort} · {size}</span>
               <span className="plot-spectrum__summary-caret musescore-icon" aria-hidden>{'\uEF12'}</span>
             </button>
-            {/* a correlation's lag axis is always linear: the choice is a spectrum's */}
-            <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} disabled={correlation} />
           </span>
           <span className="plot-spectrum__spacer" />
           {settingsOpen && summaryRef.current && (() => {
@@ -1555,6 +1558,17 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 label="Show grid"
                 checked={grid}
                 onClick={() => setGrid(!grid)}
+                onClose={close}
+              />
+              {/* LINEAR FREQUENCY SCALE LIVES HERE TOO (2026-12-28, "Should
+                  linear/log go into 3 dot menu too?"): the axis's own labels
+                  show which it is; a correlation's lag axis is always linear,
+                  so it is dimmed there */}
+              <ContextMenuItem
+                label="Linear frequency scale"
+                checked={linear}
+                disabled={correlation}
+                onClick={() => setLinear(!linear)}
                 onClose={close}
               />
               <div className="context-menu-separator" role="separator" />

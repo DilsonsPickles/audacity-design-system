@@ -42,6 +42,20 @@ const openSettings = () => {
 // SHOW GRID IS IN THE TOOL ROW'S ⋯ (2026-12-28): read it from the graph's
 // grid lines, turn it by the menu item
 const gridShown = () => document.querySelectorAll('.plot-spectrum__grid').length > 0;
+// LINEAR FREQUENCY SCALE TOO (2026-12-28): the ⋯ item, its state its checkmark
+const moreItem = (label: string) => {
+  fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
+  return Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
+    .find((i) => i.querySelector('.context-menu-item-label')?.textContent === label) as HTMLElement;
+};
+const linearOn = () => {
+  const item = moreItem('Linear frequency scale');
+  const on = !!item.querySelector('.context-menu-item-checkmark svg, .context-menu-item-checkmark span');
+  fireEvent.keyDown(document, { key: 'Escape' });
+  return on;
+};
+const toggleLinear = () => fireEvent.click(moreItem('Linear frequency scale'));
+
 const toggleGrid = () => {
   fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
   const item = Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
@@ -512,7 +526,6 @@ describe('PlotSpectrumWindow — the spec\'s settings', () => {
     fireEvent.click(trigger);
     fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === option) as HTMLElement);
   };
-  const checked = (label: string) => document.querySelector(`[role="checkbox"][aria-label="${label}"]`)?.getAttribute('aria-checked') === 'true';
 
   it('opens at size 1,024 and offers sizes up to 131,072 (AC6)', () => {
     renderWindow(A);
@@ -526,13 +539,13 @@ describe('PlotSpectrumWindow — the spec\'s settings', () => {
     renderWindow(A);
     pick('1024', '4096');
     pick('Hann window', 'Gaussian window (a=2.5)');
-    fireEvent.click(document.querySelector('[role="checkbox"][aria-label="Linear frequency scale"]') as HTMLElement);
+    toggleLinear();
     toggleGrid();
     cleanup();
     renderWindow(A);
     expect(triggers()).toContain('4096');
     expect(triggers()).toContain('Gaussian window (a=2.5)');
-    expect(checked('Linear frequency scale')).toBe(true);
+    expect(linearOn()).toBe(true);
     expect(gridShown()).toBe(false);
   });
 
@@ -672,7 +685,7 @@ describe('the spectrum file', () => {
     openSettings();
     const triggers = Array.from(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')).map(text);
     expect(triggers).toEqual(['Spectrum', 'Blackman window', '4096']);
-    expect(document.querySelector('[role="checkbox"][aria-label="Linear frequency scale"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(linearOn()).toBe(true);
     // and the bar names what changed
     expect(document.querySelector('[data-plot-selection]')?.textContent).toContain("Settings set to the file's: Blackman window, size 4096, linear frequency");
   });
@@ -853,9 +866,10 @@ describe('the algorithms', () => {
     expect(levels.length).toBeGreaterThan(2);
     expect(levels.some((t) => t!.includes('dB'))).toBe(false);
     // Linear frequency scale is a spectrum's: a press does nothing
-    const linear = document.querySelector('[role="checkbox"][aria-label="Linear frequency scale"]') as HTMLElement;
+    const linear = moreItem('Linear frequency scale');
+    expect(linear.getAttribute('aria-disabled') === 'true' || linear.classList.contains('context-menu-item--disabled') || linear.hasAttribute('disabled')).toBe(true);
     fireEvent.click(linear);
-    expect(linear.getAttribute('aria-checked')).toBe('false');
+    expect(linearOn()).toBe(false);
   });
 
   it("the Peak is the tone's period — 1 kHz, a millisecond — read as lag, frequency and note", () => {
@@ -954,10 +968,11 @@ describe('the v2 layout', () => {
     expect(document.querySelector('[data-plot-settings-panel]')).toBeNull();
   });
 
-  it("the tool row: the summary, then Linear frequency scale; zoom in, zoom out, Import and ⋯ on the right", () => {
+  it("the tool row: \"Analysis\" and the summary; zoom in, zoom out, Import and ⋯ on the right", () => {
     renderWindow(A);
     const bar = document.querySelector('.plot-spectrum__bar')!;
-    expect(Array.from(bar.querySelectorAll('[role="checkbox"]')).map((c) => c.getAttribute('aria-label'))).toEqual(['Linear frequency scale']);
+    expect(bar.querySelectorAll('[role="checkbox"]')).toHaveLength(0);
+    expect(bar.querySelector('.plot-spectrum__summary-label')?.textContent).toBe('Analysis');
     expect(Array.from(bar.querySelectorAll('.plot-spectrum__bar-tools button')).map((b) => b.getAttribute('aria-label'))).toEqual(['Zoom in', 'Zoom out', 'Import', 'More options']);
     expect(bar.querySelector('[data-plot-import] [data-drawn-icon="import"]')).not.toBeNull();
   });
@@ -979,7 +994,7 @@ describe('the v2 layout', () => {
     const item = (label: string) => Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
       .find((i) => i.textContent?.includes(label)) as HTMLElement;
     expect(Array.from(document.querySelectorAll('.plot-spectrum__more-menu .context-menu-item-label')).map((l) => l.textContent))
-      .toEqual(['Mix selected tracks into one curve', 'Show grid', 'Outlined curves', 'Filled curves', 'Reset zoom', 'Show all curves', 'Remove all curves']);
+      .toEqual(['Mix selected tracks into one curve', 'Show grid', 'Linear frequency scale', 'Outlined curves', 'Filled curves', 'Reset zoom', 'Show all curves', 'Remove all curves']);
     fireEvent.click(item('Show all curves'));
     expect(document.querySelector('[data-plot-curve="1"]')).not.toBeNull();
     fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
