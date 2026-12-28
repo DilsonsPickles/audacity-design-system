@@ -9,6 +9,7 @@
 
 .plot-spectrum {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -35,9 +36,14 @@
   /* the v2 design's 48px level gutter; the frequency row holds the 4px
      ticks and the labels under them */
   grid-template-columns: 48px 1fr;
-  grid-template-rows: minmax(320px, 1fr) 22px;
-  flex: 1;
-  min-height: 0;
+  /* THE GRAPH GIVES WAY BEFORE THE BODY SCROLLS (2026-12-28, "let the
+     graph shrink before the body scrolls"): 320 tall when there is room
+     (the basis: 320 + the 22px label row), shrinking to 160 as the window
+     gets short or the table grows, and only then does the body scroll; it
+     still takes any spare height */
+  grid-template-rows: minmax(160px, 1fr) 22px;
+  flex: 1 1 342px;
+  min-height: 182px;
 }
 
 .plot-spectrum__db-axis {
