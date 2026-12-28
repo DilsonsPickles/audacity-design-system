@@ -66,9 +66,13 @@ export function useRenameShortcut() {
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       const s = stateRef.current;
       const active = document.activeElement;
+      // The DOM focus can stay on a header a lane click left behind (the
+      // lane takes the click, not always the focus); the app's focused
+      // track always follows the click, so it names the track you are on
+      const domTrack = trackOfElement(active);
       const scope = resolveRenameScope(s.tracks, {
         focusedClip: clipOfElement(active),
-        focusedTrackDom: trackOfElement(active),
+        focusedTrackDom: domTrack === null ? null : (s.focusedTrackIndex ?? domTrack),
         focusedTrackIndex: s.focusedTrackIndex,
         selectedTrackIndices: s.selectedTrackIndices,
         lastSelectedClip: s.lastSelectedClip,

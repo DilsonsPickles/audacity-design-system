@@ -67,4 +67,10 @@ describe('resolveRenameScope', () => {
       .toEqual({ kind: 'track', anchor: 1, targets: [1] });
     expect(resolveRenameScope(bare, noFocus)).toBeNull();
   });
+
+  it('a focused track outside the selected tracks is renamed alone', () => {
+    const bare = tracks.map((t) => ({ clips: t.clips.map((c) => ({ ...c, selected: false })) }));
+    expect(resolveRenameScope(bare, { ...noFocus, selectedTrackIndices: [0], focusedTrackIndex: 2 }))
+      .toEqual({ kind: 'track', anchor: 2, targets: [2] });
+  });
 });

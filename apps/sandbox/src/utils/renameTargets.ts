@@ -33,7 +33,9 @@ interface RenameTrack {
 export interface RenameFocus {
   /** The clip with DOM focus (a clip wrapper or one of its handles) */
   focusedClip: RenameClipRef | null;
-  /** The track whose header or row has DOM focus (not a clip in it) */
+  /** The track you are on when the DOM focus is on a track's header or
+   *  row (not a clip in it): the app's focused track, which follows the
+   *  latest click, else the track the DOM focus is in */
   focusedTrackDom: number | null;
   /** The app's focused track (state), used when the DOM has no focus */
   focusedTrackIndex: number | null;
@@ -80,10 +82,11 @@ export function resolveRenameScope(tracks: ReadonlyArray<RenameTrack>, focus: Re
     const anchor = clips.find((c) => sameClip(focus.lastSelectedClip, c)) ?? clips[clips.length - 1];
     return { kind: 'clip', anchor, targets: clips };
   }
-  if (selectedTracks.length > 0) {
-    const anchor = validTrack(focus.focusedTrackIndex) && selectedTracks.includes(focus.focusedTrackIndex)
-      ? focus.focusedTrackIndex
-      : selectedTracks[0];
+  // A focused track OUTSIDE the selected tracks takes over, alone — the
+  // keyboard ranges' rule (a lane click with the 'playhead-only' lane
+  // behaviour moves the focus and leaves the old track selected)
+  if (selectedTracks.length > 0 && !(validTrack(focus.focusedTrackIndex) && !selectedTracks.includes(focus.focusedTrackIndex))) {
+    const anchor = validTrack(focus.focusedTrackIndex) ? focus.focusedTrackIndex : selectedTracks[0];
     return { kind: 'track', anchor, targets: selectedTracks };
   }
   if (validTrack(focus.focusedTrackIndex)) {
