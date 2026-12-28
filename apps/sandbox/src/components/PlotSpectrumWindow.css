@@ -319,6 +319,31 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
   cursor: pointer;
 }
 .plot-spectrum__eye:hover { color: var(--ps-text); }
+/* THE ROW'S LOCK (2026-12-28, AC28): the eye's button, hidden while the
+   curve follows the settings until its row is hovered or focused (a table
+   of ordinary curves is not a column of padlocks); solid once locked */
+.plot-spectrum__lock {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ps-text-2);
+  font-size: 16px;
+  line-height: 16px;
+  vertical-align: middle;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.06s;
+}
+.plot-spectrum__row:hover .plot-spectrum__lock,
+.plot-spectrum__row:focus-within .plot-spectrum__lock { opacity: 0.6; }
+.plot-spectrum__lock:hover { opacity: 1 !important; color: var(--ps-text); }
+.plot-spectrum__lock[data-locked] { opacity: 1; color: var(--ps-text); }
+.plot-spectrum__lock[aria-disabled] { cursor: default; }
+.plot-spectrum__curve-settings { color: var(--ps-text-2); }
+@media (prefers-reduced-motion: reduce) { .plot-spectrum__lock { transition: none; } }
 /* the eye's own column, at the left (2026-12-09): the icon centred */
 .plot-spectrum__table .plot-spectrum__eye-cell { justify-content: center; padding-left: 0; padding-right: 0; }
 .plot-spectrum__row[data-hidden] > .table__cell:not(.plot-spectrum__actions) { color: var(--ps-text-2); }

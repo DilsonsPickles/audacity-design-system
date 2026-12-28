@@ -63,6 +63,7 @@ export type IconName =
   | 'grid-view'
   | 'list-view'
   | 'lock'
+  | 'lock-open'
   | 'folder'
   | 'clock'
   | 'track-expand'
@@ -141,7 +142,10 @@ const ICON_MAP: Record<IconName, string> = {
   save: '\uEF29',
   'grid-view': '\uF35B',
   'list-view': '\uF3AA',
-  lock: '\uF375',
+  // the padlocks are the real build's LOCK_CLOSED / LOCK_OPEN (iconcodes.h);
+  // F375 is NOTE_SLUR, which this entry pointed at until 2026-12-28
+  lock: '\uEF5C',
+  'lock-open': '\uEF5D',
   // EF23 is a FOLDER glyph in MusescoreIcon.ttf. It was named `eye`,
   // which nothing ever rendered \u2014 had anything asked for an eye it
   // would have drawn a folder. Renamed rather than aliased so one

@@ -175,13 +175,14 @@ describe('PlotSpectrumWindow', () => {
     expect(head.getAttribute('role')).toBe('row');
     // the eye has a column of its own at the left, named for screen readers, no text (2026-12-09)
     expect(Array.from(head.querySelectorAll('.table__header-cell')).map((c) => [c.getAttribute('role'), c.textContent]))
-      .toEqual(['', 'Curve', 'Start time', 'Finish time', 'Duration', 'Actions'].map((h) => ['columnheader', h]));
-    expect(head.querySelector('.table__header-cell')!.getAttribute('aria-label')).toBe('Visible');
+      .toEqual(['', '', 'Curve', 'Start time', 'Finish time', 'Duration', 'Actions'].map((h) => ['columnheader', h]));
+    // …and the lock one beside it (2026-12-28)
+    expect(Array.from(head.querySelectorAll('.table__header-cell')).slice(0, 2).map((c) => c.getAttribute('aria-label'))).toEqual(['Visible', 'Settings locked']);
     const rows = Array.from(table.querySelectorAll('.table__body .table__row')) as HTMLElement[];
     expect(rows.map((r) => r.getAttribute('data-plot-row'))).toEqual(['1', '2']);
     rows.forEach((r) => {
       expect(r.getAttribute('role')).toBe('row');
-      expect(r.querySelectorAll('.table__cell[role="cell"]')).toHaveLength(6);
+      expect(r.querySelectorAll('.table__cell[role="cell"]')).toHaveLength(7);
       // the first cell is the eye's alone
       const first = r.querySelector('.table__cell[role="cell"]')!;
       expect(first.classList.contains('plot-spectrum__eye-cell')).toBe(true);
@@ -511,6 +512,33 @@ describe('PlotSpectrumWindow — the spec\'s settings', () => {
     expect(triggers()).toContain('Gaussian window (a=2.5)');
     expect(checked('Linear frequency scale')).toBe(true);
     expect(checked('Show grid')).toBe(false);
+  });
+
+  it('a locked curve keeps its size and window function; the others follow the settings (AC28)', () => {
+    const { plotButton } = renderWindow(A);
+    const path = (id: number) => document.querySelector(`[data-plot-curve="${id}"]`)?.getAttribute('d');
+    const lock = (id: number) => document.querySelector(`[data-plot-lock="${id}"]`) as HTMLButtonElement;
+    const label = (id: number) => document.querySelector(`[data-plot-row="${id}"] .plot-spectrum__curve-cell`)?.textContent ?? '';
+    // the same selection plotted twice: one curve drawn twice
+    fireEvent.click(plotButton());
+    expect(path(2)).toBe(path(1));
+    expect(lock(1).getAttribute('aria-pressed')).toBe('false');
+    expect(lock(1).getAttribute('aria-label')).toBe('Lock settings for Curve 1');
+    fireEvent.click(lock(1));
+    expect(lock(1).getAttribute('aria-pressed')).toBe('true');
+    // the locked curve's label names its settings; the other's does not
+    expect(label(1)).toContain('1,024 · Hann');
+    expect(document.querySelector('[data-plot-row="2"] [data-plot-settings]')).toBeNull();
+    // the press on the lock is not a press on the row
+    expect(document.querySelector('[data-plot-row="2"]')?.hasAttribute('data-focused')).toBe(true);
+    const locked = path(1);
+    pick('1024', '4096');
+    expect(path(1)).toBe(locked);
+    expect(path(2)).not.toBe(locked);
+    // unlocked, it follows the settings again
+    fireEvent.click(lock(1));
+    expect(path(1)).toBe(path(2));
+    expect(label(1)).not.toContain('Hann');
   });
 
   it('tracks of different sample rates are not plotted together, and the window says why (AC16)', () => {
@@ -1061,8 +1089,8 @@ describe('the window narrowed', () => {
   it('medium: the Start and Finish times give way, Duration stays', () => {
     renderWindow(A);
     setWidth(600);
-    expect(headers()).toEqual(['', 'Curve', 'Duration', 'Actions']);
-    expect(document.querySelectorAll('[data-plot-row="1"] .table__cell[role="cell"]')).toHaveLength(4);
+    expect(headers()).toEqual(['', '', 'Curve', 'Duration', 'Actions']);
+    expect(document.querySelectorAll('[data-plot-row="1"] .table__cell[role="cell"]')).toHaveLength(5);
     expect(document.querySelector('[data-plot-menu="1"]')).not.toBeNull();
   });
 
@@ -1070,7 +1098,7 @@ describe('the window narrowed', () => {
     vi.mocked(downloadBlob).mockClear();
     renderWindow(A);
     setWidth(400);
-    expect(headers()).toEqual(['', 'Curve', 'Actions']);
+    expect(headers()).toEqual(['', '', 'Curve', 'Actions']);
     expect(document.querySelector('[data-plot-row="1"] .plot-spectrum__curve-times')?.textContent).toBe('0:05:00.00 – 0:05:30.00 · 30.00 s');
     expect(document.querySelector('[data-plot-remove="1"]')).toBeNull();
     expect(document.querySelector('[data-plot-export="1"]')).toBeNull();

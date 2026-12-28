@@ -71,6 +71,12 @@ interface Plot {
   imported?: { spectrum: Spectrum; algorithm: SpectrumAlgorithmId; size?: number; windowFn?: WindowFunctionId; track?: string; startTime?: number; endTime?: number };
   /** off the graph, still in the table (the row's eye) */
   hidden?: boolean;
+  /** LOCKED SETTINGS (2026-12-28, the spec's AC28 — "Compare plot settings"):
+   *  the size and window function the curve keeps whatever the window's
+   *  settings, shown in its label; unset = it follows the settings, as every
+   *  curve does in Audacity 3. An imported curve is always locked — its
+   *  levels are the file's. */
+  locked?: { size: number; windowFn: WindowFunctionId };
 }
 
 /** Curve colours on the dark graph — distinct from each other and from the
@@ -123,6 +129,8 @@ const PLOT_TABLE_COLUMNS: { name: string; width?: number; label?: string }[] = [
   // column on the left for the eye visible icon please"): no heading text,
   // named for screen readers
   { name: '', width: 36, label: 'Visible' },
+  // THE ROW'S LOCK (2026-12-28): its own column beside the eye, no heading
+  { name: '', width: 36, label: 'Settings locked' },
   { name: 'Curve' },
   { name: 'Start time', width: 140 },
   { name: 'Finish time', width: 140 },
@@ -317,10 +325,29 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     yellow: theme.audio.clip.yellow.header,
   };
 
-  // Every curve re-plotted with the current settings
+  // A curve's size and window function: its own while LOCKED, else the window's
+  const sizeOf = (p: Plot) => p.locked?.size ?? size;
+  const windowFnOf = (p: Plot) => p.locked?.windowFn ?? windowFn;
+  // Every curve re-plotted with ITS settings — the window's, or its locked
+  // ones. A curve whose inputs did not change keeps its spectrum (a locked
+  // curve is not recomputed when the window's settings change)
+  const spectrumCache = React.useRef(new Map<number, { samples?: Float32Array; size: number; windowFn: WindowFunctionId; algorithm: SpectrumAlgorithmId; spectrum: Spectrum }>());
   const spectra = React.useMemo(() => {
     const map = new Map<number, Spectrum>();
-    for (const p of plots) map.set(p.id, p.imported ? p.imported.spectrum : computeAnalysis(p.samples!, p.sampleRate, size, windowFn, algorithm));
+    const cache = spectrumCache.current;
+    const next = new Map<number, { samples?: Float32Array; size: number; windowFn: WindowFunctionId; algorithm: SpectrumAlgorithmId; spectrum: Spectrum }>();
+    for (const p of plots) {
+      if (p.imported) { map.set(p.id, p.imported.spectrum); continue; }
+      const pSize = p.locked?.size ?? size;
+      const pFn = p.locked?.windowFn ?? windowFn;
+      const hit = cache.get(p.id);
+      const spectrum = hit && hit.samples === p.samples && hit.size === pSize && hit.windowFn === pFn && hit.algorithm === algorithm
+        ? hit.spectrum
+        : computeAnalysis(p.samples!, p.sampleRate, pSize, pFn, algorithm);
+      next.set(p.id, { samples: p.samples, size: pSize, windowFn: pFn, algorithm, spectrum });
+      map.set(p.id, spectrum);
+    }
+    spectrumCache.current = next;
     return map;
   }, [plots, size, windowFn, algorithm]);
 
@@ -413,6 +440,18 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     setPlots((ps) => ps.map((p) => (p.id === id ? { ...p, hidden: hiding } : p)));
     if (hiding && selectedId === id) setFocusedId(heirOf(id));
   };
+  // LOCK A CURVE'S SETTINGS (AC28): it keeps the size and window function it
+  // has now; unlocking re-plots it with the window's. To compare settings:
+  // lock a curve, change the settings, plot the same selection again
+  const togglePlotLocked = (id: number) => {
+    setPlots((ps) => ps.map((p) => (p.id !== id || p.imported ? p : { ...p, locked: p.locked ? undefined : { size, windowFn } })));
+  };
+  /** the settings a locked curve's label shows: "2,048 · Hann" */
+  const lockedLabel = (p: Plot) => {
+    const s = p.locked ?? (p.imported?.size !== undefined && p.imported.windowFn ? { size: p.imported.size, windowFn: p.imported.windowFn } : null);
+    if (!s) return null;
+    return `${s.size.toLocaleString('en-US')} · ${WINDOW_FUNCTIONS.find((w) => w.id === s.windowFn)?.label ?? s.windowFn}`;
+  };
   const focusPlot = (p: Plot) => {
     if (p.hidden || offGraph(p)) return;
     setFocusedId(p.id);
@@ -475,8 +514,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
         : {
           sampleRate: p.sampleRate,
           algorithm,
-          size,
-          windowFn,
+          size: sizeOf(p),
+          windowFn: windowFnOf(p),
           linear,
           track: p.source!.tracks.map((t) => t.name).join(', '),
           startTime: p.source!.startTime,
@@ -1039,6 +1078,23 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     onClick={(e) => { e.stopPropagation(); togglePlotHidden(p.id); }}
                   >{p.hidden ? '\uEF54' : '\uEF53'}</button>
                 </TableCell>
+                <TableCell role="cell" width={PLOT_TABLE_COLUMNS[1].width} className="plot-spectrum__eye-cell">
+                  {/* THE LOCK (2026-12-28, AC28): an OPEN padlock, faint and only
+                      while the row is hovered or focused, while the curve
+                      follows the settings; a CLOSED one, solid, once locked
+                      (the font's LOCK_OPEN / LOCK_CLOSED); an imported curve
+                      is always locked */}
+                  <button
+                    type="button"
+                    className="plot-spectrum__lock musescore-icon"
+                    data-plot-lock={p.id}
+                    data-locked={p.locked || p.imported ? '' : undefined}
+                    aria-pressed={!!(p.locked || p.imported)}
+                    aria-disabled={p.imported ? true : undefined}
+                    aria-label={p.imported ? `Settings fixed: ${p.name} keeps the file's values` : `Lock settings for ${p.name}`}
+                    onClick={(e) => { e.stopPropagation(); if (!p.imported) togglePlotLocked(p.id); }}
+                  >{p.locked || p.imported ? '\uEF5C' : '\uEF5D'}</button>
+                </TableCell>
                 <TableCell role="cell" flexGrow className="plot-spectrum__curve-cell">
                   {/* a line in the curve's colour on the graph's dark, the v2 design's swatch */}
                   <span className="plot-spectrum__swatch"><i style={{ background: p.colour }} /></span>
@@ -1047,7 +1103,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                       v2 frame shows the number alone; with a curve per track the
                       name says which is which) */}
                   {(() => {
-                    const label = p.imported ? p.name : <>{p.id}<span className="plot-spectrum__curve-track"> · {tracksLabel(p.source!.tracks)}</span></>;
+                    const settingsText = p.locked ? lockedLabel(p) : null;
+                    const label = p.imported ? p.name : <>{p.id}<span className="plot-spectrum__curve-track"> · {tracksLabel(p.source!.tracks)}</span>{settingsText && <span className="plot-spectrum__curve-settings" data-plot-settings>{'\u00A0· '}{settingsText}</span>}</>;
                     if (tier !== 'narrow') return label;
                     // NARROW: the times a second line under the curve
                     const start = p.source?.startTime ?? p.imported?.startTime;
