@@ -319,6 +319,12 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
   cursor: pointer;
 }
 .plot-spectrum__eye:hover { color: var(--ps-text); }
+/* AT REST under another algorithm than Spectrum (2026-12-28, AC29): the
+   eye and the lock keep their state, greyed, and do nothing */
+.plot-spectrum__eye[aria-disabled],
+.plot-spectrum__lock[data-resting][data-locked] { opacity: 0.3 !important; cursor: default; }
+.plot-spectrum__lock[data-resting]:not([data-locked]) { opacity: 0 !important; cursor: default; }
+.plot-spectrum__eye[aria-disabled]:hover { color: inherit; }
 /* THE ROW'S LOCK (2026-12-28, AC28): the eye's button, hidden while the
    curve follows the settings until its row is hovered or focused (a table
    of ordinary curves is not a column of padlocks); solid once locked */

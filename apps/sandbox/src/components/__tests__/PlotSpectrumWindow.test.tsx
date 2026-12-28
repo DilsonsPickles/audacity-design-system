@@ -1248,3 +1248,50 @@ describe('PlotSpectrumWindow — presets (AC23)', () => {
     expect(document.querySelector('[data-plot-preset-name-problem]')?.textContent).toBe('The default preset cannot be changed');
   });
 });
+
+// ONE CURVE OUTSIDE SPECTRUM (2026-12-28, the spec's AC29): curves are
+// compared with the Spectrum algorithm only
+describe('PlotSpectrumWindow — comparing is for the Spectrum algorithm', () => {
+  const text = (el: Element) => (el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
+  const pick = (current: string, option: string) => {
+    const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === current) as HTMLElement;
+    fireEvent.click(trigger);
+    fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === option) as HTMLElement);
+  };
+  const drawn = () => Array.from(document.querySelectorAll('[data-plot-curve]')).map((c) => c.getAttribute('data-plot-curve'));
+
+  it('draws the selected curve alone under another algorithm; a row click swaps it; Spectrum brings every curve back', () => {
+    const { plotButton } = renderWindow(A);
+    fireEvent.click(plotButton());
+    const lock = document.querySelector('[data-plot-lock="1"]') as HTMLButtonElement;
+    fireEvent.click(lock);
+    fireEvent.click(document.querySelector('[data-plot-eye="2"]') as HTMLElement);
+    fireEvent.click(document.querySelector('[data-plot-eye="2"]') as HTMLElement);
+    // hiding curve 2 handed the selection to curve 1, drawn last (on top)
+    expect(drawn()).toEqual(['2', '1']);
+    pick('Spectrum', 'Standard autocorrelation');
+    expect(drawn()).toEqual(['1']);
+    fireEvent.click(document.querySelector('[data-plot-row="2"]') as HTMLElement);
+    expect(drawn()).toEqual(['2']);
+    // the eye and the lock rest: greyed, doing nothing, the lock still set
+    const eye = document.querySelector('[data-plot-eye="2"]') as HTMLButtonElement;
+    expect(eye.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(eye);
+    expect(document.querySelector('[data-plot-row="2"]')?.hasAttribute('data-hidden')).toBe(false);
+    fireEvent.click(lock);
+    expect(lock.getAttribute('aria-pressed')).toBe('true');
+    pick('Standard autocorrelation', 'Spectrum');
+    expect(drawn()).toEqual(['1', '2']);
+    expect(lock.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('exports only the curve on the graph under another algorithm', () => {
+    const { plotButton } = renderWindow(A);
+    fireEvent.click(plotButton());
+    pick('Spectrum', 'Cepstrum');
+    vi.mocked(downloadBlob).mockClear();
+    const exportButton = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Export') as HTMLButtonElement;
+    fireEvent.click(exportButton);
+    expect(vi.mocked(downloadBlob).mock.calls).toHaveLength(1);
+  });
+});

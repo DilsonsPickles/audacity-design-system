@@ -125,6 +125,8 @@ function readSettings(stored: { algorithm?: unknown; size?: unknown; windowFn?: 
  *  window function, axis, grids) as a named preset"): what a preset holds,
  *  the effects' "Default preset" standing for Audacity 3's defaults */
 export const DEFAULT_PRESET_NAME = 'Default preset';
+/** what the eye and the lock say while another algorithm than Spectrum is picked */
+const COMPARE_ONLY_NOTE = 'Curves are compared with the Spectrum algorithm';
 type PresetSettings = Pick<PlotSpectrumSettings, 'algorithm' | 'size' | 'windowFn' | 'linear' | 'grid'>;
 const presetSettingsOf = (s: PlotSpectrumSettings): PresetSettings =>
   ({ algorithm: s.algorithm, size: s.size, windowFn: s.windowFn, linear: s.linear, grid: s.grid });
@@ -370,7 +372,17 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // the curves on the graph: every plot whose eye is open — and an imported
   // curve only under the algorithm it was made with (it cannot be re-plotted)
   const offGraph = (p: Plot) => !!p.imported && p.imported.algorithm !== algorithm;
-  const shown = plots.filter((p) => !p.hidden && !offGraph(p));
+  // CURVES ARE COMPARED WITH THE SPECTRUM ALGORITHM ONLY (2026-12-28, the
+  // spec's AC28 / AC29 — "With an autocorrelation or Cepstrum algorithm, the
+  // graph shows one curve at a time, as in Audacity 3" — "so then to match
+  // the spec, when we change to anything other than spectrum we lose the
+  // ability to compare on the graph... sound good?"): under another
+  // algorithm the graph draws the SELECTED curve alone, a click on a row
+  // swaps which; the eye and the lock rest (greyed), nothing is thrown away,
+  // and back on Spectrum every curve, eye and lock is as it was. A locked
+  // curve shown alone keeps its locked size and window
+  const comparing = algorithm === 'spectrum';
+  const candidates = plots.filter((p) => !offGraph(p) && (!comparing || !p.hidden));
   // ONE CURVE IS ALWAYS SELECTED (2026-12-03, "I also think that one item
   // must always be selected"): the one the readout reads, its row lit, its
   // line on top and a little thicker. The readout always followed a curve —
@@ -379,12 +391,13 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // with one always selected they would always be faint, and the window is
   // for comparing; the row's eye is what isolates a curve. Only a table
   // with nothing on the graph has no selected curve.
-  const selected = shown.find((p) => p.id === focusedId) ?? shown[shown.length - 1];
+  const selected = candidates.find((p) => p.id === focusedId) ?? candidates[candidates.length - 1];
   const selectedId = selected?.id ?? null;
+  const shown = comparing ? candidates : selected ? [selected] : [];
   /** who takes the selection when `id` leaves the graph: the next row on it, else the one before */
   const heirOf = (id: number): number | null => {
-    const i = shown.findIndex((p) => p.id === id);
-    return (shown[i + 1] ?? shown[i - 1])?.id ?? null;
+    const i = candidates.findIndex((p) => p.id === id);
+    return (candidates[i + 1] ?? candidates[i - 1])?.id ?? null;
   };
   // what the dB axis shows: all 144 dB down from the loudest curve, until it is zoomed
   const [dbView, setDbView] = React.useState<DbView>({ top: null, range: DB_RANGES[DEFAULT_RANGE_INDEX] });
@@ -615,7 +628,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     return `${s.size.toLocaleString('en-US')} · ${WINDOW_FUNCTIONS.find((w) => w.id === s.windowFn)?.label ?? s.windowFn}`;
   };
   const focusPlot = (p: Plot) => {
-    if (p.hidden || offGraph(p)) return;
+    if ((comparing && p.hidden) || offGraph(p)) return;
     setFocusedId(p.id);
   };
 
@@ -1265,7 +1278,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 className="plot-spectrum__row"
                 data-plot-row={p.id}
                 data-focused={selectedId === p.id ? '' : undefined}
-                data-hidden={p.hidden || offGraph(p) ? '' : undefined}
+                data-hidden={(comparing && p.hidden) || offGraph(p) ? '' : undefined}
                 data-other-algorithm={offGraph(p) ? '' : undefined}
                 // A CLICK SELECTS: the curve comes to the front and the readout
                 // reads it; the project is not touched. It stays selected.
@@ -1282,7 +1295,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     className="plot-spectrum__eye musescore-icon"
                     data-plot-eye={p.id}
                     aria-label={`${p.hidden ? 'Show' : 'Hide'} ${p.name}`}
-                    onClick={(e) => { e.stopPropagation(); togglePlotHidden(p.id); }}
+                    aria-disabled={comparing ? undefined : true}
+                    title={comparing ? undefined : COMPARE_ONLY_NOTE}
+                    onClick={(e) => { e.stopPropagation(); if (comparing) togglePlotHidden(p.id); }}
                   >{p.hidden ? '\uEF54' : '\uEF53'}</button>
                 </TableCell>
                 <TableCell role="cell" width={PLOT_TABLE_COLUMNS[1].width} className="plot-spectrum__eye-cell">
@@ -1297,9 +1312,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     data-plot-lock={p.id}
                     data-locked={p.locked || p.imported ? '' : undefined}
                     aria-pressed={!!(p.locked || p.imported)}
-                    aria-disabled={p.imported ? true : undefined}
+                    aria-disabled={p.imported || !comparing ? true : undefined}
+                    data-resting={comparing ? undefined : ''}
+                    title={comparing ? undefined : COMPARE_ONLY_NOTE}
                     aria-label={p.imported ? `Settings fixed: ${p.name} keeps the file's values` : `Lock settings for ${p.name}`}
-                    onClick={(e) => { e.stopPropagation(); if (!p.imported) togglePlotLocked(p.id); }}
+                    onClick={(e) => { e.stopPropagation(); if (!p.imported && comparing) togglePlotLocked(p.id); }}
                   >{p.locked || p.imported ? '\uEF5C' : '\uEF5D'}</button>
                 </TableCell>
                 <TableCell role="cell" flexGrow className="plot-spectrum__curve-cell">
