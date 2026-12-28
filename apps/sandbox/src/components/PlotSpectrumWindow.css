@@ -24,63 +24,8 @@
 }
 
 .plot-spectrum__bar { gap: 16px; }
-.plot-spectrum__bar-checks,
-.plot-spectrum__bar-tools { display: flex; align-items: center; }
-.plot-spectrum__bar-checks { gap: 16px; flex-wrap: wrap; }
-/* THE TOOL ROW NEVER WRAPS FOR THE SUMMARY (2026-12-28): the checkbox
-   keeps its line and the summary gives way, its text cut with an ellipsis */
-.plot-spectrum__bar-checks { flex-wrap: nowrap; min-width: 0; flex: 0 1 auto; }
-.plot-spectrum__bar-checks .labeled-checkbox,
-.plot-spectrum__bar-checks label { flex-shrink: 0; white-space: nowrap; }
-.plot-spectrum__bar-tools { gap: 4px; }
+.plot-spectrum__bar-tools { display: flex; align-items: center; gap: 4px; }
 .plot-spectrum__spacer { flex: 1; }
-
-/* THE SUMMARY BUTTON (2026-12-28): the settings read as one dropdown-like
-   button at the tool row's start; its flyout holds the three dropdowns */
-.plot-spectrum__summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 96px;
-  flex: 0 1 auto;
-  height: 28px;
-  padding: 0 8px;
-  border: 1px solid var(--ps-input-border);
-  border-radius: 3px;
-  background: var(--ps-input-bg);
-  color: var(--ps-text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.plot-spectrum__summary-label {
-  flex-shrink: 0;
-  margin-right: -8px; /* the label sits 8px from its button, the row's gap 16 */
-  color: var(--ps-text-2);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.plot-spectrum__summary:hover { border-color: var(--ps-input-border-hover); }
-.plot-spectrum__summary-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.plot-spectrum__summary-caret { width: 16px; flex-shrink: 0; font-size: 16px; }
-/* the three dropdowns in the flyout, stacked, a label column of their own */
-.plot-spectrum__settings.plot-spectrum__settings--flyout {
-  flex-direction: column;
-  font-size: 12px;
-  align-items: stretch;
-  gap: 8px;
-  width: 280px;
-  padding: 12px;
-  border: 0;
-  background: none;
-}
-.plot-spectrum__settings--flyout label { flex: none !important; }
-.plot-spectrum__settings--flyout label > span:first-child { width: 64px; flex-shrink: 0; }
 
 /* ── the graph ── */
 .plot-spectrum__graph-wrap {
@@ -522,7 +467,7 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 /* a label column of its own, so the dropdowns line up */
 .plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings label > span:first-child,
 .plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings label > span:first-child { width: 56px; flex-shrink: 0; }
-/* NARROW: the checkboxes under the buttons, the bar from the window's edge */
+/* NARROW: the bar from the window's edge, its buttons at the right */
 .plot-spectrum[data-plot-width='narrow'] .plot-spectrum__bar {
   flex-direction: column-reverse;
   align-items: stretch;

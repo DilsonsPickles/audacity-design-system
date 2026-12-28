@@ -31,14 +31,6 @@ const B: PlotSpectrumSource = { startTime: 600, endTime: 616, tracks: [{ id: 2, 
 // three tracks at once: one curve each, unless they are mixed (2026-12-09)
 const ABC: PlotSpectrumSource = { startTime: 10, endTime: 20, tracks: [{ id: 1, name: 'Drums', color: 'blue' }, { id: 2, name: 'Bass', color: 'violet' }, { id: 3, name: 'Vox', color: 'red' }] };
 
-// THE SETTINGS LIVE IN THE SUMMARY BUTTON'S FLYOUT (2026-12-28): open it
-// (once) before reaching for Algorithm, Function or Size
-const openSettings = () => {
-  if (document.querySelector('[data-plot-settings-panel]')) return;
-  const summary = document.querySelector('[data-plot-summary]') as HTMLElement | null;
-  if (summary) fireEvent.click(summary);
-};
-
 // SHOW GRID IS IN THE TOOL ROW'S ⋯ (2026-12-28): read it from the graph's
 // grid lines, turn it by the menu item
 const gridShown = () => document.querySelectorAll('.plot-spectrum__grid').length > 0;
@@ -525,9 +517,8 @@ describe('PlotSpectrumWindow', () => {
 describe('PlotSpectrumWindow — the spec\'s settings', () => {
   // a trigger's text ends in its caret, an icon-font character: read without it
   const text = (el: Element) => (el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
-  const triggers = () => { openSettings(); return Array.from(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')).map(text); };
+  const triggers = () => { return Array.from(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')).map(text); };
   const pick = (current: string, option: string) => {
-    openSettings();
     const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === current) as HTMLElement;
     fireEvent.click(trigger);
     fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === option) as HTMLElement);
@@ -688,7 +679,6 @@ describe('the spectrum file', () => {
     // the imported curve is the selected one, on the graph
     expect(document.querySelector('[data-plot-curve="2"][data-focused]')).toBeTruthy();
     // the window takes the file's settings, so the curves compare fairly
-    openSettings();
     const triggers = Array.from(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')).map(text);
     expect(triggers).toEqual(['Spectrum', 'Blackman window', '4096']);
     expect(linearOn()).toBe(true);
@@ -834,9 +824,8 @@ describe('the graph from the keyboard', () => {
 // the frequency it stands for, the note, the plain value
 describe('the algorithms', () => {
   const text = (el: Element | null) => (el?.textContent ?? '').replace(/[-]/g, '').trim();
-  const triggers = () => { openSettings(); return Array.from(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')).map(text); };
+  const triggers = () => { return Array.from(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')).map(text); };
   const pick = (current: string, option: string) => {
-    openSettings();
     const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === current) as HTMLElement;
     fireEvent.click(trigger);
     fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === option) as HTMLElement);
@@ -850,7 +839,6 @@ describe('the algorithms', () => {
 
   it('every algorithm can be picked, and the choice is remembered (AC4, AC15)', () => {
     renderWindow(A);
-    openSettings();
     const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === 'Spectrum') as HTMLElement;
     fireEvent.click(trigger);
     const options = Array.from(document.body.querySelectorAll('.dropdown__option'));
@@ -947,40 +935,39 @@ describe('a reading that takes a moment', () => {
 describe('the v2 layout', () => {
   const order = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-  it('reads tool row → graph → table, top to bottom; the settings are a summary button that opens them', () => {
+  it('reads settings → tool row → graph → table, top to bottom; the three dropdowns are back in their well', () => {
     renderWindow(A);
+    const settings = document.querySelector('.plot-spectrum__settings')!;
     const bar = document.querySelector('.plot-spectrum__bar')!;
     const graph = document.querySelector('[data-plot-spectrum-graph]')!;
     const table = document.querySelector('[data-plot-table]')!;
+    expect(order(settings, bar)).toBe(true);
     expect(order(bar, graph)).toBe(true);
     expect(order(graph, table)).toBe(true);
-    // no well above the graph: the settings read as one button in the tool row
-    expect(document.querySelector('.plot-spectrum__settings')).toBeNull();
-    const summary = bar.querySelector('[data-plot-summary]') as HTMLButtonElement;
-    expect(summary.textContent).toContain('Spectrum · Hann · 1024');
-    expect(summary.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(summary);
-    expect(summary.getAttribute('aria-expanded')).toBe('true');
-    const panel = document.querySelector('[data-plot-settings-panel]')!;
-    expect(Array.from(panel.querySelectorAll('label > span:first-child')).map((s) => s.textContent)).toEqual(['Algorithm', 'Function', 'Size']);
-    // a change reads in the summary at once, and the flyout stays open for the next
-    const text = (el: Element) => (el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
-    fireEvent.click(Array.from(panel.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === '1024') as HTMLElement);
-    fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === '4096') as HTMLElement);
-    expect(summary.textContent).toContain('Spectrum · Hann · 4096');
-    expect(document.querySelector('[data-plot-settings-panel]')).not.toBeNull();
-    // Escape closes it
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(document.querySelector('[data-plot-settings-panel]')).toBeNull();
+    expect(Array.from(settings.querySelectorAll('label > span:first-child')).map((s) => s.textContent)).toEqual(['Algorithm', 'Function', 'Size']);
+    expect(document.querySelector('[data-plot-summary]')).toBeNull();
   });
 
-  it("the tool row: \"Analysis\" and the summary; zoom in, zoom out, Import and ⋯ on the right", () => {
+  it('the tool row: zoom in, zoom out, Import and ⋯ on the right, no checkboxes', () => {
     renderWindow(A);
     const bar = document.querySelector('.plot-spectrum__bar')!;
     expect(bar.querySelectorAll('[role="checkbox"]')).toHaveLength(0);
-    expect(bar.querySelector('.plot-spectrum__summary-label')?.textContent).toBe('Analysis');
     expect(Array.from(bar.querySelectorAll('.plot-spectrum__bar-tools button')).map((b) => b.getAttribute('aria-label'))).toEqual(['Zoom in', 'Zoom out', 'Import', 'More options']);
     expect(bar.querySelector('[data-plot-import] [data-drawn-icon="import"]')).not.toBeNull();
+  });
+
+  it('Import is dimmed under any algorithm but Spectrum (a correlation export has no header in the real build)', () => {
+    renderWindow(A);
+    const importButton = () => document.querySelector('[data-plot-import]') as HTMLButtonElement;
+    expect(importButton().disabled).toBe(false);
+    const text = (el: Element) => (el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
+    fireEvent.click(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')[0] as HTMLElement);
+    fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === 'Cepstrum') as HTMLElement);
+    expect(importButton().disabled).toBe(true);
+    const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
+    const click = vi.spyOn(input, 'click');
+    fireEvent.click(importButton());
+    expect(click).not.toHaveBeenCalled();
   });
 
   it('Import in the tool row opens the file picker', () => {
@@ -1241,13 +1228,12 @@ describe('PlotSpectrumWindow — presets (AC23)', () => {
   const text = (el: Element) => (el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
   const presetTrigger = () => document.querySelector('[data-plot-presets] .dropdown__trigger') as HTMLElement;
   const pick = (current: string, option: string) => {
-    openSettings();
     const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === current) as HTMLElement;
     fireEvent.click(trigger);
     fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === option) as HTMLElement);
   };
   const button = (label: string) => document.querySelector(`[data-plot-presets] button[aria-label="${label}"]`) as HTMLButtonElement;
-  const sizeTrigger = () => { openSettings(); return text(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')[2]); };
+  const sizeTrigger = () => { return text(document.querySelectorAll('.plot-spectrum__settings .dropdown__trigger')[2]); };
   const saveAs = (name: string) => {
     fireEvent.click(button('Save preset'));
     const input = document.querySelector('[data-plot-preset-name] input') as HTMLInputElement;
@@ -1312,7 +1298,6 @@ describe('PlotSpectrumWindow — presets (AC23)', () => {
 describe('PlotSpectrumWindow — comparing is for the Spectrum algorithm', () => {
   const text = (el: Element) => (el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
   const pick = (current: string, option: string) => {
-    openSettings();
     const trigger = Array.from(document.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === current) as HTMLElement;
     fireEvent.click(trigger);
     fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === option) as HTMLElement);
