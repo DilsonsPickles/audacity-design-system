@@ -108,6 +108,10 @@ export interface ClipProps {
   /** Callback when the user commits a clip rename inline (header
    *  double-click → input → Enter / blur). */
   onRename?: (newName: string) => void;
+  /** Start the header's inline rename (F2): each new value starts it once */
+  renameRequest?: number;
+  /** The header's rename ended (ClipHeader.onRenameEnd) */
+  onRenameEnd?: (committed: string | null, how: 'enter' | 'escape' | 'blur') => void;
   /** Callback when clip menu button is clicked */
   onMenuClick?: (x: number, y: number) => void;
   /** Callback when dragging left or right edge to trim clip */
@@ -225,6 +229,8 @@ const ClipComponent: React.FC<ClipProps> = ({
   cursorPosition = null,
   onHeaderClick,
   onRename,
+  renameRequest,
+  onRenameEnd,
   onMenuClick,
   onTrimEdge,
   onStretchEdge,
@@ -457,6 +463,8 @@ const ClipComponent: React.FC<ClipProps> = ({
             state={isHeaderHovering || forceHeaderHover ? 'hover' : 'default'}
             name={name}
             onRename={onRename}
+            renameRequest={renameRequest}
+            onRenameEnd={onRenameEnd}
             width={width}
             showMenu={!isRecording}
             showStretch={clipStretchFactor !== 1}

@@ -398,6 +398,13 @@ export interface TrackProps {
   onClipEditBegin?: (clipId: string | number) => void;
   /** Callback when the user commits a clip rename inline. */
   onClipRename?: (clipId: string | number, newName: string) => void;
+  /** F2 (2026-12-28): the host asks for THIS clip's inline rename. Each
+   *  new request starts it once; the clip's header shows for the edit
+   *  even on a collapsed clip. */
+  clipRenameRequest?: { clipId: string | number; n: number } | null;
+  /** A clip's inline rename ended (ClipHeader.onRenameEnd): the host
+   *  that started an F2 rename of several clips applies the name here. */
+  onClipRenameEnd?: (clipId: string | number, committed: string | null, how: 'enter' | 'escape' | 'blur') => void;
 
   /**
    * Callback when track background is clicked
@@ -768,6 +775,8 @@ const TrackNewComponent: React.FC<TrackProps> = ({
   onPlayheadToClipEdge,
   onClipEditBegin,
   onClipRename,
+  clipRenameRequest,
+  onClipRenameEnd,
   onTrackClick,
   onEnvelopePointsChange,
   onClipHeaderClick,
@@ -1123,8 +1132,18 @@ const TrackNewComponent: React.FC<TrackProps> = ({
   // the body drawing (clipBodyGeometry) and the header move together
   // (2026-10-13). A crossfade's parts belong to two clips: either one.
   const clipCollapsed = isClipCollapsed(height);
+  // The clip being renamed by F2: its header stays up for the edit (a
+  // collapsed clip's header is otherwise hover-only), and it carries the
+  // request until the edit ends — ClipHeader starts on a defined value
+  const [renamingClip, setRenamingClip] = React.useState<{ clipId: string | number; n: number } | null>(null);
+  const lastClipRenameRequestRef = React.useRef(clipRenameRequest?.n);
+  React.useEffect(() => {
+    if (!clipRenameRequest || clipRenameRequest.n === lastClipRenameRequestRef.current) return;
+    lastClipRenameRequestRef.current = clipRenameRequest.n;
+    setRenamingClip({ clipId: clipRenameRequest.clipId, n: clipRenameRequest.n });
+  }, [clipRenameRequest]);
   const headerShownFor = (...clipIds: Array<string | number>) =>
-    !clipCollapsed || clipIds.some((id) => handleHoverClipId === id);
+    !clipCollapsed || clipIds.some((id) => handleHoverClipId === id || renamingClip?.clipId === id);
   // The clip with DOM focus: its FADE handles show without the pointer
   // (user decision 2026-10-01, "if a clip is in focus we need to show
   // fade handles") — the keyboard user's way to see them. Focus moving
@@ -2353,6 +2372,11 @@ const TrackNewComponent: React.FC<TrackProps> = ({
             forceHeaderHover={isClipHovered}
             onHeaderClick={(shiftKey, metaKey) => onClipClick?.(clip.id, shiftKey, metaKey)}
             onRename={onClipRename ? (newName) => onClipRename(clip.id, newName) : undefined}
+            renameRequest={renamingClip?.clipId === clip.id ? renamingClip.n : undefined}
+            onRenameEnd={(committed, how) => {
+              setRenamingClip((prev) => (prev?.clipId === clip.id ? null : prev));
+              onClipRenameEnd?.(clip.id, committed, how);
+            }}
             onMenuClick={(x, y) => onClipMenuClick?.(clip.id, x, y)}
             onTrimEdge={
               onClipTrimEdge

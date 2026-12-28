@@ -53,6 +53,7 @@ import { ClipPropertiesDockPanel } from './editor/ClipPropertiesDockPanel';
 import { useClipPropertiesHotkey } from '../hooks/useClipPropertiesHotkey';
 import { useFadeDialogHotkey } from '../hooks/useFadeDialogHotkey';
 import { usePlayheadClipHotkeys } from '../hooks/usePlayheadClipHotkeys';
+import { RenameContext, useRenameShortcut } from '../hooks/useRenameShortcut';
 import { type DockPanelId, type PanelSide, DOCK_PANEL_LABELS, WINDOWLESS_PANELS } from './editor/dockPanels';
 import { useTrackPanelHandlers } from '../hooks/useTrackPanelHandlers';
 import { buildLaneRows } from './automation/laneRows';
@@ -354,6 +355,8 @@ export function EditorLayout(props: EditorLayoutProps) {
   useFadeDialogHotkey();
   // ⌥F / ⌥T / ⌥S / ⌥Enter from a TRACK: the clip under the playhead (2026-10-13)
   usePlayheadClipHotkeys();
+  // F2 renames the clip or track you are on, and every selected one (2026-12-28)
+  const rename = useRenameShortcut();
   const [masterBodyCap, setMasterBodyCap] = React.useState(MASTER_PANEL_DEFAULT_BODY);
   const masterBodyRef = React.useRef<HTMLDivElement>(null);
   const masterHeaderBodyRef = React.useRef<HTMLDivElement>(null);
@@ -1019,6 +1022,7 @@ export function EditorLayout(props: EditorLayoutProps) {
       {activeMenuItem !== 'export' && (
         <TrackControlSidePanel
           os={operatingSystem}
+          renameRequest={rename.trackRequest}
           // Drag the panel's right edge to resize it; the committed
           // width persists (2026-11-10).
           resizable
@@ -1339,8 +1343,11 @@ export function EditorLayout(props: EditorLayoutProps) {
                   dispatch({ type: 'UPDATE_TRACK', payload: { index, track: { icon: nextIcon } } });
                 }}
                 onRename={(newName) => {
+                  // An F2 rename names every target at its end, below
+                  if (rename.isRenamingTrack(index)) return;
                   dispatch({ type: 'UPDATE_TRACK', payload: { index, track: { name: newName } } });
                 }}
+                onRenameEnd={(committed, how) => rename.onTrackRenameEnd(index, committed, how)}
                 volume={track.gain ?? 75}
                 // THE PAN KNOB FOLLOWS ITS AUTOMATION (2026-12-15, "I was
                 // expecting the pan knob … to move"): while the Pan curve
@@ -1597,6 +1604,7 @@ export function EditorLayout(props: EditorLayoutProps) {
                   instead of stopping where the canvas-container ends. */}
               <div style={{ minWidth: `${timelineWidth}px`, position: 'relative', cursor: 'text' }}>
                 <ThemeProvider theme={theme}>
+                  <RenameContext.Provider value={rename.context}>
                   <Canvas
                     pixelsPerSecond={pixelsPerSecond}
                     width={timelineWidth}
@@ -1651,6 +1659,7 @@ export function EditorLayout(props: EditorLayoutProps) {
                     onHeightChange={setCanvasHeight}
                     spectrogramScale={spectrogramScale}
                   />
+                  </RenameContext.Provider>
                 </ThemeProvider>
                 {/* Playhead stalk only (no icon) */}
                 <PlayheadCursor

@@ -427,6 +427,13 @@ export interface TrackControlSidePanelProps {
   labelTextSizePt?: number;
 
   /**
+   * A host's request to start a row's inline rename — F2 (2026-12-28).
+   * Each new `n` starts the rename of the row at `index` once, through
+   * the same row request the menu's Rename uses.
+   */
+  renameRequest?: { index: number; n: number } | null;
+
+  /**
    * Called when a label text size is picked from the submenu
    */
   onLabelTextSizeChange?: (pt: number) => void;
@@ -521,6 +528,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   onResampleTrack,
   onExportLabels,
   bufferSpace = 0,
+  renameRequest: hostRenameRequest,
 }) => {
   const { theme } = useTheme();
   const childArray = React.Children.toArray(children) as ReactElement<TrackControlPanelProps>[];
@@ -559,6 +567,14 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
   // Rename from the menu: the row's own name editor, asked for by a
   // counter the row watches (TrackControlPanel.renameRequest)
   const [renameRequest, setRenameRequest] = useState<{ index: number; n: number }>({ index: -1, n: 0 });
+  // The host's request (F2) goes through the same counter, so the two
+  // ways in never hand a row the same value twice
+  const lastHostRenameRef = React.useRef(hostRenameRequest?.n);
+  React.useEffect(() => {
+    if (!hostRenameRequest || hostRenameRequest.n === lastHostRenameRef.current) return;
+    lastHostRenameRef.current = hostRenameRequest.n;
+    setRenameRequest((r) => ({ index: hostRenameRequest.index, n: r.n + 1 }));
+  }, [hostRenameRequest]);
   const [addTrackFlyoutOpen, setAddTrackFlyoutOpen] = useState(false);
   const [addTrackFlyoutPosition, setAddTrackFlyoutPosition] = useState({ x: 0, y: 0 });
   const [addTrackFlyoutAutoFocus, setAddTrackFlyoutAutoFocus] = useState(false);
@@ -1342,6 +1358,7 @@ export const TrackControlSidePanel: React.FC<TrackControlSidePanelProps> = ({
           <>
             <ContextMenuItem
               label="Rename"
+              shortcut="F2"
               disabled={!childArray[menuState.trackIndex]?.props?.onRename}
               onClick={() => {
                 const index = menuState.trackIndex;

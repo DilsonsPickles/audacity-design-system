@@ -34,7 +34,7 @@ export interface ClipContextMenuProps {
   x: number;
   /** Y position for the menu (in pixels) */
   y: number;
-  /** The OS whose glyphs the shortcuts are written in (⌘F2 / Ctrl+F2) */
+  /** The OS whose glyphs the shortcuts are written in (⌘I / Ctrl+I) */
   os?: 'macos' | 'windows';
 
   /** "Clip properties…" — FIRST, above Rename, as the real build's
@@ -157,7 +157,7 @@ export const ClipContextMenu: React.FC<ClipContextMenuProps> = ({
       {onOpenProperties && (
         <ContextMenuItem label="Clip properties…" shortcut={chord('Ctrl+Alt+I', os)} onClick={onOpenProperties} onClose={onClose} />
       )}
-      <ContextMenuItem label="Rename clip" shortcut={chord('Ctrl+F2', os)} onClick={onRename} onClose={onClose} />
+      <ContextMenuItem label="Rename clip" shortcut={chord('F2', os)} onClick={onRename} onClose={onClose} />
 
       <ContextMenuItem label="Clip color" hasSubmenu onClose={onClose}>
         {/* The clip palette (types/clip.ts ClipColor), plus the track's

@@ -52,6 +52,16 @@ export interface ClipHeaderProps {
   /** Called when the user commits a new name via inline rename
    * (Enter / F2 / double-click on the name → input → Enter). */
   onRename?: (newName: string) => void;
+  /** A host's request to start the inline rename — F2 (2026-12-28).
+   *  Each new DEFINED value starts it once, the value at mount included
+   *  (a collapsed clip's header mounts for the rename), so a host passes
+   *  it only while its rename is wanted and clears it when the edit ends. */
+  renameRequest?: number;
+  /** The rename ended: `committed` is the trimmed name (null on Escape or
+   *  an empty field), `how` the way it ended. Called after `onRename`, and
+   *  for an unchanged name too, so a host renaming SEVERAL clips from this
+   *  one's field can apply the name to the rest. */
+  onRenameEnd?: (committed: string | null, how: 'enter' | 'escape' | 'blur') => void;
 }
 
 /**
@@ -83,6 +93,8 @@ export const ClipHeader: React.FC<ClipHeaderProps> = ({
   timeSelectionRange = null,
   pixelsPerSecond = 100,
   onRename,
+  renameRequest,
+  onRenameEnd,
 }) => {
   const [isRenaming, setIsRenaming] = React.useState(false);
   const [renameDraft, setRenameDraft] = React.useState(name);
@@ -102,19 +114,36 @@ export const ClipHeader: React.FC<ClipHeaderProps> = ({
     if (!isRenaming) setRenameDraft(name);
   }, [name, isRenaming]);
 
+  // One end per edit: Enter unmounts the field, and a focused field's
+  // removal can also fire its blur
+  const renamingRef = React.useRef(false);
   const startRename = () => {
     if (!onRename) return;
     setRenameDraft(name);
+    renamingRef.current = true;
     setIsRenaming(true);
   };
-  const commitRename = () => {
+  const lastRenameRequestRef = React.useRef<number | undefined>(undefined);
+  React.useEffect(() => {
+    if (renameRequest === undefined || renameRequest === lastRenameRequestRef.current) return;
+    lastRenameRequestRef.current = renameRequest;
+    startRename();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [renameRequest]);
+  const commitRename = (how: 'enter' | 'blur') => {
+    if (!renamingRef.current) return;
+    renamingRef.current = false;
     const next = renameDraft.trim();
     if (next && next !== name) onRename?.(next);
     setIsRenaming(false);
+    onRenameEnd?.(next || null, how);
   };
   const cancelRename = () => {
+    if (!renamingRef.current) return;
+    renamingRef.current = false;
     setRenameDraft(name);
     setIsRenaming(false);
+    onRenameEnd?.(null, 'escape');
   };
   const style = {
     // Clip background tiles use the same brand palette in both themes, so
@@ -191,13 +220,13 @@ export const ClipHeader: React.FC<ClipHeaderProps> = ({
               e.stopPropagation();
               if (e.key === 'Enter') {
                 e.preventDefault();
-                commitRename();
+                commitRename('enter');
               } else if (e.key === 'Escape') {
                 e.preventDefault();
                 cancelRename();
               }
             }}
-            onBlur={commitRename}
+            onBlur={() => commitRename('blur')}
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             aria-label="Clip name"

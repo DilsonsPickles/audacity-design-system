@@ -37,6 +37,7 @@ import {
 } from '../../utils/trackFolders';
 import { TOP_GAP, TRACK_GAP, DEFAULT_TRACK_HEIGHT } from '../../constants/canvas';
 import { LabelRenderer } from '../LabelRenderer';
+import { useRenameContext } from '../../hooks/useRenameShortcut';
 import { AutomationLanesCanvas } from '../automation/AutomationLaneCanvas';
 
 /** Live reorder-drag preview, mirrored from the track control panel
@@ -545,6 +546,8 @@ const CanvasTrack = React.memo(function CanvasTrack({
   yOffset,
   trackCount,
 }: CanvasTrackProps) {
+  // F2's clip rename (useRenameShortcut): the request and its end
+  const rename = useRenameContext();
   const dispatch = useTracksDispatch();
 
   // Memoized so playhead ticks (which keep track/clips identity) hand
@@ -955,6 +958,8 @@ const CanvasTrack = React.memo(function CanvasTrack({
           onClipMenuClick?.(clipId as number, trackIndex, x, y, false);
         }}
         onClipRename={(clipId, newName) => {
+          // An F2 rename names every target at its end (useRenameShortcut)
+          if (rename?.isRenamingClip(trackIndex, clipId as number)) return;
           dispatch({
             type: 'UPDATE_CLIP',
             payload: {
@@ -964,6 +969,8 @@ const CanvasTrack = React.memo(function CanvasTrack({
             },
           });
         }}
+        clipRenameRequest={rename?.clipRequest?.trackIndex === trackIndex ? { clipId: rename.clipRequest.clipId, n: rename.clipRequest.n } : null}
+        onClipRenameEnd={(clipId, committed, how) => rename?.onClipRenameEnd(trackIndex, clipId as number, committed, how)}
         onPlayheadToClipEdge={(clipId, edge) => {
           // ⌘[ / ⌘] on a focused clip (2026-10-13): the playhead to its
           // start / end — audio or MIDI

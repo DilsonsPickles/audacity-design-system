@@ -53,6 +53,11 @@ export interface TrackControlPanelProps {
   /** A host's request to start the inline rename — the track menu's
    *  Rename (2026-10-29). Each new value starts it once. */
   renameRequest?: number;
+  /** The rename ended: `committed` is the trimmed name (null on Escape or
+   *  an empty field), `how` the way it ended. Called after `onRename`, and
+   *  for an unchanged name too, so a host renaming SEVERAL tracks from
+   *  this one's field (F2, 2026-12-28) can apply the name to the rest. */
+  onRenameEnd?: (committed: string | null, how: 'enter' | 'escape' | 'blur') => void;
   /** Available MIDI instruments (shown for MIDI tracks) */
   instruments?: Array<{ id: string; label: string }>;
   /** Currently selected instrument id */
@@ -176,6 +181,7 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
   onAddLabelClick,
   onRename,
   renameRequest,
+  onRenameEnd,
   instruments,
   instrument,
   onInstrumentChange,
@@ -267,9 +273,13 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
     if (!isRenaming) setRenameDraft(trackName);
   }, [trackName, isRenaming]);
 
+  // One end per edit: Enter unmounts the field, and a focused field's
+  // removal can also fire its blur
+  const renamingRef = React.useRef(false);
   const startRename = () => {
     if (!onRename) return;
     setRenameDraft(trackName);
+    renamingRef.current = true;
     setIsRenaming(true);
   };
   // The menu's Rename: a new request value starts the edit (the first
@@ -282,11 +292,14 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renameRequest]);
 
-  const commitRename = () => {
+  const commitRename = (how: 'enter' | 'blur' = 'blur') => {
+    if (!renamingRef.current) return;
+    renamingRef.current = false;
     const next = renameDraft.trim();
     if (next && next !== trackName) onRename?.(next);
     focusReturnRef.current = true;
     setIsRenaming(false);
+    onRenameEnd?.(next || null, how);
   };
 
   // Drag-to-reorder gesture on the panel header. Cleanly excludes
@@ -347,9 +360,12 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
   }, [onDragReorderDrop, onDragReorderMove, onDragReorderEnd]);
 
   const cancelRename = () => {
+    if (!renamingRef.current) return;
+    renamingRef.current = false;
     setRenameDraft(trackName);
     focusReturnRef.current = true;
     setIsRenaming(false);
+    onRenameEnd?.(null, 'escape');
   };
 
   // Calculate volume slider position
@@ -888,13 +904,13 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
               e.stopPropagation();
               if (e.key === 'Enter') {
                 e.preventDefault();
-                commitRename();
+                commitRename('enter');
               } else if (e.key === 'Escape') {
                 e.preventDefault();
                 cancelRename();
               }
             }}
-            onBlur={commitRename}
+            onBlur={() => commitRename('blur')}
             aria-label="Group name"
             style={{ flex: 1, minWidth: 0, font: 'inherit' }}
           />
@@ -1180,13 +1196,13 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
                   e.stopPropagation();
                   if (e.key === 'Enter') {
                     e.preventDefault();
-                    commitRename();
+                    commitRename('enter');
                   } else if (e.key === 'Escape') {
                     e.preventDefault();
                     cancelRename();
                   }
                 }}
-                onBlur={commitRename}
+                onBlur={() => commitRename('blur')}
                 aria-label="Track name"
               />
             ) : (

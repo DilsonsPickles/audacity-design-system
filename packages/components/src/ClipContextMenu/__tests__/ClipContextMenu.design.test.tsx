@@ -25,7 +25,7 @@ describe('ClipContextMenu › the Figma "Context menu/Clip" frame (43 - Fades, 2
       'Stretch with tempo changes', 'Open pitch and speed dialog', 'Reset pitch and speed', 'Render pitch and speed',
     ]);
     const chords = Array.from(document.querySelectorAll('.context-menu-item-shortcut')).map((el) => el.textContent);
-    expect(chords).toEqual(['⌘F2', '⌘X', '⌘C', '⌘D', '⌥⇧F', '⌘I', '⌥⌘I', '⌘⇧P']);
+    expect(chords).toEqual(['F2', '⌘X', '⌘C', '⌘D', '⌥⇧F', '⌘I', '⌥⌘I', '⌘⇧P']);
     // Six groups, five dividers
     expect(document.querySelectorAll('.clip-context-menu-divider')).toHaveLength(5);
     for (const gone of ['Clip properties…', 'Fade-in', 'Fade-out', 'Fade in…', 'Group clips', 'Ungroup clips', 'Spectral editing', 'Export clip', 'Delete clip']) {
@@ -58,7 +58,7 @@ describe('ClipContextMenu › the Figma "Context menu/Clip" frame (43 - Fades, 2
       </ThemeProvider>,
     );
     const chords = Array.from(document.querySelectorAll('.context-menu-item-shortcut')).map((el) => el.textContent);
-    expect(chords[0]).toBe('Ctrl+F2');
+    expect(chords[0]).toBe('F2');
     expect(chords[4]).toBe('Alt+Shift+F');
   });
 

@@ -159,4 +159,5 @@ export const SHORTCUT_ROWS: ReadonlyArray<ShortcutRow> = [
     { id: '62j', action: 'New audio track (⌘⇧T stereo)', shortcut: '⌘T · ⌘⇧T' },
     { id: '62k', action: 'New label track', shortcut: '⌘⇧L' },
     { id: '62l', action: 'Playhead to the project start / end (Shift: select to it)', shortcut: 'Home / End' },
+    { id: '62n', action: 'Rename the clip or track you are on (every selected one with it; a name ending in a number numbers them)', shortcut: 'F2', contexts: ['global', 'clip', 'clip-selected'] },
 ];
