@@ -246,6 +246,13 @@ const OPEN_WIDTH = 800;
 // never under 805, the least main.cjs allows
 const OPEN_HEIGHT = 913;
 export const LEAST_HEIGHT = 805;
+
+/** The message area's one message: an info, a warning or an error (2026-12-28) */
+export interface PlotMessage { kind: 'info' | 'warning' | 'error'; text: string }
+// the toasts' glyphs: info the circled i, warning the outline triangle,
+// error the crossed circle
+const MESSAGE_ICONS: Record<PlotMessage['kind'], string> = { info: '\uF3CF', warning: '\uF3CE', error: '\uF3D0' };
+
 const openHeight = () => (typeof window === 'undefined' ? OPEN_HEIGHT : Math.min(OPEN_HEIGHT, Math.max(LEAST_HEIGHT, (window.screen?.availHeight || OPEN_HEIGHT) - 40)));
 
 /** the graph's width before it has been measured */
@@ -310,10 +317,25 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const setSettings = (change: Partial<PlotSpectrumSettings>) => updatePreference('plotSpectrumSettings', { ...settings, ...change });
   const setLinear = (on: boolean) => setSettings({ linear: on });
   const setGrid = (on: boolean) => setSettings({ grid: on });
-  const setWindowFn = (fn: WindowFunctionId) => setSettings({ windowFn: fn });
-  const setSize = (n: number) => setSettings({ size: n });
+  // THE MESSAGE AREA (2026-12-28, the spec's one way to show messages in
+  // Plot Spectrum — AC18's stretched-clip warning, AC21's import errors —
+  // and the other messages it asks for: AC16's sample rates, AC17's long
+  // selection; "yes, build the message area"): one strip under the
+  // selection bar, an info, a warning or an error, never a blocking dialog.
+  // It STAYS UNTIL THE USER'S NEXT ACTION (AC21): a press anywhere in the
+  // window but the strip, a new plot, an import or a settings change clears
+  // it; its × too. Announced when it appears (section 11): an error is
+  // role="alert", the rest role="status"
+  const [message, setMessage] = React.useState<PlotMessage | null>(null);
+  const setWindowFn = (fn: WindowFunctionId) => { setMessage(null); setSettings({ windowFn: fn }); };
+  // the next action: a press anywhere in the window but the message itself
+  // (captured, so a portalled menu or dropdown list counts too)
+  const clearOnPress = (e: React.PointerEvent) => {
+    if (message && !(e.target as Element).closest?.('[data-plot-message]')) setMessage(null);
+  };
+  const setSize = (n: number) => { setMessage(null); setSettings({ size: n }); };
   const algorithm = settings.algorithm;
-  const setAlgorithm = (a: SpectrumAlgorithmId) => setSettings({ algorithm: a });
+  const setAlgorithm = (a: SpectrumAlgorithmId) => { setMessage(null); setSettings({ algorithm: a }); };
 
   // THE PRESET BAR (2026-12-28, AC23): the effects' EffectHeader, its power
   // toggle left out. The dropdown names the preset the settings match — the
@@ -460,7 +482,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const tableColumns = PLOT_TABLE_COLUMNS
     .filter((c) => (showTimes || (c.name !== 'Start time' && c.name !== 'Finish time')) && (showDuration || c.name !== 'Duration'));
   const columnWidth = (name: string) => tableColumns.find((c) => c.name === name)?.width;
-  const [notice, setNotice] = React.useState<string | null>(null);
   const nextId = React.useRef(1);
   // the row's ⋯ menu: which plot, where, and in which document (the OS
   // window's menu must stay in its window — ContextMenu.portalTo)
@@ -509,11 +530,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     return map;
   }, [plots, size, windowFn, algorithm]);
 
-  React.useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 4000);
-    return () => clearTimeout(t);
-  }, [notice]);
 
   // a reading under way: Plot selection is dimmed, so one press makes one curve
   const [reading, setReading] = React.useState(false);
@@ -530,6 +546,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   );
   const plotSelection = async () => {
     if (!selection || reading) return;
+    setMessage(null);
     const sources = sourcesOf(selection);
     // read every source first, so one press adds its curves together
     const readings: { source: PlotSpectrumSource; region: RegionReading | null }[] = [];
@@ -545,14 +562,15 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     }
     if (waiting) setReading(false);
     const notes: string[] = [];
+    let error: string | null = null;
     // ONE SAMPLE RATE within a curve (the spec's AC16, Audacity 3's rule):
     // sources of different rates are not summed into one — mixing only
     const mixed = readings.filter((r) => r.region?.rates && new Set(r.region.rates).size > 1);
-    if (mixed.length > 0) notes.push('To plot the spectrum, all selected tracks must have the same sample rate');
+    if (mixed.length > 0) error = 'To plot the spectrum, all selected tracks must have the same sample rate';
     const silent = readings.filter((r) => !r.region || !r.region.samples.some((v) => v !== 0));
     const usable = readings.filter((r) => !mixed.includes(r) && !silent.includes(r));
     if (usable.length === 0) {
-      setNotice(notes[0] ?? 'No audio in the selection to plot');
+      setMessage({ kind: 'error', text: error ?? 'No audio in the selection to plot' });
       return;
     }
     if (silent.length > 0) notes.push(`No audio on ${silent.map((r) => tracksLabel(r.source.tracks)).join(', ')}`);
@@ -564,7 +582,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       if (cut && !notes.some((n) => n.startsWith('Too much'))) notes.push(`Too much audio was selected. Only the first ${(MAX_ANALYSED_SAMPLES / region!.sampleRate).toFixed(1)} seconds will be analysed`);
       added.push({ id: nextId.current++, name: '', colour: '', source, samples, sampleRate: region!.sampleRate });
     }
-    if (notes.length > 0) setNotice(notes.join('. '));
+    // a refusal beside curves that did plot is still an error; the rest warn
+    if (error) setMessage({ kind: 'error', text: [error, ...notes].join('. ') });
+    else if (notes.length > 0) setMessage({ kind: 'warning', text: notes.join('. ') });
     // each curve wears its track's colour; the fixed set stands in for a track
     // without one, and the row's ⋯ menu changes it either way (the range read,
     // not the selection now: it may have moved while a render ran)
@@ -769,6 +789,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // the others still come in.
   const importInputRef = React.useRef<HTMLInputElement>(null);
   const importFiles = async (files: File[]) => {
+    setMessage(null);
     const texts = await Promise.all(files.map(readFileText));
     const used = new Set(plots.map((p) => p.colour));
     const added: Plot[] = [];
@@ -806,8 +827,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       c.linear !== undefined && c.linear !== linear && (c.linear ? 'linear frequency' : 'log frequency'),
     ].filter(Boolean);
     if (parts.length > 0) setSettings(c);
-    if (error) setNotice(error);
-    else if (parts.length > 0) setNotice(`Settings set to the file's: ${parts.join(', ')}`);
+    if (error) setMessage({ kind: 'error', text: error });
+    else if (parts.length > 0) setMessage({ kind: 'info', text: `Settings set to the file's: ${parts.join(', ')}` });
   };
 
   // ── axes ──
@@ -1000,6 +1021,12 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     '--ps-border': theme.border.default,
     '--ps-table-line': theme.background.table.row.border,
     '--ps-well': theme.background.surface.inset,
+    '--ps-info-bg': theme.semantic.info.backgroundSubtle,
+    '--ps-info-icon': theme.semantic.info.icon,
+    '--ps-warning-bg': theme.semantic.warning.backgroundSubtle,
+    '--ps-warning-icon': theme.semantic.warning.icon,
+    '--ps-error-bg': theme.semantic.error.backgroundSubtle,
+    '--ps-error-icon': theme.semantic.error.icon,
     '--ps-input-bg': theme.background.control.input.idle,
     '--ps-input-border': theme.border.input.idle,
     '--ps-input-border-hover': theme.border.input.hover,
@@ -1022,7 +1049,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // in-app window puts it in the Dialog's header slot, the OS window
   // between its title bar and its body
   const presetBar = (
-    <div className="plot-spectrum__presets" data-plot-presets>
+    <div className="plot-spectrum__presets" data-plot-presets onPointerDownCapture={clearOnPress}>
       <EffectHeader
         isDestructive
         presetName={shownPreset?.name ?? ''}
@@ -1067,11 +1094,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   );
 
   const selectionBar = (
-      <div className="plot-spectrum__selection" data-plot-selection style={style}>
+      <div className="plot-spectrum__selection" data-plot-selection style={style} onPointerDownCapture={clearOnPress}>
           <span className="plot-spectrum__selection-label">Selection</span>
-          {notice ? (
-            <span className="plot-spectrum__notice" role="status">{notice}</span>
-          ) : selection ? (
+          {selection ? (
             <span className="plot-spectrum__selection-value">
               <strong>{tracksLabel(selection.tracks)}</strong>
               <span>{formatPlotTime(selection.startTime)} – {formatPlotTime(selection.endTime)}</span>
@@ -1085,8 +1110,29 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       </div>
   );
 
+  const messageArea = message && (
+    <div
+      className="plot-spectrum__message"
+      data-plot-message={message.kind}
+      role={message.kind === 'error' ? 'alert' : 'status'}
+      style={style}
+    >
+      <span className="plot-spectrum__message-icon musescore-icon" aria-hidden>{MESSAGE_ICONS[message.kind]}</span>
+      <span className="plot-spectrum__message-text">{message.text}</span>
+      <button
+        type="button"
+        className="plot-spectrum__message-close"
+        data-plot-message-close
+        aria-label="Dismiss message"
+        onClick={() => setMessage(null)}
+      >
+        <Icon name="close" size={16} />
+      </button>
+    </div>
+  );
+
   const body = (
-      <div className="plot-spectrum" data-plot-spectrum data-plot-width={tier} ref={setRootEl} style={style}>
+      <div className="plot-spectrum" data-plot-spectrum data-plot-width={tier} ref={setRootEl} style={style} onPointerDownCapture={clearOnPress}>
         <input
           ref={importInputRef}
           type="file"
@@ -1578,6 +1624,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       <PopoutPanel title="Plot spectrum" width={OPEN_WIDTH} height={openHeight()} frame="dialog" os={os} onClose={onClose} onBlocked={() => setPopupBlocked(true)}>
         {presetBar}
         {selectionBar}
+        {messageArea}
         <div className="dialog__body plot-spectrum-body">{body}</div>
         {footer}
       </PopoutPanel>
@@ -1599,7 +1646,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       minResizeWidth={MIN_WIDTH}
       // AC9: never smaller than it opened, as the OS window (main.cjs)
       minSizeIsOpeningSize
-      headerContent={<div className="plot-spectrum__header-stack">{presetBar}{selectionBar}</div>}
+      headerContent={<div className="plot-spectrum__header-stack">{presetBar}{selectionBar}{messageArea}</div>}
       footer={footer}
     >
       {body}

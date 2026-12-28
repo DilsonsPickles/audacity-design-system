@@ -278,7 +278,7 @@ describe('PlotSpectrumWindow', () => {
   it('a selection with no audio says so and plots nothing', () => {
     renderWindow(A, null);
     // the auto-plot at open already found nothing
-    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('No audio in the selection');
+    expect(document.querySelector('[data-plot-message]')?.textContent ?? '').toContain('No audio in the selection');
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
   });
 
@@ -595,7 +595,7 @@ describe('PlotSpectrumWindow — the spec\'s settings', () => {
   it('tracks of different sample rates are not plotted together, and the window says why (AC16)', () => {
     renderWindow(A, tone, [44100, 48000]);
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
-    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('the same sample rate');
+    expect(document.querySelector('[data-plot-message]')?.textContent ?? '').toContain('the same sample rate');
   });
 
   it('a selection too long to analyse is cut to its start, and the window says so (AC17)', () => {
@@ -604,7 +604,7 @@ describe('PlotSpectrumWindow — the spec\'s settings', () => {
     renderWindow(A, long);
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
     const seconds = (MAX_ANALYSED_SAMPLES / 44100).toFixed(1);
-    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain(`Only the first ${seconds} seconds`);
+    expect(document.querySelector('[data-plot-message]')?.textContent ?? '').toContain(`Only the first ${seconds} seconds`);
   });
 });
 
@@ -683,7 +683,8 @@ describe('the spectrum file', () => {
     expect(triggers).toEqual(['Spectrum', 'Blackman window', '4096']);
     expect(linearOn()).toBe(true);
     // and the bar names what changed
-    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain("Settings set to the file's: Blackman window, size 4096, linear frequency");
+    expect(document.querySelector('[data-plot-message]')?.textContent ?? '').toContain("Settings set to the file's: Blackman window, size 4096, linear frequency");
+    expect(document.querySelector('[data-plot-message]')?.getAttribute('data-plot-message')).toBe('info');
   });
 
   it('Import takes several files at once, adding a curve for each', async () => {
@@ -707,14 +708,14 @@ describe('the spectrum file', () => {
     const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([body], 'good.txt'), new File(['nope'], 'notes.txt')] } });
     await waitFor(() => expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(2));
-    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('notes.txt: This file isn’t a Plot spectrum export');
+    expect(document.querySelector('[data-plot-message]')?.textContent ?? '').toContain('notes.txt: This file isn’t a Plot spectrum export');
   });
 
   it('an unreadable file adds nothing and says why', async () => {
     renderWindow(A);
     const input = document.querySelector('[data-plot-import-input]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(['not a spectrum'], 'notes.txt')] } });
-    await waitFor(() => expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('isn’t a Plot spectrum export'));
+    await waitFor(() => expect(document.querySelector('[data-plot-message]')?.textContent ?? '').toContain('isn’t a Plot spectrum export'));
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
   });
 });
@@ -1104,14 +1105,15 @@ describe('several tracks', () => {
     const readRegion = vi.fn((ids: (number | string)[]) => (ids[0] === 2 ? null : { samples: tone, sampleRate: 44100 }));
     render(<PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={ABC} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>);
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(2);
-    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('No audio on Bass');
+    expect(document.querySelector('[data-plot-message]')?.textContent ?? '').toContain('No audio on Bass');
+    expect(document.querySelector('[data-plot-message]')?.getAttribute('data-plot-message')).toBe('warning');
   });
 
   it('tracks of different sample rates plot side by side, each at its own rate', () => {
     const readRegion = vi.fn((ids: (number | string)[]) => ({ samples: tone, sampleRate: ids[0] === 1 ? 44100 : 48000, rates: [ids[0] === 1 ? 44100 : 48000] }));
     render(<PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={ABC} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>);
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(3);
-    expect(document.querySelector('[data-plot-selection]')?.textContent).not.toContain('same sample rate');
+    expect(document.querySelector('[data-plot-message]')?.textContent ?? '').not.toContain('same sample rate');
   });
 });
 
@@ -1396,3 +1398,46 @@ describe('PlotSpectrumWindow — picking several rows', () => {
     expect(picked()).toEqual(['1', '2', '3']);
   });
 });
+
+// THE MESSAGE AREA (2026-12-28): one strip under the selection bar — info,
+// warning or error — that stays until the next action
+describe('PlotSpectrumWindow — the message area', () => {
+  afterEach(cleanup);
+
+  it('shows nothing until there is something to say', () => {
+    renderWindow(A);
+    expect(document.querySelector('[data-plot-message]')).toBeNull();
+  });
+
+  it('a selection with no audio is an error, announced as an alert, under the selection bar', () => {
+    renderWindow(A, null); // the auto-plot at open finds nothing
+    const msg = document.querySelector('[data-plot-message]') as HTMLElement;
+    expect(msg.getAttribute('data-plot-message')).toBe('error');
+    expect(msg.getAttribute('role')).toBe('alert');
+    expect(msg.textContent).toContain('No audio in the selection to plot');
+    // the selection bar keeps saying what is selected
+    expect(document.querySelector('[data-plot-selection]')?.textContent).not.toContain('No audio');
+  });
+
+  it('stays (no timer) until dismissed, and its × dismisses it', () => {
+    vi.useFakeTimers();
+    try {
+      renderWindow(A, null);
+      act(() => { vi.advanceTimersByTime(20000); });
+      expect(document.querySelector('[data-plot-message]')).not.toBeNull();
+      fireEvent.click(document.querySelector('[data-plot-message-close]') as HTMLElement);
+      expect(document.querySelector('[data-plot-message]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the next action clears it: a press elsewhere in the window, not on the message', () => {
+    renderWindow(A, null); // the auto-plot at open finds nothing
+    fireEvent.pointerDown(document.querySelector('[data-plot-message]') as HTMLElement);
+    expect(document.querySelector('[data-plot-message]')).not.toBeNull();
+    fireEvent.pointerDown(document.querySelector('[data-plot-table]') as HTMLElement);
+    expect(document.querySelector('[data-plot-message]')).toBeNull();
+  });
+});
+
