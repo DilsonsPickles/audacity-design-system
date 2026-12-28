@@ -55,7 +55,9 @@ export interface PlotSpectrumWindowProps {
   osWindow?: boolean;
 }
 
-type RegionReading = { samples: Float32Array; sampleRate: number; rates?: number[] };
+/** `altered`: the range has a stretched or pitch-shifted clip, read from its
+ *  original audio (AC18) — the window warns */
+type RegionReading = { samples: Float32Array; sampleRate: number; rates?: number[]; altered?: boolean };
 
 interface Plot {
   id: number;
@@ -251,6 +253,7 @@ export const LEAST_HEIGHT = 805;
 export interface PlotMessage { kind: 'info' | 'warning' | 'error'; text: string }
 // the toasts' glyphs: info the circled i, warning the outline triangle,
 // error the crossed circle
+export const STRETCHED_WARNING = 'Stretched or pitch-shifted clips are analysed from their original audio, so frequencies and notes may differ from what you hear';
 const MESSAGE_ICONS: Record<PlotMessage['kind'], string> = { info: '\uF3CF', warning: '\uF3CE', error: '\uF3D0' };
 
 const openHeight = () => (typeof window === 'undefined' ? OPEN_HEIGHT : Math.min(OPEN_HEIGHT, Math.max(LEAST_HEIGHT, (window.screen?.availHeight || OPEN_HEIGHT) - 40)));
@@ -574,6 +577,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       return;
     }
     if (silent.length > 0) notes.push(`No audio on ${silent.map((r) => tracksLabel(r.source.tracks)).join(', ')}`);
+    // STRETCHED OR PITCH-SHIFTED CLIPS (2026-12-28, the spec's AC18): read
+    // from their original audio, never rendered and never refused — the
+    // window says so, and says what it means (the spec's design point): the
+    // frequencies and notes are the original's, not what is heard
+    if (usable.some((r) => r.region!.altered)) notes.push(STRETCHED_WARNING);
     const added: Plot[] = [];
     for (const { source, region } of usable) {
       // TOO LONG: the start is analysed, and the window says so (AC17, Audacity 3's message)

@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, cleanup, fireEvent, waitFor, act } from '@testing-library/react';
 import { PreferencesProvider, ThemeProvider, lightTheme } from '@audacity-ui/components';
-import { PlotSpectrumWindow, MAX_ANALYSED_SAMPLES, type PlotSpectrumSource } from '../PlotSpectrumWindow';
+import { PlotSpectrumWindow, MAX_ANALYSED_SAMPLES, STRETCHED_WARNING, type PlotSpectrumSource } from '../PlotSpectrumWindow';
 import { downloadBlob } from '../../utils/downloadBlob';
 import { computeSpectrum } from '../../utils/spectrum';
 import { spectrumExportText } from '../../utils/spectrumFile';
@@ -1439,5 +1439,19 @@ describe('PlotSpectrumWindow — the message area', () => {
     fireEvent.pointerDown(document.querySelector('[data-plot-table]') as HTMLElement);
     expect(document.querySelector('[data-plot-message]')).toBeNull();
   });
-});
 
+  it('a stretched or pitch-shifted clip plots from its original audio, with a warning that says so (AC18)', () => {
+    const readRegion = vi.fn(() => ({ samples: tone, sampleRate: 44100, altered: true }));
+    render(
+      <PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>,
+    );
+    // it plots — never refused, never a dialog
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
+    const msg = document.querySelector('[data-plot-message]') as HTMLElement;
+    expect(msg.getAttribute('data-plot-message')).toBe('warning');
+    expect(msg.getAttribute('role')).toBe('status');
+    expect(msg.textContent).toContain(STRETCHED_WARNING);
+    expect(STRETCHED_WARNING).toContain('original audio');
+    expect(STRETCHED_WARNING).toContain('what you hear');
+  });
+});

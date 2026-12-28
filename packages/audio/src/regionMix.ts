@@ -79,3 +79,36 @@ export function clipRenderWindow(
     sourceOffset: (clip.trimStart || 0) + (from - clip.start) / stretch,
   };
 }
+
+/**
+ * A range read from the clips' ORIGINAL audio (2026-12-28, the spec's AC18 —
+ * "Plot Spectrum reads the clip's original audio (before stretch or pitch
+ * shift)", replacing the as-heard render of 2026-12-08): every clip is read
+ * as plain audio; a STRETCHED clip's part is its source as it was — the
+ * stretched span's source, `(to − from) / stretch` seconds of it, laid from
+ * where the span starts — so it is shorter (slowed) or longer (sped up) than
+ * the span. `altered` says whether any clip in the range is stretched or
+ * pitched, for the window's warning. When one is, the reading ENDS where the
+ * last part does (not at the range's end): a slowed clip's shortened audio
+ * would otherwise leave silence behind it that lowers the averaged level.
+ */
+export interface OriginalRegionClip {
+  clip: { start: number; duration: number; trimStart?: number; stretchFactor?: number; pitchSemitones?: number };
+  buffer: RegionBuffer;
+}
+export function mixOriginalRegion(clips: OriginalRegionClip[], startTime: number, endTime: number): (RegionSamples & { altered: boolean }) | null {
+  if (!(endTime > startTime)) return null;
+  let altered = false;
+  const parts: RegionPart[] = [];
+  for (const { clip, buffer } of clips) {
+    const w = clipRenderWindow(clip, startTime, endTime);
+    if (!(w.to > w.from)) continue;
+    if (w.render) altered = true;
+    const stretch = typeof clip.stretchFactor === 'number' && clip.stretchFactor > 0 ? clip.stretchFactor : 1;
+    parts.push({ start: w.from, duration: (w.to - w.from) / stretch, offset: w.sourceOffset, buffer });
+  }
+  if (parts.length === 0) return null;
+  const end = altered ? Math.max(...parts.map((p) => p.start + p.duration)) : endTime;
+  const mixed = mixRegion(parts, startTime, end);
+  return mixed && { ...mixed, altered };
+}

@@ -2723,7 +2723,7 @@ function CanvasDemoContent() {
         os={preferences.operatingSystem}
         selection={plotSpectrumSelection}
         // as heard: a stretched or pitched clip is rendered first (2026-12-08, AC18)
-        readRegion={(trackIds, start, end) => audioManagerRef.current.readRegionAsHeard(state.tracks.filter((t) => trackIds.includes(t.id)), start, end)}
+        readRegion={(trackIds, start, end) => audioManagerRef.current.readRegionOriginal(state.tracks.filter((t) => trackIds.includes(t.id)), start, end)}
       />
       <SpectrumAnalyzerWindow
         isOpen={spectrumAnalyzer.open}

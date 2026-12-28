@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import { mixRegion, clipRenderWindow, type RegionPart, type RegionSamples } from './regionMix';
+import { mixRegion, mixOriginalRegion, clipRenderWindow, type RegionPart, type RegionSamples } from './regionMix';
 import { masterGainAt, applyMasterAutomation, scheduleMasterGain, volumeLanePoints, type MasterPoint } from './masterAutomation';
 import { panAt, schedulePan, scheduleLinearParam, type EffectParamAutomation } from './panAutomation';
 
@@ -1387,7 +1387,19 @@ export class AudioPlaybackManager {
   }
 
   /**
-   * The range AS IT IS HEARD (2026-12-08, the spec's AC18 / #5903 —
+   * The range from the clips' ORIGINAL audio (2026-12-28, the spec's AC18):
+   * a stretched or pitched clip is read before its stretch or pitch shift
+   * (`mixOriginalRegion`), and `altered` says one was in the range, so Plot
+   * spectrum can warn that the frequencies are the original audio's, not
+   * what is heard. Synchronous: nothing is rendered.
+   */
+  readRegionOriginal(tracks: any[], startTime: number, endTime: number): (RegionSamples & { altered: boolean }) | null { // justified: Track[] not imported into audio package — pending audio-package sweep
+    return mixOriginalRegion(this.regionClips(tracks, startTime, endTime), startTime, endTime);
+  }
+
+  /**
+   * UNUSED SINCE 2026-12-28 (Plot spectrum reads the original audio, AC18),
+   * kept for a revert. The range AS IT IS HEARD (2026-12-08, the spec's AC18 / #5903 —
    * "analyse as heard", where Audacity 3 refuses until the clip is
    * rendered): as readRegion, but a clip with its own SPEED or PITCH is
    * first rendered through its player (`makePlayer`, not live, so the
