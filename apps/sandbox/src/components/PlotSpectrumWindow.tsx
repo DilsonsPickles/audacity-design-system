@@ -424,6 +424,33 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     setFocusedId(added[added.length - 1].id);
   };
 
+  // A ROW'S DUPLICATE (2026-12-28, "Can we get a duplicate action for each
+  // row?"): an exact copy — the same audio or imported levels, the same lock
+  // — right below the original, in a colour no other curve wears (the
+  // palette's, then the fixed set) so the two can be told apart; it takes
+  // the selection, as a new curve does. With the lock, the way to compare
+  // settings: duplicate, lock one, change the settings
+  const duplicatePlot = (id: number) => {
+    const original = plots.find((p) => p.id === id);
+    if (!original) return;
+    const copyId = nextId.current++;
+    const used = new Set(plots.map((p) => p.colour));
+    const colour = PLOT_COLOUR_CHOICES.map((c) => clipHex[c]).find((c) => c && !used.has(c))
+      ?? PLOT_COLOURS.find((c) => !used.has(c))
+      ?? original.colour;
+    const copy: Plot = {
+      ...original,
+      id: copyId,
+      name: original.imported ? `${original.name} copy` : `Curve ${copyId}`,
+      colour,
+      hidden: false,
+    };
+    setPlots((ps) => {
+      const i = ps.findIndex((p) => p.id === id);
+      return [...ps.slice(0, i + 1), copy, ...ps.slice(i + 1)];
+    });
+    if (!offGraph(copy)) setFocusedId(copyId);
+  };
   const removePlot = (id: number) => {
     if (selectedId === id) setFocusedId(heirOf(id));
     setPlots((ps) => ps.filter((p) => p.id !== id));
@@ -1170,6 +1197,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             <ContextMenu isOpen onClose={close} x={colourMenu.x} y={colourMenu.y} portalTo={colourMenu.doc.body} className="plot-spectrum__colour-menu">
               {/* THE ROW'S EXPORT AND REMOVE (2026-12-09, "let's tuck the export
                   and delete into the 3dot menu"), then the colours */}
+              <ContextMenuItem label="Duplicate" icon={<Icon name="copy" size={16} />} onClick={() => duplicatePlot(plot.id)} onClose={close} />
               <ContextMenuItem label="Export" icon={<Icon name="export" size={16} />} onClick={() => exportPlots([plot])} onClose={close} />
               <ContextMenuItem label="Remove" icon={<Icon name="trash" size={16} />} onClick={() => removePlot(plot.id)} onClose={close} />
               <div className="context-menu-separator" role="separator" />

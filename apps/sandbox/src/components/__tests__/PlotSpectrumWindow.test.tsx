@@ -200,11 +200,11 @@ describe('PlotSpectrumWindow', () => {
     expect(empty.textContent).toBe('Plotted curves appear here');
   });
 
-  it("the row's ⋯ leads with Export and Remove, with their icons, then the colours", () => {
+  it("the row's ⋯ leads with Duplicate, Export and Remove, with their icons, then the colours", () => {
     renderWindow(A);
     fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
     const labels = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu .context-menu-item-label')).map((l) => l.textContent);
-    expect(labels.slice(0, 3)).toEqual(['Export', 'Remove', 'Blue']);
+    expect(labels.slice(0, 4)).toEqual(['Duplicate', 'Export', 'Remove', 'Blue']);
     expect(document.querySelector('.plot-spectrum__colour-menu [role="separator"]')).not.toBeNull();
   });
 
@@ -539,6 +539,25 @@ describe('PlotSpectrumWindow — the spec\'s settings', () => {
     fireEvent.click(lock(1));
     expect(path(1)).toBe(path(2));
     expect(label(1)).not.toContain('Hann');
+  });
+
+  it("a row's Duplicate copies the curve, lock included, right below it, in its own colour", () => {
+    const { plotButton } = renderWindow(A);
+    fireEvent.click(plotButton());
+    const lock = (id: number) => document.querySelector(`[data-plot-lock="${id}"]`) as HTMLButtonElement;
+    const path = (id: number) => document.querySelector(`[data-plot-curve="${id}"]`)?.getAttribute('d');
+    fireEvent.click(lock(1));
+    fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
+    const item = Array.from(document.body.querySelectorAll('.context-menu-item')).find((el) => el.querySelector('.context-menu-item-label')?.textContent === 'Duplicate') as HTMLElement;
+    fireEvent.click(item);
+    // the copy sits right below its original and takes the selection
+    expect(Array.from(document.querySelectorAll('[data-plot-row]')).map((r) => r.getAttribute('data-plot-row'))).toEqual(['1', '3', '2']);
+    expect(document.querySelector('[data-plot-row="3"]')?.hasAttribute('data-focused')).toBe(true);
+    // the same curve, the same lock, a colour of its own
+    expect(path(3)).toBe(path(1));
+    expect(lock(3).getAttribute('aria-pressed')).toBe('true');
+    const colour = (id: number) => (document.querySelector(`[data-plot-row="${id}"] .plot-spectrum__swatch i`) as HTMLElement).style.background;
+    expect(colour(3)).not.toBe(colour(1));
   });
 
   it('tracks of different sample rates are not plotted together, and the window says why (AC16)', () => {
