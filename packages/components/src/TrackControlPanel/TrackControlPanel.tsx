@@ -240,7 +240,8 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
   const isFlatNavigation = activeProfile.config.tabNavigation === 'sequential';
   const childTabIndex = isFlatNavigation ? 0 : -1;
 
-  // Inline rename. Enter / F2 / double-click on the name text drops
+  // Inline rename. Enter / double-click on the name text (or the host's
+  // F2, through renameRequest) drops
   // an input in its place; Enter or blur commits, Escape cancels.
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState(trackName);
@@ -1213,7 +1214,10 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
                 role="button"
                 aria-label={`Rename track: ${trackName}`}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === 'F2') {
+                  // Enter only: F2 is the app's (it renames the track you
+                  // are on, which a click elsewhere can make another track
+                  // while the focus stays on this name — 2026-12-28)
+                  if (e.key === 'Enter') {
                     e.preventDefault();
                     e.stopPropagation();
                     startRename();
