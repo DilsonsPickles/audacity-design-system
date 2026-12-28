@@ -1454,4 +1454,34 @@ describe('PlotSpectrumWindow — the message area', () => {
     expect(STRETCHED_WARNING).toContain('original audio');
     expect(STRETCHED_WARNING).toContain('what you hear');
   });
+
+  it('a selection known to hold no audio: the bar says so, Plot spectrum is dimmed, nothing is read or plotted', () => {
+    const readRegion = vi.fn(() => ({ samples: tone, sampleRate: 44100 }));
+    render(
+      <PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} selectionHasAudio={false} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>,
+    );
+    const bar = document.querySelector('[data-plot-selection]') as HTMLElement;
+    expect(bar.querySelector('[data-plot-no-audio]')?.textContent).toBe('No audio to plot');
+    // the selection is still named
+    expect(bar.textContent).toContain('Track 1');
+    const button = Array.from(bar.querySelectorAll('button')).find((b) => b.textContent === 'Plot spectrum') as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    // no auto-plot at open, no error message
+    expect(readRegion).not.toHaveBeenCalled();
+    expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(0);
+    expect(document.querySelector('[data-plot-message]')).toBeNull();
+  });
+
+  it('a selection known to hold audio, or not known, plots as before', () => {
+    for (const has of [true, undefined]) {
+      cleanup();
+      const readRegion = vi.fn(() => ({ samples: tone, sampleRate: 44100 }));
+      render(
+        <PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} selectionHasAudio={has} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>,
+      );
+      expect(document.querySelector('[data-plot-no-audio]')).toBeNull();
+      expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
+    }
+  });
 });
+

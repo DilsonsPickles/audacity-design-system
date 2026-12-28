@@ -51,6 +51,10 @@ export interface PlotSpectrumWindowProps {
   /** mono samples of a range on some tracks, or null when there is no audio —
    *  now or a moment later (a stretched or pitched clip is rendered first) */
   readRegion: (trackIds: (number | string)[], startTime: number, endTime: number) => RegionReading | null | Promise<RegionReading | null>;
+  /** whether the selection has any audio to read, known BEFORE a press
+   *  (2026-12-28): false dims Plot spectrum and the selection bar says so;
+   *  undefined = not known (the press finds out) */
+  selectionHasAudio?: boolean;
   /** open as an OS window (the default); false = the in-app window */
   osWindow?: boolean;
 }
@@ -302,7 +306,7 @@ export function tracksLabel(tracks: PlotSpectrumTrack[]): string {
   return `${tracks.length} tracks`;
 }
 
-export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion, osWindow = true }: PlotSpectrumWindowProps) {
+export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion, selectionHasAudio, osWindow = true }: PlotSpectrumWindowProps) {
   const [popupBlocked, setPopupBlocked] = React.useState(false);
   const { theme } = useTheme();
   const [plots, setPlots] = React.useState<Plot[]>([]);
@@ -548,7 +552,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       : sel.tracks.map((t) => ({ startTime: sel.startTime, endTime: sel.endTime, tracks: [t] }))
   );
   const plotSelection = async () => {
-    if (!selection || reading) return;
+    if (!selection || reading || selectionHasAudio === false) return;
     setMessage(null);
     const sources = sourcesOf(selection);
     // read every source first, so one press adds its curves together
@@ -728,7 +732,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     }
     if (!autoPlotArmedRef.current) return;
     autoPlotArmedRef.current = false;
-    if (!selection) return;
+    // a selection known to hold no audio is not plotted: the bar says so
+    if (!selection || selectionHasAudio === false) return;
     // every curve the selection would make is already there
     const already = sourcesOf(selection).every((src) => plots.some((p) => p.source !== null
       && p.source.startTime === src.startTime
@@ -1101,6 +1106,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     </div>
   );
 
+  const noAudio = selection !== null && selectionHasAudio === false;
   const selectionBar = (
       <div className="plot-spectrum__selection" data-plot-selection style={style} onPointerDownCapture={clearOnPress}>
           <span className="plot-spectrum__selection-label">Selection</span>
@@ -1109,12 +1115,17 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               <strong>{tracksLabel(selection.tracks)}</strong>
               <span>{formatPlotTime(selection.startTime)} – {formatPlotTime(selection.endTime)}</span>
               <span className="plot-spectrum__selection-duration">{formatPlotDuration(selection.endTime - selection.startTime)}</span>
+              {/* NO AUDIO, KNOWN BEFORE A PRESS (2026-12-28, "Can the selection
+                  detect before hand whether it contains audio?" → "yes, build
+                  the check and dim Plot spectrum"): the bar says so and the
+                  button that would only fail is dimmed */}
+              {noAudio && <span className="plot-spectrum__no-audio" data-plot-no-audio>No audio to plot</span>}
             </span>
           ) : (
             <span className="plot-spectrum__none">None — select some audio in the project</span>
           )}
           <span className="plot-spectrum__spacer" />
-          <Button variant="secondary" size="small" disabled={!selection || reading} onClick={() => { void plotSelection(); }}>Plot spectrum</Button>
+          <Button variant="secondary" size="small" disabled={!selection || noAudio || reading} onClick={() => { void plotSelection(); }}>Plot spectrum</Button>
       </div>
   );
 

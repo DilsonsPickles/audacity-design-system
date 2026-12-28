@@ -1387,6 +1387,16 @@ export class AudioPlaybackManager {
   }
 
   /**
+   * Whether a range on some tracks has any audio to read (2026-12-28): a clip
+   * overlapping it whose audio the engine holds. Cheap — nothing is read —
+   * so Plot spectrum can dim its button before a press. A clip of pure
+   * silence still counts: only reading the samples finds that.
+   */
+  regionHasAudio(tracks: any[], startTime: number, endTime: number): boolean { // justified: Track[] not imported into audio package — pending audio-package sweep
+    return endTime > startTime && this.regionClips(tracks, startTime, endTime).length > 0;
+  }
+
+  /**
    * The range from the clips' ORIGINAL audio (2026-12-28, the spec's AC18):
    * a stretched or pitched clip is read before its stretch or pitch shift
    * (`mixOriginalRegion`), and `altered` says one was in the range, so Plot

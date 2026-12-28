@@ -1615,6 +1615,15 @@ function CanvasDemoContent() {
     if (rows.length === 0) return null;
     return { startTime: ts.startTime, endTime: ts.endTime, tracks: rows.map((i) => ({ id: state.tracks[i].id, name: state.tracks[i].name, color: state.tracks[i].color })) };
   }, [state.timeSelection, state.selectedTrackIndices, state.tracks]);
+  // WHETHER THE SELECTION HAS AUDIO, before a press (2026-12-28): a clip in
+  // the range whose audio the engine holds. Read again as the window opens,
+  // since a clip's audio can arrive after its state does
+  const plotSpectrumHasAudio = React.useMemo(() => {
+    if (!plotSpectrumSelection) return undefined;
+    const ids = plotSpectrumSelection.tracks.map((t) => t.id);
+    return audioManagerRef.current.regionHasAudio(state.tracks.filter((t) => ids.includes(t.id)), plotSpectrumSelection.startTime, plotSpectrumSelection.endTime);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plotSpectrumSelection, state.tracks, isPlotSpectrumOpen]);
   // The analyzer's sources: the master output, then every audio track
   const spectrumAnalyzerSources = React.useMemo<SpectrumAnalyzerSource[]>(() => [
     { id: MASTER_SOURCE_ID, name: 'Master output' },
@@ -2722,6 +2731,7 @@ function CanvasDemoContent() {
         onClose={() => setIsPlotSpectrumOpen(false)}
         os={preferences.operatingSystem}
         selection={plotSpectrumSelection}
+        selectionHasAudio={plotSpectrumHasAudio}
         // as heard: a stretched or pitched clip is rendered first (2026-12-08, AC18)
         readRegion={(trackIds, start, end) => audioManagerRef.current.readRegionOriginal(state.tracks.filter((t) => trackIds.includes(t.id)), start, end)}
       />
