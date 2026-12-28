@@ -27,6 +27,11 @@
 .plot-spectrum__bar-checks,
 .plot-spectrum__bar-tools { display: flex; align-items: center; }
 .plot-spectrum__bar-checks { gap: 16px; flex-wrap: wrap; }
+/* THE TOOL ROW NEVER WRAPS FOR THE SUMMARY (2026-12-28): the checkbox
+   keeps its line and the summary gives way, its text cut with an ellipsis */
+.plot-spectrum__bar-checks { flex-wrap: nowrap; min-width: 0; flex: 0 1 auto; }
+.plot-spectrum__bar-checks .labeled-checkbox,
+.plot-spectrum__bar-checks label { flex-shrink: 0; white-space: nowrap; }
 .plot-spectrum__bar-tools { gap: 4px; }
 .plot-spectrum__spacer { flex: 1; }
 
@@ -36,8 +41,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
-  max-width: 320px;
+  min-width: 96px;
+  flex: 0 1 auto;
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--ps-input-border);

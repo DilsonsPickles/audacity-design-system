@@ -39,6 +39,16 @@ const openSettings = () => {
   if (summary) fireEvent.click(summary);
 };
 
+// SHOW GRID IS IN THE TOOL ROW'S ⋯ (2026-12-28): read it from the graph's
+// grid lines, turn it by the menu item
+const gridShown = () => document.querySelectorAll('.plot-spectrum__grid').length > 0;
+const toggleGrid = () => {
+  fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
+  const item = Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
+    .find((i) => i.querySelector('.context-menu-item-label')?.textContent === 'Show grid') as HTMLElement;
+  fireEvent.click(item);
+};
+
 // THE ROW'S ⋯ HOLDS EXPORT AND REMOVE (2026-12-09, "let's tuck the export
 // and delete into the 3dot menu on the table line items"): open it and pick
 const rowMenu = (id: number, label: string) => {
@@ -72,8 +82,7 @@ describe('PlotSpectrumWindow', () => {
 
   it('grid lines are on by default', () => {
     renderWindow(A);
-    const grid = document.querySelector('[role="checkbox"][aria-label="Show grid"]');
-    expect(grid?.getAttribute('aria-checked')).toBe('true');
+    expect(gridShown()).toBe(true);
   });
 
   it('each Plot selection adds a curve and a row; the second shows the tracks it spans', () => {
@@ -518,13 +527,13 @@ describe('PlotSpectrumWindow — the spec\'s settings', () => {
     pick('1024', '4096');
     pick('Hann window', 'Gaussian window (a=2.5)');
     fireEvent.click(document.querySelector('[role="checkbox"][aria-label="Linear frequency scale"]') as HTMLElement);
-    fireEvent.click(document.querySelector('[role="checkbox"][aria-label="Show grid"]') as HTMLElement);
+    toggleGrid();
     cleanup();
     renderWindow(A);
     expect(triggers()).toContain('4096');
     expect(triggers()).toContain('Gaussian window (a=2.5)');
     expect(checked('Linear frequency scale')).toBe(true);
-    expect(checked('Show grid')).toBe(false);
+    expect(gridShown()).toBe(false);
   });
 
   it('a locked curve keeps its size and window function; the others follow the settings (AC28)', () => {
@@ -928,7 +937,7 @@ describe('the v2 layout', () => {
     // no well above the graph: the settings read as one button in the tool row
     expect(document.querySelector('.plot-spectrum__settings')).toBeNull();
     const summary = bar.querySelector('[data-plot-summary]') as HTMLButtonElement;
-    expect(summary.textContent).toContain('Spectrum · Hann window · 1024');
+    expect(summary.textContent).toContain('Spectrum · Hann · 1024');
     expect(summary.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(summary);
     expect(summary.getAttribute('aria-expanded')).toBe('true');
@@ -938,17 +947,17 @@ describe('the v2 layout', () => {
     const text = (el: Element) => (el.textContent ?? '').replace(/[\uE000-\uF8FF]/g, '').trim();
     fireEvent.click(Array.from(panel.querySelectorAll('.dropdown__trigger')).find((t) => text(t) === '1024') as HTMLElement);
     fireEvent.click(Array.from(document.body.querySelectorAll('.dropdown__option')).find((o) => text(o) === '4096') as HTMLElement);
-    expect(summary.textContent).toContain('Spectrum · Hann window · 4096');
+    expect(summary.textContent).toContain('Spectrum · Hann · 4096');
     expect(document.querySelector('[data-plot-settings-panel]')).not.toBeNull();
     // Escape closes it
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(document.querySelector('[data-plot-settings-panel]')).toBeNull();
   });
 
-  it("the tool row: Show grid, then Linear frequency scale; zoom in, zoom out, Import and ⋯ on the right", () => {
+  it("the tool row: the summary, then Linear frequency scale; zoom in, zoom out, Import and ⋯ on the right", () => {
     renderWindow(A);
     const bar = document.querySelector('.plot-spectrum__bar')!;
-    expect(Array.from(bar.querySelectorAll('[role="checkbox"]')).map((c) => c.getAttribute('aria-label'))).toEqual(['Show grid', 'Linear frequency scale']);
+    expect(Array.from(bar.querySelectorAll('[role="checkbox"]')).map((c) => c.getAttribute('aria-label'))).toEqual(['Linear frequency scale']);
     expect(Array.from(bar.querySelectorAll('.plot-spectrum__bar-tools button')).map((b) => b.getAttribute('aria-label'))).toEqual(['Zoom in', 'Zoom out', 'Import', 'More options']);
     expect(bar.querySelector('[data-plot-import] [data-drawn-icon="import"]')).not.toBeNull();
   });
@@ -970,7 +979,7 @@ describe('the v2 layout', () => {
     const item = (label: string) => Array.from(document.querySelectorAll('.plot-spectrum__more-menu [role="menuitem"]'))
       .find((i) => i.textContent?.includes(label)) as HTMLElement;
     expect(Array.from(document.querySelectorAll('.plot-spectrum__more-menu .context-menu-item-label')).map((l) => l.textContent))
-      .toEqual(['Mix selected tracks into one curve', 'Outlined curves', 'Filled curves', 'Reset zoom', 'Show all curves', 'Remove all curves']);
+      .toEqual(['Mix selected tracks into one curve', 'Show grid', 'Outlined curves', 'Filled curves', 'Reset zoom', 'Show all curves', 'Remove all curves']);
     fireEvent.click(item('Show all curves'));
     expect(document.querySelector('[data-plot-curve="1"]')).not.toBeNull();
     fireEvent.click(document.querySelector('[data-plot-more]') as HTMLElement);
@@ -1322,5 +1331,62 @@ describe('PlotSpectrumWindow — comparing is for the Spectrum algorithm', () =>
     const exportButton = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Export') as HTMLButtonElement;
     fireEvent.click(exportButton);
     expect(vi.mocked(downloadBlob).mock.calls).toHaveLength(1);
+  });
+});
+
+// SEVERAL ROWS (2026-12-28, "allow me to multiselect table rows so I can
+// quickly remove multiple rows")
+describe('PlotSpectrumWindow — picking several rows', () => {
+  const rows = () => Array.from(document.querySelectorAll('[data-plot-row]')).map((r) => r.getAttribute('data-plot-row'));
+  const picked = () => Array.from(document.querySelectorAll('[data-plot-row][data-picked]')).map((r) => r.getAttribute('data-plot-row'));
+  const row = (id: number) => document.querySelector(`[data-plot-row="${id}"]`) as HTMLElement;
+  const threeCurves = () => {
+    const { plotButton } = renderWindow(A);
+    fireEvent.click(plotButton());
+    fireEvent.click(plotButton());
+    expect(rows()).toEqual(['1', '2', '3']);
+  };
+
+  it('⌘-click adds and takes away a row; Delete removes every picked row', () => {
+    threeCurves();
+    fireEvent.click(row(1));
+    fireEvent.click(row(3), { metaKey: true });
+    expect(picked()).toEqual(['1', '3']);
+    // the one clicked last is THE selected curve
+    expect(row(3).hasAttribute('data-focused')).toBe(true);
+    fireEvent.click(row(3), { metaKey: true });
+    expect(picked()).toEqual(['1']);
+    fireEvent.click(row(2), { ctrlKey: true });
+    fireEvent.keyDown(row(2), { key: 'Delete' });
+    expect(rows()).toEqual(['3']);
+    expect(row(3).hasAttribute('data-focused')).toBe(true);
+  });
+
+  it('Shift-click picks the run from the selected curve; a plain click picks one again', () => {
+    threeCurves();
+    fireEvent.click(row(1));
+    fireEvent.click(row(3), { shiftKey: true });
+    expect(picked()).toEqual(['1', '2', '3']);
+    fireEvent.click(row(2));
+    expect(picked()).toEqual(['2']);
+  });
+
+  it("a picked row's ⋯ removes them all, and says how many", () => {
+    threeCurves();
+    fireEvent.click(row(1));
+    fireEvent.click(row(2), { metaKey: true });
+    fireEvent.click(document.querySelector('[data-plot-menu="2"]') as HTMLElement);
+    const labels = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu .context-menu-item-label')).map((l) => l.textContent);
+    expect(labels).toContain('Remove 2 curves');
+    const remove = Array.from(document.querySelectorAll('.plot-spectrum__colour-menu [role="menuitem"]'))
+      .find((i) => i.querySelector('.context-menu-item-label')?.textContent === 'Remove 2 curves') as HTMLElement;
+    fireEvent.click(remove);
+    expect(rows()).toEqual(['3']);
+  });
+
+  it('⌘A on a row picks every row', () => {
+    threeCurves();
+    fireEvent.keyDown(row(1), { key: 'a', metaKey: true });
+    expect(picked()).toEqual(['1', '2', '3']);
   });
 });

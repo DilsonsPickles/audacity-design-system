@@ -298,6 +298,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const { theme } = useTheme();
   const [plots, setPlots] = React.useState<Plot[]>([]);
   const [focusedId, setFocusedId] = React.useState<number | null>(null);
+  // the rows picked beside the selected curve (multi-select, 2026-12-28)
+  const [picked, setPicked] = React.useState<Set<number>>(new Set());
   // THE SETTINGS ARE REMEMBERED BETWEEN SESSIONS (2026-12-08, the spec's
   // AC15): size, window function, axis and grid lines live in the
   // preferences, Audacity 3's defaults until changed (size 1,024 — it was
@@ -318,6 +320,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const algorithmLabel = SPECTRUM_ALGORITHMS.find((a) => a.id === algorithm)?.label ?? algorithm;
   const windowLabel = WINDOW_FUNCTIONS.find((w) => w.id === windowFn)?.label ?? windowFn;
+  // the summary's short form: "Blackman-Harris", not "Blackman-Harris window"
+  // (2026-12-28, the long names wrapped the tool row)
+  const windowShort = windowLabel.replace(/ window$/i, '');
 
   // THE PRESET BAR (2026-12-28, AC23): the effects' EffectHeader, its power
   // toggle left out. The dropdown names the preset the settings match — the
@@ -404,6 +409,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // with nothing on the graph has no selected curve.
   const selected = candidates.find((p) => p.id === focusedId) ?? candidates[candidates.length - 1];
   const selectedId = selected?.id ?? null;
+  // the lit rows: the picked ones (never empty of the selected curve), else the selected curve alone
+  const pickedRows = new Set(plots.filter((p) => picked.has(p.id)).map((p) => p.id));
+  if (pickedRows.size === 0 && selectedId !== null) pickedRows.add(selectedId);
   const shown = comparing ? candidates : selected ? [selected] : [];
   /** who takes the selection when `id` leaves the graph: the next row on it, else the one before */
   const heirOf = (id: number): number | null => {
@@ -610,9 +618,23 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     });
     if (!offGraph(copy)) setFocusedId(copyId);
   };
-  const removePlot = (id: number) => {
-    if (selectedId === id) setFocusedId(heirOf(id));
-    setPlots((ps) => ps.filter((p) => p.id !== id));
+  // SEVERAL ROWS (2026-12-28, "allow me to multiselect table rows so I can
+  // quickly remove multiple rows"): ⌘ / Ctrl-click adds or takes a row away,
+  // Shift-click takes the run from the selected curve, ⌘A in the table takes
+  // them all; Delete, or Remove / Export in a picked row's ⋯, acts on every
+  // picked row. The curve clicked last stays THE selected one — the one the
+  // readout reads and is drawn on top; a hidden curve can be picked (to be
+  // removed) without becoming it. A plain click picks one again.
+  const removePlots = (ids: number[]) => {
+    const gone = new Set(ids);
+    if (selectedId !== null && gone.has(selectedId)) {
+      const lastGone = Math.max(...candidates.map((p, i) => (gone.has(p.id) ? i : -1)));
+      const remaining = candidates.filter((p) => !gone.has(p.id));
+      const heir = candidates.slice(lastGone + 1).find((p) => !gone.has(p.id)) ?? remaining[remaining.length - 1];
+      setFocusedId(heir?.id ?? null);
+    }
+    setPicked(new Set());
+    setPlots((ps) => ps.filter((p) => !gone.has(p.id)));
   };
 
   // THE ROW'S EYE (2026-12-03, "show/hide would be really nice on the curve
@@ -638,10 +660,36 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     if (!s) return null;
     return `${s.size.toLocaleString('en-US')} · ${WINDOW_FUNCTIONS.find((w) => w.id === s.windowFn)?.label ?? s.windowFn}`;
   };
+  const selectable = (p: Plot) => !((comparing && p.hidden) || offGraph(p));
   const focusPlot = (p: Plot) => {
-    if ((comparing && p.hidden) || offGraph(p)) return;
+    setPicked(new Set());
+    if (!selectable(p)) return;
     setFocusedId(p.id);
   };
+  /** ⌘ / Ctrl-click: the row in or out of the picked rows */
+  const togglePicked = (p: Plot) => {
+    const next = new Set(pickedRows);
+    if (next.has(p.id)) {
+      next.delete(p.id);
+      if (p.id === selectedId) {
+        const other = plots.find((q) => next.has(q.id) && selectable(q));
+        if (other) setFocusedId(other.id);
+      }
+    } else {
+      next.add(p.id);
+      if (selectable(p)) setFocusedId(p.id);
+    }
+    setPicked(next);
+  };
+  /** Shift-click: the run of rows from the selected curve to this one */
+  const pickRange = (p: Plot) => {
+    const from = plots.findIndex((q) => q.id === (selectedId ?? p.id));
+    const to = plots.findIndex((q) => q.id === p.id);
+    const [a, b] = from <= to ? [from, to] : [to, from];
+    setPicked(new Set(plots.slice(a, b + 1).map((q) => q.id)));
+  };
+  /** the rows an action on `id` takes: every picked row when it is one of them */
+  const actionRows = (id: number) => (pickedRows.has(id) && pickedRows.size > 1 ? plots.filter((p) => pickedRows.has(p.id)) : plots.filter((p) => p.id === id));
 
   const setPlotColour = (id: number, colour: string) => {
     setPlots((ps) => ps.map((p) => (p.id === id ? { ...p, colour } : p)));
@@ -1085,10 +1133,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               aria-label={`Analysis settings: ${algorithmLabel}, ${windowLabel}, size ${size}`}
               onClick={() => setSettingsOpen((o) => !o)}
             >
-              <span className="plot-spectrum__summary-text">{algorithmLabel} · {windowLabel} · {size}</span>
+              <span className="plot-spectrum__summary-text">{algorithmLabel} · {windowShort} · {size}</span>
               <span className="plot-spectrum__summary-caret musescore-icon" aria-hidden>{'\uEF12'}</span>
             </button>
-            <LabeledCheckbox label="Show grid" checked={grid} onChange={setGrid} />
             {/* a correlation's lag axis is always linear: the choice is a spectrum's */}
             <LabeledCheckbox label="Linear frequency scale" checked={linear} onChange={setLinear} disabled={correlation} />
           </span>
@@ -1300,6 +1347,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           className="plot-spectrum__table"
           role="table"
           aria-label="Plotted curves"
+          aria-multiselectable
           data-plot-table
           maxBodyHeight={PLOT_TABLE_MAX_BODY}
           style={{ '--list-item-bg-active': theme.background.table.row.selected } as React.CSSProperties}
@@ -1320,8 +1368,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 key={p.id}
                 role="row"
                 tabIndex={0}
-                aria-selected={selectedId === p.id}
-                selected={selectedId === p.id}
+                aria-selected={pickedRows.has(p.id)}
+                selected={pickedRows.has(p.id)}
                 className="plot-spectrum__row"
                 data-plot-row={p.id}
                 data-focused={selectedId === p.id ? '' : undefined}
@@ -1329,11 +1377,25 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 data-other-algorithm={offGraph(p) ? '' : undefined}
                 // A CLICK SELECTS: the curve comes to the front and the readout
                 // reads it; the project is not touched. It stays selected.
-                onClick={() => focusPlot(p)}
+                data-picked={pickedRows.has(p.id) ? '' : undefined}
+                onClick={(e) => {
+                  if (e.shiftKey) pickRange(p);
+                  else if (e.metaKey || e.ctrlKey) togglePicked(p);
+                  else focusPlot(p);
+                }}
                 onKeyDown={(e) => {
                   if (e.target !== e.currentTarget) return;
-                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); focusPlot(p); }
-                  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); removePlot(p.id); }
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (e.metaKey || e.ctrlKey) togglePicked(p);
+                    else if (e.shiftKey) pickRange(p);
+                    else focusPlot(p);
+                  }
+                  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+                    e.preventDefault(); e.stopPropagation();
+                    setPicked(new Set(plots.map((q) => q.id)));
+                  }
+                  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); e.stopPropagation(); removePlots(actionRows(p.id).map((q) => q.id)); }
                 }}
               >
                 <TableCell role="cell" width={PLOT_TABLE_COLUMNS[0].width} className="plot-spectrum__eye-cell">
@@ -1442,8 +1504,16 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               {/* THE ROW'S EXPORT AND REMOVE (2026-12-09, "let's tuck the export
                   and delete into the 3dot menu"), then the colours */}
               <ContextMenuItem label="Duplicate" icon={<Icon name="copy" size={16} />} onClick={() => duplicatePlot(plot.id)} onClose={close} />
-              <ContextMenuItem label="Export" icon={<Icon name="export" size={16} />} onClick={() => exportPlots([plot])} onClose={close} />
-              <ContextMenuItem label="Remove" icon={<Icon name="trash" size={16} />} onClick={() => removePlot(plot.id)} onClose={close} />
+              {(() => {
+                const rows = actionRows(plot.id);
+                const n = rows.length > 1 ? ` ${rows.length} curves` : '';
+                return (
+                  <>
+                    <ContextMenuItem label={`Export${n}`} icon={<Icon name="export" size={16} />} onClick={() => exportPlots(rows)} onClose={close} />
+                    <ContextMenuItem label={`Remove${n}`} icon={<Icon name="trash" size={16} />} onClick={() => removePlots(rows.map((q) => q.id))} onClose={close} />
+                  </>
+                );
+              })()}
               <div className="context-menu-separator" role="separator" />
               {/* PLOT COLOR ▸ (2026-12-28, "Let's get curve colour as a child
                   item of 'Plot color'" — the app's Track color ▸ / Clip
@@ -1475,6 +1545,16 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                 label="Mix selected tracks into one curve"
                 checked={settings.mixTracks}
                 onClick={() => setSettings({ mixTracks: !settings.mixTracks })}
+                onClose={close}
+              />
+              <div className="context-menu-separator" role="separator" />
+              {/* SHOW GRID LIVES HERE (2026-12-28, "Perhaps show grid can go into
+                  3 dot menu?" — the summary button's long names wrapped the
+                  tool row), with the graph's other looks */}
+              <ContextMenuItem
+                label="Show grid"
+                checked={grid}
+                onClick={() => setGrid(!grid)}
                 onClose={close}
               />
               <div className="context-menu-separator" role="separator" />
