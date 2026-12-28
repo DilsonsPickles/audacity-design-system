@@ -298,7 +298,10 @@ export const TrackControlPanel: React.FC<TrackControlPanelProps> = ({
     renamingRef.current = false;
     const next = renameDraft.trim();
     if (next && next !== trackName) onRename?.(next);
-    focusReturnRef.current = true;
+    // Enter hands the focus back to the name; a click away leaves it where
+    // the click put it (2026-12-28: it pulled the focus back to this track
+    // while the click had made another track the one you are on)
+    if (how === 'enter') focusReturnRef.current = true;
     setIsRenaming(false);
     onRenameEnd?.(next || null, how);
   };
