@@ -207,9 +207,9 @@ function createWindow(url) {
   const POPOUT_MIN_SIZES = {
     // Plot spectrum narrows to 400 (2026-12-09, "nice and skinny" — its
     // content gives way by width) and can't be made shorter than it opens
-    // (the spec's AC9): it opens 868 tall, or as tall as the screen allows,
-    // never under 760
-    'audacity-panel-popout-Plot-spectrum': { minWidth: 400, minHeight: 760 },
+    // (the spec's AC9): it opens 913 tall, or as tall as the screen allows,
+    // never under 805 (868 / 760 until the preset bar, 2026-12-28)
+    'audacity-panel-popout-Plot-spectrum': { minWidth: 400, minHeight: 805 },
     'audacity-panel-popout-Spectrum-analyzer': { minWidth: 480, minHeight: 400 },
   };
   win.webContents.setWindowOpenHandler(({ url: target, frameName }) => {

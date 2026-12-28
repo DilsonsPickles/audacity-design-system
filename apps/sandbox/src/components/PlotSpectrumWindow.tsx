@@ -240,8 +240,13 @@ export function widthTier(contentPx: number): PlotWidthTier {
  *  that cannot hold it (a 13-inch laptop's), never under the 760 the OS
  *  window's least height is (main.cjs) */
 const OPEN_WIDTH = 800;
-const OPEN_HEIGHT = 868;
-const openHeight = () => (typeof window === 'undefined' ? OPEN_HEIGHT : Math.min(OPEN_HEIGHT, Math.max(760, (window.screen?.availHeight || OPEN_HEIGHT) - 40)));
+// 913 = 868 + the preset bar's 45 (2026-12-28, "Now that we've got presets,
+// we've got a responsive design issue": the bar pushed the body into
+// scrolling at the old heights, the settings sliding under the top bars);
+// never under 805, the least main.cjs allows
+const OPEN_HEIGHT = 913;
+export const LEAST_HEIGHT = 805;
+const openHeight = () => (typeof window === 'undefined' ? OPEN_HEIGHT : Math.min(OPEN_HEIGHT, Math.max(LEAST_HEIGHT, (window.screen?.availHeight || OPEN_HEIGHT) - 40)));
 
 /** the graph's width before it has been measured */
 
