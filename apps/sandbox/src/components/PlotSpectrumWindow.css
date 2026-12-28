@@ -453,34 +453,37 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 .plot-spectrum__altered::before { content: '· '; white-space: pre; }
 .plot-spectrum__altered-icon { font-size: 14px; line-height: 1; color: var(--ps-warning-icon); }
 
-/* THE MESSAGE AREA (2026-12-28): a full-bleed strip under the selection bar
-   while there is something to say — the kind's tint, its glyph in the kind's
-   colour, the text in the primary colour (the kinds' own text colours fail
-   contrast on their tints), an × at the right; the text wraps, never cut */
+/* THE MESSAGE AREA (2026-12-28; a card in the body since 2026-12-29): while
+   there is something to say — the kind's tint and border, its glyph in the
+   kind's colour, the text in the primary colour (the kinds' own text colours
+   fail contrast on their tints), an × at the right; the text wraps, never cut */
 .plot-spectrum__message {
+  /* the Project recovery info card (40 - Project recovery, 10400:18571):
+     a tinted card with its kind's border, 4px corners, 16px in, the icon in
+     a column of its own 16px from the text */
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 16px;
   flex: 0 0 auto;
-  width: 100%;
   box-sizing: border-box;
-  padding: 6px 8px 6px 16px;
-  border-bottom: 1px solid var(--ps-border);
+  padding: 16px;
+  border: 1px solid var(--ps-message-border);
+  border-radius: 4px;
   background: var(--ps-message-bg);
   color: var(--ps-text);
   font-size: 12px;
   line-height: 16px;
 }
-.plot-spectrum__message[data-plot-message='info'] { --ps-message-bg: var(--ps-info-bg); --ps-message-icon: var(--ps-info-icon); }
-.plot-spectrum__message[data-plot-message='warning'] { --ps-message-bg: var(--ps-warning-bg); --ps-message-icon: var(--ps-warning-icon); }
-.plot-spectrum__message[data-plot-message='error'] { --ps-message-bg: var(--ps-error-bg); --ps-message-icon: var(--ps-error-icon); }
+.plot-spectrum__message[data-plot-message='info'] { --ps-message-bg: var(--ps-info-bg); --ps-message-icon: var(--ps-info-icon); --ps-message-border: var(--ps-info-border); }
+.plot-spectrum__message[data-plot-message='warning'] { --ps-message-bg: var(--ps-warning-bg); --ps-message-icon: var(--ps-warning-icon); --ps-message-border: var(--ps-warning-border); }
+.plot-spectrum__message[data-plot-message='error'] { --ps-message-bg: var(--ps-error-bg); --ps-message-icon: var(--ps-error-icon); --ps-message-border: var(--ps-error-border); }
 .plot-spectrum__message-icon {
   flex-shrink: 0;
   width: 16px;
-  margin-top: 0;
   color: var(--ps-message-icon);
   font-size: 16px;
   line-height: 16px;
+  text-align: center;
 }
 .plot-spectrum__message-text { flex: 1; min-width: 0; padding-top: 0; }
 .plot-spectrum__message-close {
@@ -490,7 +493,7 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
   justify-content: center;
   width: 20px;
   height: 20px;
-  margin: -2px 0;
+  margin: -2px -4px -2px 0;
   padding: 0;
   border: 0;
   border-radius: 3px;

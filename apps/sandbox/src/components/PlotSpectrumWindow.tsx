@@ -5,6 +5,7 @@ import {
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
   WINDOW_FUNCTIONS, SPECTRUM_SIZES, SPECTRUM_ALGORITHMS, type Spectrum, type WindowFunctionId,
 } from '../utils/spectrum';
+import { colors } from '@audacity-ui/tokens';
 import { downloadBlob } from '../utils/downloadBlob';
 import { spectrumExportText, parseSpectrumFile, type SpectrumFileMeta, type SpectrumFileRead } from '../utils/spectrumFile';
 import { useSpectrumZoom } from '../hooks/useSpectrumZoom';
@@ -308,6 +309,15 @@ export function tracksLabel(tracks: PlotSpectrumTrack[]): string {
   if (tracks.length === 0) return 'No track';
   if (tracks.length === 1) return tracks[0].name;
   return `${tracks.length} tracks`;
+}
+
+/** Whether a #rrggbb colour is light (relative luminance over a half). */
+function isLightHex(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})/i.exec(hex);
+  if (!m) return true;
+  const n = parseInt(m[1], 16);
+  const lin = (c: number) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255) > 0.5;
 }
 
 export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion, selectionHasAudio, selectionAltered, osWindow = true }: PlotSpectrumWindowProps) {
@@ -1032,6 +1042,17 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   const drawOrder = [...shown].sort((a, b) => (a.id === selectedId ? 1 : 0) - (b.id === selectedId ? 1 : 0));
 
+  // THE MESSAGE CARD'S COLOURS (2026-12-29, the Project recovery info card,
+  // "light mode reference for info box"): on a light surface its border is
+  // the kind's ramp at 600 and its glyph at 900 — a step lighter and a step
+  // darker than the semantic border (700) and icon (800); the dark theme
+  // keeps its semantic pair
+  const lightSurface = isLightHex(theme.background.surface.default);
+  const cardColours = (hue: 'blue' | 'orange' | 'red', kind: 'info' | 'warning' | 'error') => (lightSurface
+    ? { border: colors[hue][600], icon: colors[hue][900] }
+    : { border: theme.semantic[kind].border, icon: theme.semantic[kind].icon });
+  const card = { info: cardColours('blue', 'info'), warning: cardColours('orange', 'warning'), error: cardColours('red', 'error') };
+
   const style = {
     '--ps-text': theme.foreground.text.primary,
     '--ps-text-2': theme.foreground.text.secondary,
@@ -1039,11 +1060,14 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     '--ps-table-line': theme.background.table.row.border,
     '--ps-well': theme.background.surface.inset,
     '--ps-info-bg': theme.semantic.info.backgroundSubtle,
-    '--ps-info-icon': theme.semantic.info.icon,
+    '--ps-info-icon': card.info.icon,
+    '--ps-info-border': card.info.border,
     '--ps-warning-bg': theme.semantic.warning.backgroundSubtle,
-    '--ps-warning-icon': theme.semantic.warning.icon,
+    '--ps-warning-icon': card.warning.icon,
+    '--ps-warning-border': card.warning.border,
     '--ps-error-bg': theme.semantic.error.backgroundSubtle,
-    '--ps-error-icon': theme.semantic.error.icon,
+    '--ps-error-icon': card.error.icon,
+    '--ps-error-border': card.error.border,
     '--ps-input-bg': theme.background.control.input.idle,
     '--ps-input-border': theme.border.input.idle,
     '--ps-input-border-hover': theme.border.input.hover,
@@ -1148,7 +1172,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       className="plot-spectrum__message"
       data-plot-message={message.kind}
       role={message.kind === 'error' ? 'alert' : 'status'}
-      style={style}
     >
       <span className="plot-spectrum__message-icon musescore-icon" aria-hidden>{MESSAGE_ICONS[message.kind]}</span>
       <span className="plot-spectrum__message-text">{message.text}</span>
@@ -1166,6 +1189,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
 
   const body = (
       <div className="plot-spectrum" data-plot-spectrum data-plot-width={tier} ref={setRootEl} style={style} onPointerDownCapture={clearOnPress}>
+        {/* THE MESSAGE IS A CARD IN THE BODY (2026-12-29, "I want the info
+            strip to be contained so it matches what I showed you yesterday
+            in project recovery"): the body's first item, inset by its
+            padding, over the settings row */}
+        {messageArea}
         <input
           ref={importInputRef}
           type="file"
@@ -1657,7 +1685,6 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       <PopoutPanel title="Plot spectrum" width={OPEN_WIDTH} height={openHeight()} frame="dialog" os={os} onClose={onClose} onBlocked={() => setPopupBlocked(true)}>
         {presetBar}
         {selectionBar}
-        {messageArea}
         <div className="dialog__body plot-spectrum-body">{body}</div>
         {footer}
       </PopoutPanel>
@@ -1679,7 +1706,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       minResizeWidth={MIN_WIDTH}
       // AC9: never smaller than it opened, as the OS window (main.cjs)
       minSizeIsOpeningSize
-      headerContent={<div className="plot-spectrum__header-stack">{presetBar}{selectionBar}{messageArea}</div>}
+      headerContent={<div className="plot-spectrum__header-stack">{presetBar}{selectionBar}</div>}
       footer={footer}
     >
       {body}
