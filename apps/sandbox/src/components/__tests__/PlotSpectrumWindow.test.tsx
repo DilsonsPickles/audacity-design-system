@@ -70,7 +70,7 @@ describe('PlotSpectrumWindow', () => {
   it('with no selection there is nothing to plot', () => {
     const { plotButton } = renderWindow(null);
     expect(plotButton().disabled).toBe(true);
-    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('None');
+    expect(document.querySelector('[data-plot-selection]')?.textContent).toContain('Select some audio in the project');
   });
 
   it('opening with a selection plots it at once; a reopen adds no duplicate', () => {
