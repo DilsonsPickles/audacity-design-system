@@ -289,12 +289,14 @@ export function widthTier(contentPx: number): PlotWidthTier {
  *  that cannot hold it (a 13-inch laptop's), never under the 760 the OS
  *  window's least height is (main.cjs) */
 const OPEN_WIDTH = 800;
-// 913 = 868 + the preset bar's 45 (2026-12-28, "Now that we've got presets,
-// we've got a responsive design issue": the bar pushed the body into
-// scrolling at the old heights, the settings sliding under the top bars);
-// never under 805, the least main.cjs allows
-const OPEN_HEIGHT = 913;
-export const LEAST_HEIGHT = 805;
+// 680 (2026-12-29, "Again, I think it's too tall" — it was 913, which on a
+// 982pt display gave the graph ~530pt): the window's natural height with
+// one curve and the graph at its full 320, measured at 672; more curves or
+// a message take their room from the graph (down to its 160) before the
+// body scrolls. The least height is the same (AC9: never smaller than it
+// opens), main.cjs's minHeight
+const OPEN_HEIGHT = 680;
+export const LEAST_HEIGHT = 680;
 
 /** The message area's one message: an info, a warning or an error (2026-12-28) */
 export interface PlotMessage { kind: 'info' | 'warning' | 'error'; text: string }
