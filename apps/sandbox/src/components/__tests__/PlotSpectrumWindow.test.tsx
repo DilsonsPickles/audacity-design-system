@@ -1490,3 +1490,51 @@ describe('PlotSpectrumWindow — the table\'s tooltips', () => {
     }
   });
 });
+
+// ONCE PER OPENING, THEN THE ROW'S ⓘ (2026-12-29, "will the stretched audio
+// info box appear every single time?")
+describe('PlotSpectrumWindow — the stretched-clip note', () => {
+  const ui = (readRegion: () => { samples: Float32Array; sampleRate: number; altered: boolean }, isOpen = true) => (
+    <PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen={isOpen} onClose={vi.fn()} selection={A} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>
+  );
+  const plot = () => fireEvent.click(Array.from(document.querySelectorAll('[data-plot-selection] button')).find((b) => b.textContent === 'Plot spectrum') as HTMLElement);
+  const card = () => document.querySelector('[data-plot-message]');
+  const marks = () => Array.from(document.querySelectorAll('[data-plot-altered]')).map((m) => m.getAttribute('data-plot-altered'));
+
+  it('the card comes with the first such plot and not again until the window is reopened; every such row keeps its ⓘ', () => {
+    let altered = true;
+    const read = () => ({ samples: tone, sampleRate: 44100, altered });
+    const { rerender } = render(ui(read));
+    expect(card()?.textContent).toContain(STRETCHED_WARNING);
+    plot();
+    expect(card()).toBeNull();
+    altered = false;
+    plot();
+    expect(marks()).toEqual(['1', '2']);
+    // the ⓘ says the whole note, to the pointer and to a screen reader
+    const mark = document.querySelector('[data-plot-altered="1"]') as HTMLElement;
+    expect(mark.getAttribute('data-tooltip')).toBe(STRETCHED_WARNING);
+    expect(mark.getAttribute('aria-label')).toBe(STRETCHED_WARNING);
+    altered = true;
+    rerender(ui(read, false));
+    rerender(ui(read, true));
+    plot();
+    expect(card()?.textContent).toContain(STRETCHED_WARNING);
+  });
+
+  it('a plain first plot does not use the card up', () => {
+    let altered = false;
+    render(ui(() => ({ samples: tone, sampleRate: 44100, altered })));
+    expect(card()).toBeNull();
+    altered = true;
+    plot();
+    expect(card()?.getAttribute('data-plot-message')).toBe('info');
+  });
+
+  it('a duplicate of such a curve keeps the ⓘ', () => {
+    render(ui(() => ({ samples: tone, sampleRate: 44100, altered: true })));
+    fireEvent.click(document.querySelector('[data-plot-menu="1"]') as HTMLElement);
+    fireEvent.click(Array.from(document.body.querySelectorAll('.context-menu-item')).find((el) => el.querySelector('.context-menu-item-label')?.textContent === 'Duplicate') as HTMLElement);
+    expect(marks()).toEqual(['1', '2']);
+  });
+});

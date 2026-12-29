@@ -545,6 +545,7 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 .plot-spectrum[data-plot-settings='stack'] .plot-spectrum__bar-tools { justify-content: flex-end; }
 .plot-spectrum[data-plot-settings='stack'] .plot-spectrum__spacer { display: none; }
 /* the times a second line under the curve's name */
+.plot-spectrum__altered { flex-shrink: 0; margin-left: 6px; font-size: 16px; line-height: 16px; color: var(--ps-info-icon); }
 .plot-spectrum__curve-text {
   display: flex;
   flex-direction: column;

@@ -84,6 +84,8 @@ interface Plot {
    *  curve does in Audacity 3. An imported curve is always locked — its
    *  levels are the file's. */
   locked?: { size: number; windowFn: WindowFunctionId };
+  /** plotted from a stretched or pitch-shifted clip's ORIGINAL audio: the row's ⓘ */
+  altered?: boolean;
 }
 
 /** Curve colours on the dark graph — distinct from each other and from the
@@ -270,7 +272,7 @@ function useHoverTip() {
     if (from && to && from.contains(to)) return;
     hide();
   };
-  const node = tip ? <Tooltip content={tip.text} x={tip.x} y={tip.y} container={tip.body} /> : null;
+  const node = tip ? <Tooltip content={tip.text} x={tip.x} y={tip.y} container={tip.body} maxWidth={280} /> : null;
   return { node, handlers: { onMouseOver, onMouseOut, onMouseDown: hide, onWheel: hide } };
 }
 
@@ -609,6 +611,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // plots, they can select each track one by one" — the spec's AC16 and
   // Audacity 3's behaviour, reversing 2026-12-09's curve per track): the
   // tracks are summed, by readRegion, and read as one
+  const stretchedSaidRef = React.useRef(false);
   const plotSelection = async () => {
     if (!selection || reading || selectionHasAudio === false) return;
     setMessage(null);
@@ -637,7 +640,14 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     // from their original audio, never rendered and never refused — the
     // window says so, and says what it means (the spec's design point): the
     // frequencies and notes are the original's, not what is heard
-    if (region.altered) notes.push(STRETCHED_WARNING);
+    // Said ONCE EACH TIME THE WINDOW IS OPEN (2026-12-29, "will the
+    // stretched audio info box appear every single time?"): the ⓘ on each
+    // such curve's row goes on saying it
+    const altered = region.altered === true;
+    if (altered && !stretchedSaidRef.current) {
+      stretchedSaidRef.current = true;
+      notes.push(STRETCHED_WARNING);
+    }
     // TOO LONG: the start is analysed, and the window says so (AC17, Audacity 3's message)
     const cut = region.samples.length > MAX_ANALYSED_SAMPLES;
     const samples = cut ? region.samples.slice(0, MAX_ANALYSED_SAMPLES) : region.samples;
@@ -655,7 +665,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
       const colour = clipHex[source.tracks[0]?.color ?? '']
         ?? PLOT_COLOURS.find((c) => !used.has(c))
         ?? PLOT_COLOURS[(id - 1) % PLOT_COLOURS.length];
-      return [...ps, { id, name: `Curve ${id}`, colour, source, samples, sampleRate }];
+      return [...ps, { id, name: `Curve ${id}`, colour, source, samples, sampleRate, altered }];
     });
     // the new curve takes the selection
     setFocusedId(id);
@@ -775,6 +785,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   React.useEffect(() => {
     if (!isOpen) {
       autoPlotArmedRef.current = true;
+      // the next opening says the stretched-clip note again
+      stretchedSaidRef.current = false;
       return;
     }
     if (!autoPlotArmedRef.current) return;
@@ -1543,6 +1555,11 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                       </span>
                     );
                   })()}
+                  {/* FROM ORIGINAL AUDIO (2026-12-29): the stretched-clip note, kept
+                      with the curve it is about once its card has gone */}
+                  {p.altered && (
+                    <span className="plot-spectrum__altered musescore-icon" data-plot-altered={p.id} role="img" aria-label={STRETCHED_WARNING} data-tooltip={STRETCHED_WARNING}>{MESSAGE_ICONS.info}</span>
+                  )}
                   {/* an imported curve made with another algorithm cannot be re-plotted under this one */}
                   {p.imported && offGraph(p) && (
                     <small className="plot-spectrum__algorithm-note">{SPECTRUM_ALGORITHMS.find((a) => a.id === p.imported!.algorithm)?.label} only</small>
