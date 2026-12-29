@@ -9,9 +9,9 @@
 }
 
 .tooltip__content {
-  background-color: #F8F8F9;
-  color: #14151A;
-  border: 1px solid #D4D5D9;
+  background-color: var(--tooltip-bg, #F8F8F9);
+  color: var(--tooltip-text, #14151A);
+  border: 1px solid var(--tooltip-border, #D4D5D9);
   padding: 6px;
   border-radius: 4px;
   font-size: 12px;

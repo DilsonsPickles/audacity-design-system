@@ -33,6 +33,10 @@ export const Tooltip: React.FC<TooltipProps> = ({
   offset = 8,
   container,
 }) => {
+  // THEME-AWARE (2026-12-29, "Tooltips should be theme aware"): the context
+  // menu's surface, border and text — in the light theme the Figma
+  // tooltip's #F8F8F9 / #D4D5D9 / #14151A, which were hard-coded
+  const { theme } = useTheme();
   if (!visible) return null;
 
   const tooltipElement = (
@@ -41,7 +45,10 @@ export const Tooltip: React.FC<TooltipProps> = ({
       style={{
         left: `${x}px`,
         top: `${y - offset}px`,
-      }}
+        '--tooltip-bg': theme.background.menu.background,
+        '--tooltip-border': theme.border.default,
+        '--tooltip-text': theme.foreground.text.primary,
+      } as React.CSSProperties}
     >
       <div className="tooltip__content">
         {content}
@@ -52,9 +59,9 @@ export const Tooltip: React.FC<TooltipProps> = ({
           {/* Triangle with stroke - pointing up (will be rotated 180deg in CSS) */}
           <path
             d="M1 6.5L8 1L15 6.5"
-            stroke="#D4D5D9"
+            stroke="var(--tooltip-border)"
             strokeWidth="1"
-            fill="#F8F8F9"
+            fill="var(--tooltip-bg)"
             strokeLinejoin="miter"
           />
         </svg>
