@@ -229,16 +229,16 @@ const PLOT_TABLE_COLUMNS: { name: string; width?: number; label?: string }[] = [
 ];
 const PLOT_TABLE_MAX_BODY = 4 * 41;
 
-/** NICE AND SKINNY (2026-12-09, "let's work on responsive behaviour so this
- *  window can be nice and skinny", then "400 min is fine"): the window
- *  narrows to `MIN_WIDTH`, and what gives way goes by the CONTENT's own
- *  width (the window's less its padding) — WIDE as designed; MEDIUM under
- *  688 (a 720 window): the Start and Finish columns go, the settings take
- *  two rows, the readout two lines; NARROW under 488 (a 520 window): each
- *  setting a row of its own, the tool row's checkboxes under its buttons,
- *  the times a second line under the curve */
-export const MIN_WIDTH = 400;
-export type PlotWidthTier = 'wide' | 'medium' | 'narrow';
+/** THE LEAST WIDTH (2026-12-29, "Maybe we make the min-width like this" — his
+ *  674px window): the narrowest that keeps Algorithm, Function, Size and the
+ *  buttons on ONE row, 640px of content. It was 400 from 2026-12-09, with
+ *  stacked settings and a narrow table under it ("This view seems weird"),
+ *  both gone. main.cjs's POPOUT_MIN_SIZES holds the same number.
+ *
+ *  What gives way goes by the CONTENT's width: WIDE from 688; MEDIUM under
+ *  it, the Start and Finish columns going */
+export const MIN_WIDTH = 674;
+export type PlotWidthTier = 'wide' | 'medium';
 /** THE TABLE'S TOOLTIPS (2026-12-29, "Can we get some tooltips on the
  *  show/hide eye icon and the lock icon?"): the clip properties panel's way —
  *  the nearest `data-tooltip` under the pointer, shown above its middle after
@@ -276,14 +276,8 @@ function useHoverTip() {
   return { node, handlers: { onMouseOver, onMouseOut, onMouseDown: hide, onWheel: hide } };
 }
 
-/** The least content width that holds Algorithm, Function and Size on one
- *  row beside the tool buttons (2026-12-29): labels, a 104px Size, the four
- *  buttons, and about 100px for each of the other two. */
-export const SETTINGS_ROW_MIN = 640;
-
 export function widthTier(contentPx: number): PlotWidthTier {
-  if (contentPx <= 0 || contentPx >= 688) return 'wide';
-  return contentPx >= 488 ? 'medium' : 'narrow';
+  return contentPx <= 0 || contentPx >= 688 ? 'wide' : 'medium';
 }
 
 /** The window opens at the v2 frame's size, 800 × 868 — shorter on a screen
@@ -529,19 +523,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // THE CONTENT'S WIDTH, for the tier
   const [rootEl, setRootEl] = React.useState<HTMLDivElement | null>(null);
   const [tier, setTier] = React.useState<PlotWidthTier>('wide');
-  // THE SETTINGS ARE ONE ROW UNTIL THEY CANNOT BE (2026-12-29, "I don't want
-  // this layout" — the medium tier's two-row grid, Size under Algorithm and
-  // the buttons floating between the rows): one row while the content is
-  // SETTINGS_ROW_MIN wide, the dropdowns giving way; under it, stacked, each
-  // a row of its own with the buttons under them
-  const [settingsStacked, setSettingsStacked] = React.useState(false);
   React.useEffect(() => {
     if (!rootEl) return;
-    const measure = () => {
-      const w = Math.round(rootEl.clientWidth);
-      setTier(widthTier(w));
-      setSettingsStacked(w > 0 && w < SETTINGS_ROW_MIN);
-    };
+    const measure = () => setTier(widthTier(Math.round(rootEl.clientWidth)));
     measure();
     const RO = rootEl.ownerDocument.defaultView?.ResizeObserver ?? (typeof ResizeObserver !== 'undefined' ? ResizeObserver : null);
     if (!RO) return;
@@ -550,9 +534,8 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     return () => ro.disconnect();
   }, [rootEl]);
   const showTimes = tier === 'wide';
-  const showDuration = tier !== 'narrow';
   const tableColumns = PLOT_TABLE_COLUMNS
-    .filter((c) => (showTimes || (c.name !== 'Start time' && c.name !== 'Finish time')) && (showDuration || c.name !== 'Duration'));
+    .filter((c) => showTimes || (c.name !== 'Start time' && c.name !== 'Finish time'));
   const columnWidth = (name: string) => tableColumns.find((c) => c.name === name)?.width;
   const nextId = React.useRef(1);
   // the row's ⋯ menu: which plot, where, and in which document (the OS
@@ -1224,7 +1207,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   );
 
   const body = (
-      <div className="plot-spectrum" data-plot-spectrum data-plot-width={tier} data-plot-settings={settingsStacked ? 'stack' : 'row'} ref={setRootEl} style={style} onPointerDownCapture={clearOnPress}>
+      <div className="plot-spectrum" data-plot-spectrum data-plot-width={tier} ref={setRootEl} style={style} onPointerDownCapture={clearOnPress}>
         {/* THE MESSAGE IS A CARD IN THE BODY (2026-12-29, "I want the info
             strip to be contained so it matches what I showed you yesterday
             in project recovery"): the body's first item, inset by its
@@ -1541,19 +1524,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                       name says which is which) */}
                   {(() => {
                     const settingsText = p.locked ? lockedLabel(p) : null;
-                    const label = p.imported ? p.name : <>{p.id}<span className="plot-spectrum__curve-track"> · {tracksLabel(p.source!.tracks)}</span>{settingsText && <span className="plot-spectrum__curve-settings" data-plot-settings>{'\u00A0· '}{settingsText}</span>}</>;
-                    if (tier !== 'narrow') return label;
-                    // NARROW: the times a second line under the curve
-                    const start = p.source?.startTime ?? p.imported?.startTime;
-                    const end = p.source?.endTime ?? p.imported?.endTime;
-                    return (
-                      <span className="plot-spectrum__curve-text">
-                        <span className="plot-spectrum__curve-name">{label}</span>
-                        {start !== undefined && end !== undefined && (
-                          <small className="plot-spectrum__curve-times">{formatPlotTime(start)} – {formatPlotTime(end)} · {formatPlotDuration(end - start)}</small>
-                        )}
-                      </span>
-                    );
+                    return p.imported ? p.name : <>{p.id}<span className="plot-spectrum__curve-track"> · {tracksLabel(p.source!.tracks)}</span>{settingsText && <span className="plot-spectrum__curve-settings" data-plot-settings>{'\u00A0· '}{settingsText}</span>}</>;
                   })()}
                   {/* FROM ORIGINAL AUDIO (2026-12-29): the stretched-clip note, kept
                       with the curve it is about once its card has gone */}
@@ -1573,7 +1544,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     <>
                       {showTimes && <TableCell role="cell" width={columnWidth('Start time')}>{start !== undefined ? formatPlotTime(start) : '—'}</TableCell>}
                       {showTimes && <TableCell role="cell" width={columnWidth('Finish time')}>{end !== undefined ? formatPlotTime(end) : '—'}</TableCell>}
-                      {showDuration && <TableCell role="cell" width={columnWidth('Duration')}>{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</TableCell>}
+                      <TableCell role="cell" width={columnWidth('Duration')}>{start !== undefined && end !== undefined ? formatPlotDuration(end - start) : '—'}</TableCell>
                     </>
                   );
                 })()}

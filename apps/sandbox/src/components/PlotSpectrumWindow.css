@@ -525,38 +525,5 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 }
 .plot-spectrum__selection .button { flex-shrink: 0; }
 
-/* STACKED (content under SETTINGS_ROW_MIN, 2026-12-29 — the medium tier's
-   two-row grid is gone): each setting a row of its own, a label column so
-   the dropdowns line up, Size only as wide as its values, the buttons under
-   them at the right */
-.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__settings {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__settings label > span:first-child { width: 56px; flex-shrink: 0; }
-.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__settings label:nth-child(3) { justify-self: start; }
-.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__settings label:nth-child(3) > :last-child { flex: 0 0 104px; width: 104px; }
-.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__bar {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-}
-.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__bar-tools { justify-content: flex-end; }
-.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__spacer { display: none; }
-/* the times a second line under the curve's name */
+/* the ⓘ of a curve read from original audio */
 .plot-spectrum__altered { flex-shrink: 0; margin-left: 6px; font-size: 16px; line-height: 16px; color: var(--ps-info-icon); }
-.plot-spectrum__curve-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 14px;
-}
-.plot-spectrum__curve-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plot-spectrum__curve-times {
-  font-size: 11px;
-  color: var(--ps-text-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
