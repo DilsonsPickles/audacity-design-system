@@ -178,8 +178,6 @@ export interface PreferencesState {
    *  does not know */
   plotSpectrumSettings: {
     algorithm?: string; size: number; windowFn: string; linear: boolean; grid: boolean;
-    /** a selection across tracks summed into ONE curve (2026-12-09; absent = off: a curve per track) */
-    mixTracks?: boolean;
     curveStyle?: 'outlined' | 'filled';
   };
 
