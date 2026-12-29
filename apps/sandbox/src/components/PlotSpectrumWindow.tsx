@@ -610,7 +610,9 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
     }
     // a refusal beside curves that did plot is still an error; the rest warn
     if (error) setMessage({ kind: 'error', text: [error, ...notes].join('. ') });
-    else if (notes.length > 0) setMessage({ kind: 'warning', text: notes.join('. ') });
+    // the stretched-clip note is INFORMATION, not a fault (2026-12-29, "It's
+    // still angry red"): blue on its own, a warning only beside a real one
+    else if (notes.length > 0) setMessage({ kind: notes.every((n) => n === STRETCHED_WARNING) ? 'info' : 'warning', text: notes.join('. ') });
     // each curve wears its track's colour; the fixed set stands in for a track
     // without one, and the row's ⋯ menu changes it either way (the range read,
     // not the selection now: it may have moved while a render ran)
@@ -1155,7 +1157,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                   the plot, in the message area */}
               {!noAudio && selectionAltered && (
                 <span className="plot-spectrum__altered" data-plot-altered>
-                  <span className="plot-spectrum__altered-icon musescore-icon" aria-hidden>{MESSAGE_ICONS.warning}</span>
+                  <span className="plot-spectrum__altered-icon musescore-icon" aria-hidden>{MESSAGE_ICONS.info}</span>
                   Stretched or pitched clips
                 </span>
               )}

@@ -1440,7 +1440,7 @@ describe('PlotSpectrumWindow — the message area', () => {
     expect(document.querySelector('[data-plot-message]')).toBeNull();
   });
 
-  it('a stretched or pitch-shifted clip plots from its original audio, with a warning that says so (AC18)', () => {
+  it('a stretched or pitch-shifted clip plots from its original audio, with a note (info, blue) that says so (AC18)', () => {
     const readRegion = vi.fn(() => ({ samples: tone, sampleRate: 44100, altered: true }));
     render(
       <PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} readRegion={readRegion} osWindow={false} /></ThemeProvider></PreferencesProvider>,
@@ -1448,7 +1448,7 @@ describe('PlotSpectrumWindow — the message area', () => {
     // it plots — never refused, never a dialog
     expect(document.querySelectorAll('[data-plot-row]')).toHaveLength(1);
     const msg = document.querySelector('[data-plot-message]') as HTMLElement;
-    expect(msg.getAttribute('data-plot-message')).toBe('warning');
+    expect(msg.getAttribute('data-plot-message')).toBe('info');
     expect(msg.getAttribute('role')).toBe('status');
     expect(msg.textContent).toContain(STRETCHED_WARNING);
     expect(STRETCHED_WARNING).toContain('original audio');
