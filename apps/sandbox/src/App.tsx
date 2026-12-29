@@ -1624,14 +1624,6 @@ function CanvasDemoContent() {
     return audioManagerRef.current.regionHasAudio(state.tracks.filter((t) => ids.includes(t.id)), plotSpectrumSelection.startTime, plotSpectrumSelection.endTime);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plotSpectrumSelection, state.tracks, isPlotSpectrumOpen]);
-  // …and whether a clip with audio there is stretched or pitch-shifted
-  // (2026-12-29), so the window can say so before a press
-  const plotSpectrumAltered = React.useMemo(() => {
-    if (!plotSpectrumSelection) return undefined;
-    const ids = plotSpectrumSelection.tracks.map((t) => t.id);
-    return audioManagerRef.current.regionAltered(state.tracks.filter((t) => ids.includes(t.id)), plotSpectrumSelection.startTime, plotSpectrumSelection.endTime);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plotSpectrumSelection, state.tracks, isPlotSpectrumOpen]);
   // The analyzer's sources: the master output, then every audio track
   const spectrumAnalyzerSources = React.useMemo<SpectrumAnalyzerSource[]>(() => [
     { id: MASTER_SOURCE_ID, name: 'Master output' },
@@ -2740,7 +2732,6 @@ function CanvasDemoContent() {
         os={preferences.operatingSystem}
         selection={plotSpectrumSelection}
         selectionHasAudio={plotSpectrumHasAudio}
-        selectionAltered={plotSpectrumAltered}
         // the original audio: a stretched or pitched clip is read before its stretch (2026-12-28, AC18)
         readRegion={(trackIds, start, end) => audioManagerRef.current.readRegionOriginal(state.tracks.filter((t) => trackIds.includes(t.id)), start, end)}
       />
