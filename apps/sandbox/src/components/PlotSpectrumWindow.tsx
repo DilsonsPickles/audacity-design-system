@@ -1,5 +1,5 @@
 import React from 'react';
-import { Dialog, DialogFooter, EffectHeader, TextInput, Dropdown, Button, ToolButton, ContextMenu, ContextMenuItem, Icon, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
+import { Dialog, DialogFooter, EffectHeader, TextInput, Dropdown, Button, ToolButton, ContextMenu, ContextMenuItem, Icon, Tooltip, TOOLTIP_DELAY_MS, useTheme, toast, usePreferences, Table, TableHeader, TableHeaderCell, TableBody, TableRow, TableCell } from '@audacity-ui/components';
 import {
   computeAnalysis, isCorrelation, linearTicks, type SpectrumAlgorithmId, spectrumDbAt, frequencyTicks, formatHzTick, noteName, formatHz, formatPlotTime, formatPlotDuration,
   frequencyToAxis, axisToFrequency, zoomDbView, rangeDbView, panDbView, climbToSummit, refinePeak, dbViewSpan, scrollDbView, DB_MAX_RANGE, dbAxisTicks, type DbView,
@@ -238,6 +238,43 @@ const PLOT_TABLE_MAX_BODY = 4 * 41;
  *  the times a second line under the curve */
 export const MIN_WIDTH = 400;
 export type PlotWidthTier = 'wide' | 'medium' | 'narrow';
+/** THE TABLE'S TOOLTIPS (2026-12-29, "Can we get some tooltips on the
+ *  show/hide eye icon and the lock icon?"): the clip properties panel's way —
+ *  the nearest `data-tooltip` under the pointer, shown above its middle after
+ *  TOOLTIP_DELAY_MS, gone on leaving, a press or a wheel — the design
+ *  system's Tooltip, never a browser `title`, portalled into the window the
+ *  control is in (the OS window is another document). */
+function useHoverTip() {
+  const [tip, setTip] = React.useState<{ text: string; x: number; y: number; body: Element } | null>(null);
+  const timer = React.useRef<number | null>(null);
+  const armed = React.useRef<HTMLElement | null>(null);
+  const clear = () => { if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null; } };
+  const hide = () => { clear(); armed.current = null; setTip(null); };
+  React.useEffect(() => clear, []);
+  const onMouseOver = (e: React.MouseEvent) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tooltip]');
+    const text = el?.dataset.tooltip;
+    if (!el || !text) { hide(); return; }
+    if (el === armed.current) { if (tip && tip.text !== text) setTip({ ...tip, text }); return; }
+    clear();
+    armed.current = el;
+    setTip(null);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      const r = el.getBoundingClientRect();
+      setTip({ text: el.dataset.tooltip ?? text, x: r.left + r.width / 2, y: r.top, body: el.ownerDocument.body });
+    }, TOOLTIP_DELAY_MS);
+  };
+  const onMouseOut = (e: React.MouseEvent) => {
+    const from = (e.target as HTMLElement).closest<HTMLElement>('[data-tooltip]');
+    const to = e.relatedTarget instanceof Node ? e.relatedTarget : null;
+    if (from && to && from.contains(to)) return;
+    hide();
+  };
+  const node = tip ? <Tooltip content={tip.text} x={tip.x} y={tip.y} container={tip.body} /> : null;
+  return { node, handlers: { onMouseOver, onMouseOut, onMouseDown: hide, onWheel: hide } };
+}
+
 /** The least content width that holds Algorithm, Function and Size on one
  *  row beside the tool buttons (2026-12-29): labels, a 104px Size, the four
  *  buttons, and about 100px for each of the other two. */
@@ -517,6 +554,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   const nextId = React.useRef(1);
   // the row's ⋯ menu: which plot, where, and in which document (the OS
   // window's menu must stay in its window — ContextMenu.portalTo)
+  const tableTip = useHoverTip();
   const [colourMenu, setColourMenu] = React.useState<{ id: number; x: number; y: number; doc: Document } | null>(null);
   // the tool row's ⋯ menu
   const [moreMenu, setMoreMenu] = React.useState<{ x: number; y: number; doc: Document } | null>(null);
@@ -1420,6 +1458,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
           aria-label="Plotted curves"
           aria-multiselectable
           data-plot-table
+          {...tableTip.handlers}
           maxBodyHeight={PLOT_TABLE_MAX_BODY}
           style={{ '--list-item-bg-active': theme.background.table.row.selected } as React.CSSProperties}
         >
@@ -1476,7 +1515,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     data-plot-eye={p.id}
                     aria-label={`${p.hidden ? 'Show' : 'Hide'} ${p.name}`}
                     aria-disabled={comparing ? undefined : true}
-                    title={comparing ? undefined : COMPARE_ONLY_NOTE}
+                    data-tooltip={comparing ? (p.hidden ? 'Show curve' : 'Hide curve') : COMPARE_ONLY_NOTE}
                     onClick={(e) => { e.stopPropagation(); if (comparing) togglePlotHidden(p.id); }}
                   >{p.hidden ? '\uEF54' : '\uEF53'}</button>
                 </TableCell>
@@ -1494,7 +1533,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
                     aria-pressed={!!(p.locked || p.imported)}
                     aria-disabled={p.imported || !comparing ? true : undefined}
                     data-resting={comparing ? undefined : ''}
-                    title={comparing ? undefined : COMPARE_ONLY_NOTE}
+                    data-tooltip={!comparing ? COMPARE_ONLY_NOTE : p.imported ? "Settings fixed by the file" : p.locked ? 'Unlock settings' : 'Lock settings'}
                     aria-label={p.imported ? `Settings fixed: ${p.name} keeps the file's values` : `Lock settings for ${p.name}`}
                     onClick={(e) => { e.stopPropagation(); if (!p.imported && comparing) togglePlotLocked(p.id); }}
                   >{p.locked || p.imported ? '\uEF5C' : '\uEF5D'}</button>
@@ -1560,6 +1599,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
             ))}
           </TableBody>
         </Table>
+        {tableTip.node}
 
         {/* THE ROW'S ⋯ MENU: the plot's colour (2026-11-17, "perhaps we
             also need an option to change the plot color. A menu button on

@@ -1,7 +1,7 @@
 .tooltip {
   position: fixed; /* Fixed positioning since we're using a portal to document.body */
   pointer-events: none;
-  z-index: 10000; /* Very high to appear above timeline ruler, track headers, and all other UI */
+  z-index: 10020; /* above dialogs (10000) and menus (10010) — a tooltip on a dialog's control is over it */
   user-select: none;
   /* Center horizontally around the x position */
   transform: translate(-50%, -100%);

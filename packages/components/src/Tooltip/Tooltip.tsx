@@ -14,6 +14,9 @@ export interface TooltipProps {
   visible?: boolean;
   /** Offset from cursor/target (default: 8px) */
   offset?: number;
+  /** Where the tooltip is portalled; default the module document's body.
+   *  A tooltip in another window (a popout) passes that window's body. */
+  container?: Element | null;
 }
 
 /**
@@ -28,6 +31,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   y,
   visible = true,
   offset = 8,
+  container,
 }) => {
   if (!visible) return null;
 
@@ -59,7 +63,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
   );
 
   // Render tooltip at document body level to escape stacking context issues
-  return createPortal(tooltipElement, document.body);
+  return createPortal(tooltipElement, container ?? document.body);
 };
 
 export default Tooltip;

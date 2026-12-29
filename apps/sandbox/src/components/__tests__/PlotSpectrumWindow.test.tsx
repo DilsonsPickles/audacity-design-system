@@ -1485,3 +1485,31 @@ describe('PlotSpectrumWindow — the message area', () => {
   });
 });
 
+
+describe('PlotSpectrumWindow — the table\'s tooltips', () => {
+  it('the eye and the lock show the design system\'s tooltip after the delay, naming what a press does', () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <PreferencesProvider><ThemeProvider><PlotSpectrumWindow isOpen onClose={vi.fn()} selection={A} readRegion={() => ({ samples: tone, sampleRate: 44100 })} osWindow={false} /></ThemeProvider></PreferencesProvider>,
+      );
+      const eye = document.querySelector('[data-plot-eye]') as HTMLElement;
+      const lock = document.querySelector('[data-plot-lock]') as HTMLElement;
+      expect(eye.getAttribute('title')).toBeNull();
+      expect(lock.getAttribute('title')).toBeNull();
+      fireEvent.mouseOver(eye);
+      expect(document.querySelector('.tooltip')).toBeNull();
+      act(() => { vi.advanceTimersByTime(400); });
+      expect(document.querySelector('.tooltip')?.textContent).toBe('Hide curve');
+      fireEvent.mouseOut(eye, { relatedTarget: document.body });
+      expect(document.querySelector('.tooltip')).toBeNull();
+      fireEvent.mouseOver(lock);
+      act(() => { vi.advanceTimersByTime(400); });
+      expect(document.querySelector('.tooltip')?.textContent).toBe('Lock settings');
+      fireEvent.mouseDown(lock);
+      expect(document.querySelector('.tooltip')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
