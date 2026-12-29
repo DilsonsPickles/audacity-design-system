@@ -93,4 +93,36 @@ describe('PopoutPanel', () => {
       stub.restore();
     }
   });
+
+  it('opens wholly on the screen — a window that would hang past the bottom or right is moved inside the available area', () => {
+    const stub = stubWindowOpen();
+    const scr = window.screen as Screen & { availLeft?: number; availTop?: number };
+    const saved = { availLeft: scr.availLeft, availTop: scr.availTop, availWidth: scr.availWidth, availHeight: scr.availHeight };
+    Object.defineProperties(window.screen, {
+      availLeft: { value: 0, configurable: true },
+      availTop: { value: 33, configurable: true },
+      availWidth: { value: 1512, configurable: true },
+      availHeight: { value: 949, configurable: true },
+    });
+    const sx = window.screenX; const sy = window.screenY;
+    Object.defineProperty(window, 'screenX', { value: 900, configurable: true });
+    Object.defineProperty(window, 'screenY', { value: 60, configurable: true });
+    try {
+      render(<PopoutPanel title="Probe Clamp" width={800} height={909} onClose={vi.fn()}><div /></PopoutPanel>);
+      const features = (window.open as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][2] as string;
+      // 900 + 120 + 800 > 1512 → 712; 60 + 120 + 909 > 33 + 949 → 73
+      expect(features).toContain('left=712');
+      expect(features).toContain('top=73');
+    } finally {
+      stub.restore();
+      Object.defineProperty(window, 'screenX', { value: sx, configurable: true });
+      Object.defineProperty(window, 'screenY', { value: sy, configurable: true });
+      Object.defineProperties(window.screen, {
+        availLeft: { value: saved.availLeft, configurable: true },
+        availTop: { value: saved.availTop, configurable: true },
+        availWidth: { value: saved.availWidth, configurable: true },
+        availHeight: { value: saved.availHeight, configurable: true },
+      });
+    }
+  });
 });

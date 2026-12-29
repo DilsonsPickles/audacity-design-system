@@ -320,8 +320,21 @@ export function PopoutPanel({ title, width, height, onClose, onDragMove, onDragE
       // panel opens under the pointer; otherwise land it over the
       // opener (Chromium clamps into the display either way).
       const tear = continueFromRef.current;
-      const left = Math.max(0, Math.round(tear ? tear.screenX - DRAG_OFFSET_X : (window.screenX || 0) + 120));
-      const top = Math.max(0, Math.round(tear ? tear.screenY - DRAG_OFFSET_Y : (window.screenY || 0) + 120));
+      // …AND KEPT WHOLLY ON THE SCREEN (2026-12-29, "starting position and
+      // size of plot spectrum window obscure the content in the window": on
+      // a 982pt-tall display a 909pt window opened 120pt below the main
+      // window's top ran its table and footer off the bottom — macOS lets a
+      // window hang past the screen's edge): moved up and left inside the
+      // screen's available area, as the floating menus are
+      const scr = window.screen as Screen & { availLeft?: number; availTop?: number };
+      const availLeft = scr?.availLeft ?? 0;
+      const availTop = scr?.availTop ?? 0;
+      const availRight = availLeft + (scr?.availWidth || Infinity);
+      const availBottom = availTop + (scr?.availHeight || Infinity);
+      const rawLeft = tear ? tear.screenX - DRAG_OFFSET_X : (window.screenX || 0) + 120;
+      const rawTop = tear ? tear.screenY - DRAG_OFFSET_Y : (window.screenY || 0) + 120;
+      const left = Math.round(Math.max(availLeft, Math.min(rawLeft, availRight - width)));
+      const top = Math.round(Math.max(availTop, Math.min(rawTop, availBottom - height)));
       const popout = window.open(
         '',
         frameName,
