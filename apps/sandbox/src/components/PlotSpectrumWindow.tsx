@@ -238,6 +238,11 @@ const PLOT_TABLE_MAX_BODY = 4 * 41;
  *  the times a second line under the curve */
 export const MIN_WIDTH = 400;
 export type PlotWidthTier = 'wide' | 'medium' | 'narrow';
+/** The least content width that holds Algorithm, Function and Size on one
+ *  row beside the tool buttons (2026-12-29): labels, a 104px Size, the four
+ *  buttons, and about 100px for each of the other two. */
+export const SETTINGS_ROW_MIN = 640;
+
 export function widthTier(contentPx: number): PlotWidthTier {
   if (contentPx <= 0 || contentPx >= 688) return 'wide';
   return contentPx >= 488 ? 'medium' : 'narrow';
@@ -484,9 +489,19 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   // THE CONTENT'S WIDTH, for the tier
   const [rootEl, setRootEl] = React.useState<HTMLDivElement | null>(null);
   const [tier, setTier] = React.useState<PlotWidthTier>('wide');
+  // THE SETTINGS ARE ONE ROW UNTIL THEY CANNOT BE (2026-12-29, "I don't want
+  // this layout" — the medium tier's two-row grid, Size under Algorithm and
+  // the buttons floating between the rows): one row while the content is
+  // SETTINGS_ROW_MIN wide, the dropdowns giving way; under it, stacked, each
+  // a row of its own with the buttons under them
+  const [settingsStacked, setSettingsStacked] = React.useState(false);
   React.useEffect(() => {
     if (!rootEl) return;
-    const measure = () => setTier(widthTier(Math.round(rootEl.clientWidth)));
+    const measure = () => {
+      const w = Math.round(rootEl.clientWidth);
+      setTier(widthTier(w));
+      setSettingsStacked(w > 0 && w < SETTINGS_ROW_MIN);
+    };
     measure();
     const RO = rootEl.ownerDocument.defaultView?.ResizeObserver ?? (typeof ResizeObserver !== 'undefined' ? ResizeObserver : null);
     if (!RO) return;
@@ -1177,7 +1192,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
   );
 
   const body = (
-      <div className="plot-spectrum" data-plot-spectrum data-plot-width={tier} ref={setRootEl} style={style} onPointerDownCapture={clearOnPress}>
+      <div className="plot-spectrum" data-plot-spectrum data-plot-width={tier} data-plot-settings={settingsStacked ? 'stack' : 'row'} ref={setRootEl} style={style} onPointerDownCapture={clearOnPress}>
         {/* THE MESSAGE IS A CARD IN THE BODY (2026-12-29, "I want the info
             strip to be contained so it matches what I showed you yesterday
             in project recovery"): the body's first item, inset by its

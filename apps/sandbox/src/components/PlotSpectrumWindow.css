@@ -525,31 +525,25 @@ svg[data-curve-style="filled"] .plot-spectrum__fill[data-several] { opacity: 0.5
 }
 .plot-spectrum__selection .button { flex-shrink: 0; }
 
-/* MEDIUM: Algorithm and Function on one row, Size under them */
-.plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings,
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings {
+/* STACKED (content under SETTINGS_ROW_MIN, 2026-12-29 — the medium tier's
+   two-row grid is gone): each setting a row of its own, a label column so
+   the dropdowns line up, Size only as wide as its values, the buttons under
+   them at the right */
+.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__settings {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 16px;
+  grid-template-columns: 1fr;
+  gap: 8px;
 }
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings { grid-template-columns: 1fr; }
-/* a label column of its own, so the dropdowns line up */
-.plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings label > span:first-child,
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings label > span:first-child { width: 56px; flex-shrink: 0; }
-/* SIZE ONLY AS WIDE AS ITS VALUES once the row wraps (2026-12-29, "the
-   size dropdown could shrink to fit"): the longest, "131072", and the caret */
-.plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings label:nth-child(3),
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings label:nth-child(3) { justify-self: start; }
-.plot-spectrum[data-plot-width='medium'] .plot-spectrum__settings label:nth-child(3) > :last-child,
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__settings label:nth-child(3) > :last-child { flex: 0 0 104px; width: 104px; }
-/* NARROW: the settings over the buttons, the buttons at the right */
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__bar {
+.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__settings label > span:first-child { width: 56px; flex-shrink: 0; }
+.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__settings label:nth-child(3) { justify-self: start; }
+.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__settings label:nth-child(3) > :last-child { flex: 0 0 104px; width: 104px; }
+.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__bar {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
 }
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__bar-tools { justify-content: flex-end; }
-.plot-spectrum[data-plot-width='narrow'] .plot-spectrum__spacer { display: none; }
+.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__bar-tools { justify-content: flex-end; }
+.plot-spectrum[data-plot-settings='stack'] .plot-spectrum__spacer { display: none; }
 /* the times a second line under the curve's name */
 .plot-spectrum__curve-text {
   display: flex;

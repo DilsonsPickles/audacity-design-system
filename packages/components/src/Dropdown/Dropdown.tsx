@@ -303,12 +303,20 @@ export const Dropdown: React.FC<DropdownProps> = ({
     const win = menu.ownerDocument.defaultView ?? window;
     const h = menu.offsetHeight;
     const EDGE = 10;
+    // A LIST WIDER THAN ITS TRIGGER (2026-12-29, its options are never
+    // wrapped) is kept inside the window's right edge
+    const w = menu.offsetWidth;
+    const maxLeft = Math.max(EDGE, win.innerWidth - EDGE - w);
+    if (menuPosition.left > maxLeft + 0.5) {
+      setMenuPosition((p) => (p ? { ...p, left: maxLeft } : p));
+      return;
+    }
     if (rect.bottom + MENU_GAP + h <= win.innerHeight - EDGE) return; // fits below
 
     // A list with parent options stays in its window: a child list beside
     // it would be cut by a window sized to the main one
     if (isElectronHost() && !hasParents) {
-      const popup = openFloatingWindow(trigger, popupNameRef.current, rect.left, rect.bottom + MENU_GAP, rect.width, h + 2);
+      const popup = openFloatingWindow(trigger, popupNameRef.current, rect.left, rect.bottom + MENU_GAP, Math.max(rect.width, w), h + 2);
       if (popup) {
         setPopupWin(popup);
         return;
@@ -452,7 +460,12 @@ export const Dropdown: React.FC<DropdownProps> = ({
             // the window's bounds would clip)
             ...(popupWin
               ? ({ position: 'fixed', top: 0, left: 0, right: 0, '--dropdown-menu-shadow': 'none' } as React.CSSProperties)
-              : ({ position: 'fixed', top: `${menuPosition.top}px`, left: `${menuPosition.left}px`, width: `${menuPosition.width}px`, '--dropdown-menu-shadow': '0px 10px 30px 0px rgba(20, 21, 26, 0.3)' } as React.CSSProperties)),
+              : ({ position: 'fixed', top: `${menuPosition.top}px`, left: `${menuPosition.left}px`,
+                // AT LEAST THE TRIGGER'S WIDTH, NEVER WRAPPED (2026-12-29, "the
+                // dropdown menu doesn't need to match the size of the dropdown"):
+                // a list whose options are longer than a narrow trigger grows
+                // to its longest one
+                minWidth: `${menuPosition.width}px`, width: 'max-content', '--dropdown-menu-shadow': '0px 10px 30px 0px rgba(20, 21, 26, 0.3)' } as React.CSSProperties)),
             ...menuVars,
           }}
         >
