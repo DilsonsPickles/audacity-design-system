@@ -1179,7 +1179,7 @@ export function PlotSpectrumWindow({ isOpen, onClose, os, selection, readRegion,
               {noAudio && <span className="plot-spectrum__no-audio" data-plot-no-audio>No audio to plot</span>}
             </span>
           ) : (
-            <span className="plot-spectrum__none">None — select some audio in the project</span>
+            <span className="plot-spectrum__none">Select some audio in the project</span>
           )}
           <span className="plot-spectrum__spacer" />
           <Button variant="secondary" size="small" disabled={!selection || noAudio || reading} onClick={() => { void plotSelection(); }}>Plot spectrum</Button>
